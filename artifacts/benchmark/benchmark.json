@@ -1,0 +1,11 @@
+{
+  "timestamp": "2026-11-26T23:30:52.947786+00:00",
+  "offline_verified": false,
+  "rows": [],
+  "lineup": null,
+  "ollama_pinned": null,
+  "active_adapters": [
+    "Wi-Fi"
+  ],
+  "blocked": "Network interfaces are up. Disable Wi-Fi/Ethernet and rerun; no benchmark executed."
+}

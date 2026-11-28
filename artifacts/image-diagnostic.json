@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "offline_verified": false,
+  "before": {
+    "app_ram_mb": 35.640625,
+    "system_ram_mb": 14040.0703125,
+    "ram_total_mb": 16091.8671875,
+    "vram_mb": 232.0,
+    "vram_total_mb": 8188.0,
+    "ollama_ram_mb": 61.5703125
+  },
+  "language_model_before_image": {
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "model": "qwen3.5:4b",
+        "size": 3130009844,
+        "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "4.2B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-11-28T23:47:01.4097619+05:30",
+        "size_vram": 3130009844,
+        "context_length": 4096
+      }
+    ]
+  },
+  "result": {
+    "path": "C:\\Users\\vasud\\OneDrive\\Desktop\\CFV\\projects\\images\\verified-sd-turbo-1795889510156750000.png",
+    "seconds": 63.92200000002049,
+    "worker": {
+      "seconds": 21.14100000000326,
+      "peak_torch_vram_mb": 3097.60986328125,
+      "peaks": {
+        "app_ram_mb": 1640.3359375,
+        "system_ram_mb": 15655.12890625,
+        "ram_total_mb": 16091.8671875,
+        "vram_mb": 3834.6171875,
+        "vram_total_mb": 8188.0,
+        "ollama_ram_mb": 98.828125
+      }
+    }
+  },
+  "peaks": {
+    "app_ram_mb": 58.703125,
+    "system_ram_mb": 15648.66796875,
+    "ram_total_mb": 16091.8671875,
+    "vram_mb": 3834.6171875,
+    "vram_total_mb": 8188.0,
+    "ollama_ram_mb": 1112.27734375
+  },
+  "after": {
+    "app_ram_mb": 58.40625,
+    "system_ram_mb": 13626.546875,
+    "ram_total_mb": 16091.8671875,
+    "vram_mb": 232.0,
+    "vram_total_mb": 8188.0,
+    "ollama_ram_mb": 89.24609375
+  },
+  "language_models_after_image": {
+    "models": []
+  }
+}

@@ -3,6 +3,7 @@ import argparse
 import ast
 import csv
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -38,7 +39,7 @@ def safe_expression(source: str, a: int, b: int):
     tree = ast.parse(source.strip(), mode="eval")
     allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Compare, ast.Call, ast.Name, ast.Load,
                ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Mod, ast.FloorDiv, ast.USub,
-               ast.Eq, ast.Gt, ast.Lt, ast.GtE, ast.LtE, ast.NotEq, ast.IfExp)
+               ast.Eq, ast.Gt, ast.Lt, ast.GtE, ast.LtE, ast.NotEq, ast.IfExp, ast.Pow)
     nodes = list(ast.walk(tree))
     if len(nodes) > 80 or any(not isinstance(node, allowed) for node in nodes):
         raise ValueError("Coding answer outside arithmetic sandbox")
@@ -47,8 +48,19 @@ def safe_expression(source: str, a: int, b: int):
     if any(isinstance(node, ast.Constant) and (not isinstance(node.value, (int, bool))
                                               or abs(node.value) > 1000000) for node in nodes):
         raise ValueError("Unsafe constant")
+    powers = [node for node in nodes if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow)]
+    if len(powers) > 3 or any(not isinstance(node.right, ast.Constant) or
+                              not isinstance(node.right.value, int) or not 0 <= node.right.value <= 4
+                              for node in powers):
+        raise ValueError("Only a few bounded literal powers are allowed")
     return eval(compile(tree, "<benchmark>", "eval"), {"__builtins__": {}},
                 {"a": a, "b": b, "abs": abs, "min": min, "max": max})
+
+
+def coding_answer(source: str) -> str:
+    """Accept one customary code fence; evaluation still uses the bounded arithmetic AST."""
+    match = re.fullmatch(r"\s*```(?:python)?\s*\n(.*?)\n```\s*", source, re.S)
+    return match.group(1).strip() if match else source.strip()
 
 
 def active_adapters() -> list[str]:
@@ -81,8 +93,10 @@ def run(output: Path, url: str, models: list[str], contexts: list[int],
     for model in models:
         row: dict = {"model": model, "status": "missing", "max_tested_gpu_context": None}
         report["rows"].append(row)
+        installed = {item["name"] for item in api.get("/api/tags")["models"]}
         if model not in installed:
             continue
+        peaks: PeakSampler | None = None
         try:
             cancel = Cancellation()
             api.unload()
@@ -127,7 +141,7 @@ def run(output: Path, url: str, models: list[str], contexts: list[int],
                     text = "".join(chunk.get("message", {}).get("content", "") for chunk in api.stream(
                         model, [{"role": "user", "content": f"Return ONLY a Python expression in a,b to {prompt}. No fences."}], cancel))
                     try:
-                        passed = all(safe_expression(text, a, b) == safe_expression(reference, a, b) for a, b in pairs)
+                        passed = all(safe_expression(coding_answer(text), a, b) == safe_expression(reference, a, b) for a, b in pairs)
                     except Exception:
                         passed = False
                     coding += passed
@@ -138,7 +152,12 @@ def run(output: Path, url: str, models: list[str], contexts: list[int],
         except Exception as exc:
             row.update(status="failed", error=str(exc))
         finally:
-            api.unload()
+            if peaks is not None:
+                row.update(peaks.peaks)
+            try:
+                api.unload()
+            except Exception as exc:
+                row["unload_error"] = str(exc)
         (output / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     eligible = [row for row in report["rows"] if row["status"] == "measured"
                 and row["max_tested_gpu_context"] and row["tool_success"] >= 0.9 and row["coding_success"] >= 0.8]

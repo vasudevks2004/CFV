@@ -1,0 +1,19 @@
+{
+  "name": "local-foundry-offline-assets",
+  "private": true,
+  "description": "Build-time downloads only; runtime uses vendored local assets",
+  "dependencies": {
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "chart.js": "4.6.2",
+    "katex": "0.19.1",
+    "lucide-static": "1.81.0",
+    "mermaid": "12.3.0"
+  },
+  "devDependencies": {
+    "acorn": "8.19.0",
+    "html-validate": "11.23.0",
+    "stylelint": "18.1.0",
+    "typescript": "7.0.2"
+  }
+}

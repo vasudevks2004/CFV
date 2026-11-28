@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -12,17 +13,27 @@ from jsonschema import Draft202012Validator, ValidationError
 from local_foundry.events import Cancellation
 
 
+def sampler_schema(value):
+    """Ollama's grammar sampler supports less than JSON Schema. Python still validates the full schema."""
+    if isinstance(value, dict):
+        return {key: sampler_schema(item) for key, item in value.items() if key != "pattern"}
+    if isinstance(value, list):
+        return [sampler_schema(item) for item in value]
+    return value
+
+
 class Ollama:
     def __init__(self, url: str = "http://127.0.0.1:11434") -> None:
         parsed = urlsplit(url)
-        if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.path not in {"", "/"}:
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.path not in {"", "/"}
+                or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.port is None):
             raise ValueError("Only the numeric loopback Ollama endpoint is permitted")
         self.url = url.rstrip("/")
         self.client = httpx.Client(base_url=self.url, trust_env=False, timeout=httpx.Timeout(300, connect=3))
         self.gpu_lock = Lock()
 
     def get(self, endpoint: str) -> dict:
-        response = self.client.get(endpoint)
+        response = self.client.get(endpoint, timeout=httpx.Timeout(10, connect=3))
         response.raise_for_status()
         return response.json()
 
@@ -38,6 +49,15 @@ class Ollama:
 
     def _select(self, model: str, cancel: Cancellation) -> None:
         cancel.check()
+        installed = self.get("/api/tags")["models"]
+        item = next((entry for entry in installed if entry["name"] == model), None)
+        if item is None or item.get("remote_model") or item.get("remote_host") or "cloud" in model.lower():
+            raise ValueError("Only downloaded local models are allowed; cloud models are disabled")
+        if item.get("size", 0) < 100_000_000 or not re.fullmatch(r"[0-9a-f]{64}", item.get("digest", "")):
+            raise ValueError("No local weight manifest found; download the model explicitly first")
+        details = self.post("/api/show", {"model": model})
+        if details.get("remote_model") or details.get("remote_host"):
+            raise ValueError("Remote-backed model refused")
         for item in self.get("/api/ps")["models"]:
             if item["name"] != model:
                 self.unload(item["name"])
@@ -71,8 +91,11 @@ class Ollama:
             if model.startswith(("qwen3.5", "gemma4")):
                 payload["think"] = False
             if schema:
-                payload["format"] = schema
+                payload["format"] = sampler_schema(schema)
             with self.client.stream("POST", "/api/chat", json=payload) as response:
+                if response.is_error:
+                    error = response.read().decode("utf-8", errors="replace")
+                    raise RuntimeError(f"Ollama HTTP {response.status_code}: {error[:4000]}")
                 response.raise_for_status()
                 cancel.add(response.close)
                 try:

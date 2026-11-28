@@ -1,0 +1,45 @@
+:root { color-scheme: dark; --bg: #121915; --surface: #1b2720; --text: #eaf2ed; --muted: #a5b7ac; --accent: #b5e29d; --line: #35463b; }
+:root.light { color-scheme: light; --bg: #f3f5ed; --surface: #e7ecdf; --text: #1e3023; --muted: #5a6d5c; --accent: #3d6d34; --line: #c8d3c1; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; line-height: 1.6; }
+a { color: inherit; text-underline-offset: 5px; }
+a:hover { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+header, main, footer { max-width: 1200px; margin: auto; padding-inline: 5%; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 2rem; min-height: 100px; border-bottom: 1px solid var(--line); }
+.brand { text-decoration: none; font-size: 1.5rem; font-weight: 750; }
+.brand span { font-size: 0.75rem; color: var(--muted); font-weight: 400; }
+nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1.5rem; font-size: 0.85rem; }
+nav a { text-decoration: none; }
+button { background: transparent; border: 1px solid var(--line); border-radius: 30px; color: var(--text); padding: 0.7rem 1rem; cursor: pointer; }
+.skip { position: absolute; top: -100px; }
+.skip:focus { top: 1rem; left: 1rem; z-index: 10; background: var(--surface); padding: 1rem; }
+section { padding-block: 6rem; border-bottom: 1px solid var(--line); }
+.hero { position: relative; min-height: 640px; overflow: hidden; }
+.eyebrow { color: var(--accent); font-size: 0.7rem; letter-spacing: 0.18em; font-weight: 650; }
+h1 { font-size: clamp(2.8rem, 5.5vw, 4.8rem); line-height: 1.08; letter-spacing: -0.055em; font-weight: 550; margin-block: 2rem; position: relative; z-index: 1; }
+h1 span { color: var(--muted); }
+.intro { max-width: 490px; color: var(--muted); position: relative; z-index: 1; }
+.cta { display: inline-flex; gap: 3rem; align-items: center; margin-top: 1.5rem; border-bottom: 1px solid var(--accent); padding-bottom: 0.6rem; text-decoration: none; font-weight: 550; position: relative; z-index: 1; }
+.cta span { color: var(--accent); font-size: 1.4rem; }
+.hero-art { position: absolute; width: 280px; height: 280px; right: 3%; top: 34%; transform: rotate(-22deg); opacity: 0.6; }
+.hero-art div { position: absolute; width: 180px; height: 230px; border: 1px solid var(--accent); border-radius: 100px; }
+.hero-art div:nth-child(2) { left: 45px; top: 25px; opacity: 0.7; }
+.hero-art div:nth-child(3) { left: 90px; top: 50px; opacity: 0.4; }
+h2 { font-weight: 500; line-height: 1.2; font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -0.04em; }
+.section-heading { margin-bottom: 3rem; }
+.projects { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+.project-card { padding: 2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.number { font-size: 3rem; color: var(--accent); font-weight: 250; }
+.tag { color: var(--muted); font-size: 0.65rem; letter-spacing: 0.12em; margin-top: 3rem; }
+h3 { font-weight: 550; font-size: 1.3rem; }
+.project-card > p:not(.tag) { color: var(--muted); font-size: 0.9rem; }
+.project-card a { font-size: 0.8rem; display: inline-block; margin-top: 1rem; }
+.about { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; }
+.about > div > p, #contact > p:not(.eyebrow) { color: var(--muted); max-width: 580px; }
+.skills { display: flex; flex-wrap: wrap; list-style: none; gap: 0.6rem; padding: 0; margin-top: 2rem; }
+.skills li { border: 1px solid var(--line); border-radius: 20px; padding: 0.4rem 0.8rem; font-size: 0.75rem; }
+footer { display: flex; justify-content: space-between; gap: 2rem; padding-block: 2rem; color: var(--muted); font-size: 0.7rem; }
+@media (max-width: 820px) { .projects { grid-template-columns: 1fr; } .hero-art { opacity: 0.15; right: -60px; } .about { grid-template-columns: 1fr; } header { flex-direction: column; align-items: start; padding-block: 1.5rem; gap: 1rem; } section { padding-block: 4rem; } footer { flex-direction: column; gap: 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

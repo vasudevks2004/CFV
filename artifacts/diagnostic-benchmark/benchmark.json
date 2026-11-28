@@ -1,0 +1,950 @@
+{
+  "timestamp": "2026-11-28T17:00:12.235543+00:00",
+  "offline_verified": false,
+  "rows": [
+    {
+      "model": "qwen3.5:9b",
+      "status": "measured",
+      "max_tested_gpu_context": 4096,
+      "load_seconds": 10.099624,
+      "tokens_per_second": 40.82268637424974,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 5520354180,
+          "size_vram": 5520354180
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 5589560196,
+          "size_vram": 5589560196
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": false,
+          "size": 6377030283,
+          "size_vram": 5597277715
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "Read file notes0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes0.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes1.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes2.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes3.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes4.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello0.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello1.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello2.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello3.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello4.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project0",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project1",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project2",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project3",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project4",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project0",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project1",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project2",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project3",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project4",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "sum two numbers a and b",
+          "answer": "a+b",
+          "passed": true
+        },
+        {
+          "prompt": "multiply a and b",
+          "answer": "a*b",
+          "passed": true
+        },
+        {
+          "prompt": "subtract b from a",
+          "answer": "a-b",
+          "passed": true
+        },
+        {
+          "prompt": "return the larger of a and b",
+          "answer": "a if a > b else b",
+          "passed": true
+        },
+        {
+          "prompt": "return the smaller of a and b",
+          "answer": "min(a, b)",
+          "passed": true
+        },
+        {
+          "prompt": "return the absolute difference of a and b",
+          "answer": "abs(a-b)",
+          "passed": true
+        },
+        {
+          "prompt": "return a squared plus b squared",
+          "answer": "a**2+b**2",
+          "passed": true
+        },
+        {
+          "prompt": "return whether a equals b",
+          "answer": "a==b",
+          "passed": true
+        },
+        {
+          "prompt": "return integer remainder of a divided by b",
+          "answer": "a%b",
+          "passed": true
+        },
+        {
+          "prompt": "return integer floor division a by b",
+          "answer": "a//b",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.71875,
+      "system_ram_mb": 16087.921875,
+      "ram_total_mb": 16091.8671875,
+      "vram_mb": 6560.6171875,
+      "vram_total_mb": 8188.0,
+      "ollama_ram_mb": 136.00390625
+    },
+    {
+      "model": "qwen3.5:4b",
+      "status": "measured",
+      "max_tested_gpu_context": 32768,
+      "load_seconds": 6.6899702,
+      "tokens_per_second": 65.74938204232114,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 3060803828,
+          "size_vram": 3060803828
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 3130009844,
+          "size_vram": 3130009844
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": true,
+          "size": 3343929834,
+          "size_vram": 3343929834
+        },
+        {
+          "requested": 16384,
+          "actual": 16384,
+          "fully_gpu": true,
+          "size": 3629142506,
+          "size_vram": 3629142506
+        },
+        {
+          "requested": 32768,
+          "actual": 32768,
+          "fully_gpu": true,
+          "size": 4098894068,
+          "size_vram": 4098894068
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "Read file notes0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes0.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes1.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes2.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes3.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes4.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello0.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello1.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello2.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello3.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello4.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project0",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project1",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project2",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project3",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project4",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project0",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project1",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project2",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project3",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project4",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "sum two numbers a and b",
+          "answer": "a+b",
+          "passed": true
+        },
+        {
+          "prompt": "multiply a and b",
+          "answer": "a*b",
+          "passed": true
+        },
+        {
+          "prompt": "subtract b from a",
+          "answer": "a-b",
+          "passed": true
+        },
+        {
+          "prompt": "return the larger of a and b",
+          "answer": "max(a, b)",
+          "passed": true
+        },
+        {
+          "prompt": "return the smaller of a and b",
+          "answer": "min(a, b)",
+          "passed": true
+        },
+        {
+          "prompt": "return the absolute difference of a and b",
+          "answer": "abs(a-b)",
+          "passed": true
+        },
+        {
+          "prompt": "return a squared plus b squared",
+          "answer": "a**2+b**2",
+          "passed": true
+        },
+        {
+          "prompt": "return whether a equals b",
+          "answer": "a == b",
+          "passed": true
+        },
+        {
+          "prompt": "return integer remainder of a divided by b",
+          "answer": "a % b",
+          "passed": true
+        },
+        {
+          "prompt": "return integer floor division a by b",
+          "answer": "a//b",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.66796875,
+      "system_ram_mb": 15273.7890625,
+      "ram_total_mb": 16091.8671875,
+      "vram_mb": 4894.6171875,
+      "vram_total_mb": 8188.0,
+      "ollama_ram_mb": 110.49609375
+    },
+    {
+      "model": "gemma4:e4b",
+      "status": "failed",
+      "max_tested_gpu_context": 2048,
+      "load_seconds": 28.944967,
+      "tokens_per_second": 68.82180688807969,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 255055625,
+          "size_vram": 255055625
+        }
+      ],
+      "error": "Ollama HTTP 500: {\"error\":\"llama-server process has terminated: exit status 0xc0000409: The system detected an overrun of a stack-based buffer in this application. This overrun could potentially allow a malicious user to gain control of this application.: llama_init_from_model: failed to initialize the context: Gemma4Assistant requires ctx_other to be set (this warning is normal during memory fitting)\\nCUDA error: shared object initialization failed\\nCUDA error\"}"
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "status": "measured",
+      "max_tested_gpu_context": 16384,
+      "load_seconds": 5.9756067,
+      "tokens_per_second": 50.39285131269829,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 4628519320,
+          "size_vram": 4628519320
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 4748056984,
+          "size_vram": 4748056984
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": true,
+          "size": 5133943438,
+          "size_vram": 5133943438
+        },
+        {
+          "requested": 16384,
+          "actual": 16384,
+          "fully_gpu": true,
+          "size": 5465282968,
+          "size_vram": 5465282968
+        },
+        {
+          "requested": 32768,
+          "actual": 32768,
+          "fully_gpu": false,
+          "size": 6819854415,
+          "size_vram": 6248223210
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "Read file notes0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes0.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes1.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes2.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes3.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Read file notes4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "read_file",
+            "arguments": {
+              "path": "notes4.txt"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello0.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello0.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello1.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello1.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello2.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello2.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello3.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello3.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "Write text hello into hello4.txt",
+          "passed": true,
+          "answer": {
+            "tool": "write_file",
+            "arguments": {
+              "path": "hello4.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project0",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project1",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project2",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project3",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "List files in project4",
+          "passed": true,
+          "answer": {
+            "tool": "list_files",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project0",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project0"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project1",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project1"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project2",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project2"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project3",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project3"
+            }
+          }
+        },
+        {
+          "prompt": "Get git status in project4",
+          "passed": true,
+          "answer": {
+            "tool": "git_status",
+            "arguments": {
+              "path": "project4"
+            }
+          }
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "sum two numbers a and b",
+          "answer": "a + b",
+          "passed": true
+        },
+        {
+          "prompt": "multiply a and b",
+          "answer": "a * b",
+          "passed": true
+        },
+        {
+          "prompt": "subtract b from a",
+          "answer": "a - b",
+          "passed": true
+        },
+        {
+          "prompt": "return the larger of a and b",
+          "answer": "```python\na if a > b else b\n```",
+          "passed": true
+        },
+        {
+          "prompt": "return the smaller of a and b",
+          "answer": "```python\na if a < b else b\n```",
+          "passed": true
+        },
+        {
+          "prompt": "return the absolute difference of a and b",
+          "answer": "abs(a - b)",
+          "passed": true
+        },
+        {
+          "prompt": "return a squared plus b squared",
+          "answer": "a**2 + b**2",
+          "passed": true
+        },
+        {
+          "prompt": "return whether a equals b",
+          "answer": "```python\na == b\n```",
+          "passed": true
+        },
+        {
+          "prompt": "return integer remainder of a divided by b",
+          "answer": "```python\na % b\n```",
+          "passed": true
+        },
+        {
+          "prompt": "return integer floor division a by b",
+          "answer": "```python\na // b\n```",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.47265625,
+      "system_ram_mb": 12480.44921875,
+      "ram_total_mb": 16091.8671875,
+      "vram_mb": 6292.6171875,
+      "vram_total_mb": 8188.0,
+      "ollama_ram_mb": 92.296875
+    }
+  ],
+  "lineup": null,
+  "ollama_pinned": null,
+  "active_adapters": [
+    "Wi-Fi"
+  ],
+  "ollama_version": "0.32.14",
+  "scoring_note": "Stored raw answers re-evaluated with bounded literal powers and single code-fence support. No model reruns or new timing measurements.",
+  "supplement_note": "Gemma was downloaded and measured in the separate gemma-diagnostic report."
+}

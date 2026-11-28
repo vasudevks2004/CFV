@@ -1,0 +1,1 @@
+@font-face{font-family:Inter;src:url('vendor/fonts/inter.woff2')}body{background:#f5f8f6;color:#21372a;font:15px Inter,sans-serif;padding:24px}#drawing{min-height:250px;max-width:1000px;margin:auto}#drawing svg{width:100%;height:auto}canvas{max-height:520px}#explanation{line-height:1.7;max-width:900px;margin:24px auto}

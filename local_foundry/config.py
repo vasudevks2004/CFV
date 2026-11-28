@@ -10,7 +10,8 @@ CANDIDATES = ["qwen3.5:9b", "qwen3.5:4b", "gemma4:e4b", "qwen2.5-coder:7b"]
 class Config:
     home: Path = field(default_factory=lambda: ROOT / "data")
     project_root: Path = field(default_factory=lambda: ROOT / "projects")
-    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_url: str = field(default_factory=lambda: os.environ.get("FOUNDRY_OLLAMA_URL", "http://" +
+        os.environ.get("OLLAMA_HOST", "127.0.0.1:11434").removeprefix("http://")))
     model: str = "qwen3.5:4b"
     coder: str = "qwen2.5-coder:7b"
     context: int = 4096

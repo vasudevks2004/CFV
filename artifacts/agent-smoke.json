@@ -1,0 +1,42 @@
+{
+  "answer": "The content of hello.txt is: 'local tools work'",
+  "passed": true,
+  "events": [
+    {
+      "state": "working",
+      "kind": "state",
+      "text": "Planning a controlled tool request",
+      "timestamp": 1795886160.1706622
+    },
+    {
+      "state": "working",
+      "kind": "tool",
+      "text": "{\n  \"tool\": \"write_file\",\n  \"arguments\": {\n    \"path\": \"hello.txt\",\n    \"content\": \"local tools work\"\n  }\n}",
+      "timestamp": 1795886167.1227815
+    },
+    {
+      "state": "working",
+      "kind": "tool_result",
+      "text": "{\"written\": \"C:\\\\Users\\\\vasud\\\\OneDrive\\\\Desktop\\\\CFV\\\\projects\\\\agent-smoke-1795886159903797300\\\\hello.txt\", \"bytes\": 16, \"verified_readback\": {\"untrusted\": true, \"content\": \"local tools work\"}}",
+      "timestamp": 1795886167.132413
+    },
+    {
+      "state": "working",
+      "kind": "tool",
+      "text": "{\n  \"tool\": \"read_file\",\n  \"arguments\": {\n    \"path\": \"hello.txt\"\n  }\n}",
+      "timestamp": 1795886167.7646286
+    },
+    {
+      "state": "working",
+      "kind": "tool_result",
+      "text": "{\"untrusted\": true, \"content\": \"local tools work\"}",
+      "timestamp": 1795886167.7657259
+    },
+    {
+      "state": "finished",
+      "kind": "state",
+      "text": "finished",
+      "timestamp": 1795886168.4050868
+    }
+  ]
+}

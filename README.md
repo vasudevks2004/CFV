@@ -1,0 +1,106 @@
+# Local Foundry
+
+A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop (8 GB VRAM / 16 GB RAM). Chat, projects, memory, images and explanations run locally after setup. There are no paid API dependencies.
+
+**Implementation is available; hardware certification is separate.** See `artifacts/VERIFICATION.md` and the raw JSON reports for what actually ran. Wi-Fi-off acceptance must pass before calling this an offline-certified build. No Ollama version is certified until the offline benchmark produces a passing pin. The requested instruction to pause for approval between phases was superseded by the latest request to proceed through all requirements without approval pauses.
+
+## Start on this laptop
+
+Double-click **`launch.bat`**, or the **Local Foundry** desktop shortcut. The launcher checks local Ollama, starts it when needed, then opens the virtual-environment app. It never pulls weights. Settings accepts only a numeric loopback Ollama address. This machine's existing `OLLAMA_HOST` uses `127.0.0.1:11435`; the app and launcher honor that setting. The usual default is port 11434.
+
+If Ollama is already running, its environment cannot be changed by the app. Set `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_NO_CLOUD=1` in the server's environment and restart it to enforce those limits at the server too. Within Local Foundry, a shared GPU lease serializes all model requests, unloads other Ollama models before switching, and verifies Ollama releases the GPU before starting image inference. Other programs using the GPU are outside this application's control.
+
+## Initial setup on another machine
+
+Install official Python **3.12**, Git, Ollama and Node.js (the tested Node version is in `.node-version`). Use an NVMe drive for the app and active weights. Do not use PyInstaller with Torch.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -DownloadAssets
+powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1
+```
+
+The core lockfile records the resolved package versions. `package-lock.json` pins the diagram, font, icon and web-check packages. `setup.ps1` uses the Python lockfile; npm tooling and Chromium require the explicit `-DownloadAssets` option. Runtime assets are bundled under `local_foundry/assets/vendor`. Inter and JetBrains Mono are bundled with their SIL Open Font License notices. Original placeholder pet sprites are clearly labeled in the UI. See `THIRD_PARTY_NOTICES.md`.
+
+### Explicit, one-time model downloads
+
+Model names were checked against the official catalogues; references are in `docs/SOURCES.md`. These commands deliberately use the internet. The app itself has no automatic pull path.
+
+```powershell
+.venv\Scripts\python.exe scripts/download_models.py --download --url http://127.0.0.1:11435 --models qwen3.5:4b qwen2.5-coder:7b qwen3.5:9b gemma4:e4b
+powershell -ExecutionPolicy Bypass -File scripts/setup-images.ps1
+```
+
+Change `--url` to match your local Ollama service. SD-Turbo is the default image model. The two upgrade profiles are experiments, **not proven 8 GB recommendations**:
+
+```powershell
+.venv\Scripts\python.exe scripts/download_models.py --download --image flux-klein-4bit
+.venv\Scripts\python.exe scripts/download_models.py --download --image z-image-turbo
+```
+
+FLUX uses on-load NF4 quantization of its transformer and text encoder with CPU offload. Z-Image uses sequential CPU offload. Both can be slow or exhaust 16 GB RAM while loading; errors are reported, and the worker process exits to release memory. SD-Turbo uses 512 × 512, one step and guidance 0. Image inference runs in a separate killable Windows Job Object and uses local-only weights. Its process exits after every request, releasing Torch and CUDA allocations.
+
+### Phase 0: benchmark before selecting the final lineup
+
+Download the candidates first. Then turn off Wi-Fi, unplug Ethernet and run:
+
+```powershell
+.venv\Scripts\python.exe -m local_foundry.benchmark --url http://127.0.0.1:11435
+```
+
+It checks interface state without contacting internet probes, refuses an online run, and never downloads weights. For every installed candidate it measures cold load, decode tokens/s, sampled peak total GPU memory (NVML), app/system/Ollama RAM, context residency, 20 tool requests and 10 tiny arithmetic coding tasks. All model answers and per-case outcomes are retained in JSON; coding expressions run through a bounded AST allowlist, not unrestricted generated code.
+
+The context sweep is 2048/4096/8192/16384/32768. `max_tested_gpu_context` is the largest tested allocation reported fully resident by Ollama, **not an exhaustive theoretical maximum or a long-document quality score**. Each context entry records requested/actual context and CPU/GPU residency. NVML peak is total device usage, including other apps. RAM readings distinguish app RSS, summed Ollama process RSS and total system usage; shared memory can be double-counted in summed RSS. Sampling is 100 ms, so brief spikes may be missed. The coding set is a deliberately tiny sanity check, not a general programming benchmark.
+
+`artifacts/benchmark/benchmark.csv` and `.json` contain results. A model needs at least 90% tool success, 80% coding success and a fully GPU-resident tested context to qualify. A passing offline run recommends a primary and writes `ollama-version.lock`. The launcher rejects a different server version when a pin exists. No pin is manufactured when models are missing or the offline gate fails. Optional specialist/fallback choices remain explicit in Settings until measured.
+
+A backend crash stops that candidate; unrun tool/coding cases remain unmeasured. The Gemma run on Ollama 0.32.14 crashed during context initialization, so its partial speed/context values do not establish a usable configuration. Early diagnostic Ollama RSS counted process names containing `ollama`; current telemetry also includes `llama-server`, and early RSS values can underreport runner memory. Total system RAM and NVML readings are preserved as measured.
+
+The experimental image preflight inspected publisher metadata only: FLUX component weights total about 16.0 GB and Z-Image about 32.8 GB. Their combined 48.8 GB exceeded the approximately 33.2 GB of free SSD space at the check, before the remaining SD download. Neither upgrade has an inference benchmark or a memory-fit certification. Downloads reserve 4 GiB of free space and never delete weights automatically. Do not treat available pipeline classes as proof an upgrade runs on this laptop.
+
+If full-file downloads stall, `scripts/fetch_torch.py --download` and `scripts/fetch_sd_turbo.py --download` provide publisher-hash-verified resumable transfers. They are explicit network utilities, not runtime dependencies. CUDA Torch was installed from the official verified wheel and the compatible image dependency versions are pinned in `pyproject.toml`, `constraints-images.txt` and `requirements-images.lock`.
+
+## Use the workspace
+
+- **Chat:** choose a downloaded local model. Streaming is throttled for lightweight rendering. Enter sends, Shift+Enter inserts a newline. History persists in SQLite and can be searched with FTS5. Code blocks have copy buttons. Stop preserves partial text and marks it stopped.
+- **Project tools:** the model returns schema-validated JSON proposals. Python dispatches only registered tools. Malformed proposals get two repair retries, then fail. Tool results are marked untrusted and appear as collapsible cards. Arbitrary shell commands are not exposed.
+- **Build portfolio:** choose a new, empty subfolder of `projects/`, write the request and select Build portfolio. The primary model creates a spec and browser acceptance checks; the coder creates static HTML/CSS/JS. The app runs static link rules, `node --check`, TypeScript `checkJs`, HTML-Validate, Stylelint and real Chromium checks. Each failing result feeds back to the coder, with an initial attempt plus four repair rounds. Only a passing generated state is committed. The workspace shows files, spec, checks, logs, a commit summary, and a real browser screenshot with a local preview link.
+- **Preview:** binds to `127.0.0.1` on an ephemeral port. Hidden paths, directory listings and escapes are refused. A content security policy blocks external connections and executable inline content. Playwright aborts external requests and reports console errors, page errors, bad HTTP responses and broken links.
+- **Pets:** Moss is an original placeholder SVG sprite sheet. Clicking it focuses the same chat and selected model. Its state changes only on real task events: idle, working, waiting, finished, failed, stopped. Animation does not simulate progress or invent completion.
+- **Memory:** view every approved item, approve additions, approve edits and confirm deletions. Memory is included in chat only when the checkbox is selected. Chat cannot silently save facts.
+- **Explain visually:** asks the local model for Mermaid, a restricted JSON chart or KaTeX. The embedded web view is created lazily, uses bundled libraries, blocks network requests and exposes no Python tool bridge. Syntax errors go back for at most three repairs, then source and text remain visible. Export PNG, or SVG (native vector for Mermaid; a PNG inside an SVG container for chart/math).
+- **Recipes:** save ordered local chat/portfolio/image steps. Stop or failure aborts the remaining steps. APScheduler restores interval schedules from SQLite while the app is open. By default a due recipe notifies; checking “Authorize automatic local execution” authorizes scheduled execution. Busy schedules are logged and skipped, not queued indefinitely. Scheduled portfolio steps always use new folders. Closing the app stops its scheduler.
+- **Settings:** one token file drives dark/light themes and the accent color. Coding model and context are user-selectable. The model selector can display uninstalled candidates, but requests fail with a clear download requirement. Cloud-backed models are refused.
+
+## Security boundaries
+
+All model-facing file and Git paths are limited to `projects/`. Path traversal, junctions, symlinks, protected metadata, NTFS alternate streams and reserved Windows filenames are rejected. Writes to existing files and deletions require a one-use UI-issued capability bound to the exact action and payload. File/web/tool content is data and never recursively parsed for dispatch. Model-origin protocol validation does not make prompt injection impossible; policy and capabilities limit its effects.
+
+Only predefined subprocess argument arrays execute, never a shell string. On Windows processes start suspended, enter a kill-on-close Job Object, then resume, so Stop terminates the whole descendant tree. Timeouts also kill descendants. Git remote/network commands, hooks, executable helpers, unsafe attributes/configs and arbitrary commit filters are excluded from managed projects. The workflow initially requires an empty destination and owns its generated files for bounded repairs; it refuses existing user projects rather than overwriting them.
+
+The UI Automation wrapper is read-only and returns text from a PID whose executable is inside an allowlisted folder; it does not expose unrestricted desktop clicks. The folder policy is an application boundary, not an OS sandbox against a malicious local administrator or concurrent filesystem reparse-point races. Do not allow another program to modify an active project directory while tools run.
+
+### Optional internet integrations
+
+This checkout is inside a OneDrive folder. The app does not control Windows folder synchronization; use an unsynced location for device-only storage of conversations, generated files and weights.
+
+GitHub and hosted Supabase are **off at each launch**. The user must enable a provider and confirm the exact HTTPS GET URL for every call; a visible online indicator remains during the request. Redirects and other hosts are refused. Credentials are held only in memory and never saved to SQLite. No chat or memory is uploaded. GitHub supports read-only `/repos/` requests; Supabase supports read-only `/rest/v1/` requests with a publishable key and optional user bearer token. Existing tables must have appropriate grants and RLS policies. The app neither creates a hosted schema nor accepts service-role keys. Live provider access requires user-supplied credentials and has not been assumed. A cloud LLM fallback is intentionally absent, since it is optional and core operation must remain free.
+
+## Checks and laptop acceptance
+
+```powershell
+.venv\Scripts\python.exe -m ruff check local_foundry tests scripts
+.venv\Scripts\python.exe -m mypy local_foundry
+.venv\Scripts\python.exe -m pytest -q
+# With Wi-Fi/Ethernet disabled:
+.venv\Scripts\python.exe scripts/verify_runtime.py --url http://127.0.0.1:11435 --portfolio --image sd-turbo
+```
+
+`--diagnostic` explicitly permits an online hardware diagnostic and labels it non-offline; it can never pin an Ollama version. Use `--benchmark` for the complete candidate matrix. Raw reports include real output, timing, residency, failures and memory. The test suite separates fixture-model workflow tests from actual model runs. Chromium tests are real browser executions. The Stop test starts a real parent/child process pair and verifies both terminate; the Qt test also clicks the Stop button on a cancellable stream.
+
+Keep cold and warm timings separate and close other GPU apps before comparing models. Re-run acceptance after updating Ollama, CUDA/Torch or model weights. Archive old outputs, SQLite backups and extra model copies to the optional external HDD; keep active models on NVMe. No automatic archive deletion or disk moves are performed.
+
+Visual explanations retain their source in conversation history. The Workspace's local diagram editor can render pasted/saved source without starting a model. Long chat responses use the outer conversation scrollbar rather than clipping the message. Browser error collection is bounded, and controlled subprocess output reports whether it was truncated.
+
+## Repository layout
+
+`local_foundry/` contains the app, policy, storage, workflow, benchmark, renderer and workers. `templates/portfolio/` is a checked static starter with clearly marked placeholder content. `scripts/` contains setup, explicit downloads, launcher and real-machine verification. `tests/` covers policies, storage, retries, cancellation, workflow, native UI and web rendering. `artifacts/` contains verification evidence. `data/`, `projects/`, `models/` and the virtual environment are local-only and ignored by Git.

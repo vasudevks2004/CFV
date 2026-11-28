@@ -15,7 +15,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-qt", "ruff", "mypy", "types-jsonschema", "types-psutil", "types-Pygments"]
-images = ["diffusers", "transformers", "accelerate", "safetensors", "Pillow", "sentencepiece", "protobuf", "bitsandbytes"]
+images = ["diffusers==0.39.0", "transformers==4.57.6", "huggingface-hub==0.36.2", "accelerate==1.16.0",
+          "safetensors", "Pillow", "sentencepiece", "protobuf", "bitsandbytes==0.50.2"]
 
 [project.scripts]
 local-foundry = "local_foundry.app:main"

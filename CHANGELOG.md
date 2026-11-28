@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+- Added an offline-gated candidate benchmark, raw case results, CSV export, residency sweep and conditional Ollama pin.
+- Added native streaming chat, SQLite/FTS5 history, model switching, memory controls and GPU/RAM telemetry.
+- Added JSON-schema tool validation, scoped confirmations, project allowlists and Windows Job Object cancellation.
+- Added a bounded portfolio generation/repair workflow with real linters, type checking, Chromium acceptance and passing-state Git commits.
+- Added task event logs, workspace panels, local preview and original placeholder pet sprites.
+- Added lazy, local-only image workers, SD-Turbo and experimental quantized FLUX/Z-Image profiles.
+- Added bundled offline Mermaid/Chart.js/KaTeX rendering and image exports, design tokens, fonts and icons.
+- Added optional explicitly confirmed provider reads, saved recipes, interval scheduling, setup scripts and Windows launcher/shortcut creation.
+- Added tests and raw hardware diagnostics; offline and upgrade-model certification remain dependent on measured acceptance evidence.

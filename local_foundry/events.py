@@ -74,7 +74,7 @@ class Task:
 
     def transition(self, state: State, text: str = "") -> None:
         allowed = {
-            State.IDLE: {State.WORKING, State.STOPPED},
+            State.IDLE: {State.WORKING, State.FAILED, State.STOPPED},
             State.WORKING: {State.WAITING, State.FINISHED, State.FAILED, State.STOPPED},
             State.WAITING: {State.WORKING, State.FAILED, State.STOPPED},
         }

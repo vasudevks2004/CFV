@@ -9,6 +9,15 @@ def sample() -> dict:
               "system_ram_mb": psutil.virtual_memory().used / 2**20,
               "ram_total_mb": psutil.virtual_memory().total / 2**20,
               "vram_mb": None, "vram_total_mb": None}
+    ollama_ram = 0.0
+    for process in psutil.process_iter(["name", "memory_info"]):
+        try:
+            name = (process.info["name"] or "").lower()
+            if ("ollama" in name or name in {"llama-server", "llama-server.exe"}) and process.info["memory_info"]:
+                ollama_ram += process.info["memory_info"].rss / 2**20
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+    result["ollama_ram_mb"] = ollama_ram
     try:
         import pynvml
         pynvml.nvmlInit()

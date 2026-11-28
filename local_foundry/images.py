@@ -1,0 +1,47 @@
+from pathlib import Path
+import json
+import importlib.util
+import sys
+import time
+from local_foundry.config import ROOT
+from local_foundry.events import Cancellation
+from local_foundry.ollama import Ollama
+from local_foundry.processes import run_process
+from local_foundry.security import FolderPolicy
+
+IMAGE_MODELS = {"sd-turbo": "stabilityai/sd-turbo", "flux-klein-4bit": "black-forest-labs/FLUX.2-klein-4B",
+                "z-image-turbo": "Tongyi-MAI/Z-Image-Turbo"}
+
+
+def generate(api: Ollama, policy: FolderPolicy, prompt: str, output: Path, cancel: Cancellation,
+             model: str = "sd-turbo", seed: int = 42) -> dict:
+    if model not in IMAGE_MODELS:
+        raise ValueError("Unknown image model")
+    target = policy.path(output)
+    if target.exists():
+        raise FileExistsError("Choose a new image filename")
+    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("diffusers") is None:
+        raise RuntimeError("Image dependencies are missing. Run scripts/setup-images.ps1 first.")
+    cache = ROOT / "models" / model
+    if not (cache / "model_index.json").is_file():
+        raise FileNotFoundError(f"Image weights are not downloaded: {cache}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    spec = target.with_suffix(".request.json")
+    if spec.exists():
+        raise FileExistsError(str(spec))
+    payload = {"model": model, "prompt": prompt[:4000], "seed": seed, "output": str(target),
+               "cache": str(cache)}
+    spec.write_text(json.dumps(payload), encoding="utf-8")
+    started = time.monotonic()
+    with api.lease(None, cancel):
+        result = run_process([sys.executable, "-m", "local_foundry.image_worker", str(spec)], ROOT, cancel, 600,
+                             {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+    if result["returncode"]:
+        raise RuntimeError(result["output"])
+    if not target.is_file():
+        raise RuntimeError("Image worker did not produce a file")
+    try:
+        metrics = json.loads(result["output"].strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        metrics = {"output": result["output"]}
+    return {"path": str(target), "seconds": time.monotonic() - started, "worker": metrics}

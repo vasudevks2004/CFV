@@ -1,0 +1,318 @@
+{
+  "timestamp": "2026-11-28T16:48:45.170434+00:00",
+  "offline_verified": false,
+  "diagnostic": true,
+  "active_adapters": [
+    "Wi-Fi"
+  ],
+  "hardware": {
+    "app_ram_mb": 34.0,
+    "system_ram_mb": 12758.26953125,
+    "ram_total_mb": 16091.8671875,
+    "vram_mb": 232.0,
+    "vram_total_mb": 8188.0,
+    "ollama_ram_mb": 106.66796875
+  },
+  "checks": {
+    "ollama_version": {
+      "passed": true,
+      "result": {
+        "version": "0.32.14"
+      },
+      "seconds": 0.015000000013969839
+    },
+    "installed_models": {
+      "passed": true,
+      "result": {
+        "models": [
+          {
+            "name": "qwen3.5:9b",
+            "model": "qwen3.5:9b",
+            "modified_at": "2026-11-28T22:14:50.9832739+05:30",
+            "size": 6550825550,
+            "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+            "details": {
+              "parent_model": "model.gguf",
+              "format": "gguf",
+              "family": "qwen35",
+              "families": [
+                "qwen35"
+              ],
+              "parameter_size": "9.0B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 262144,
+              "embedding_length": 4096
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking",
+              "vision"
+            ]
+          },
+          {
+            "name": "qwen2.5-coder:7b",
+            "model": "qwen2.5-coder:7b",
+            "modified_at": "2026-11-28T21:51:23.3377875+05:30",
+            "size": 4683087561,
+            "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen2",
+              "families": [
+                "qwen2"
+              ],
+              "parameter_size": "7.6B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 32768,
+              "embedding_length": 3584
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "insert"
+            ]
+          },
+          {
+            "name": "qwen3.5:4b",
+            "model": "qwen3.5:4b",
+            "modified_at": "2026-11-28T19:51:11.3891728+05:30",
+            "size": 3324173934,
+            "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+            "details": {
+              "parent_model": "model.gguf",
+              "format": "gguf",
+              "family": "qwen35",
+              "families": [
+                "qwen35"
+              ],
+              "parameter_size": "4.2B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 262144,
+              "embedding_length": 2560
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking",
+              "vision"
+            ]
+          },
+          {
+            "name": "moondream:latest",
+            "model": "moondream:latest",
+            "modified_at": "2026-09-22T15:55:45.5436963+05:30",
+            "size": 1738451197,
+            "digest": "55fc3abd386771e5b5d1bbcc732f3c3f4df6e9f9f08f1131f9cc27ba2d1eec5b",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "phi2",
+              "families": [
+                "phi2",
+                "clip"
+              ],
+              "parameter_size": "1B",
+              "quantization_level": "Q4_0",
+              "context_length": 2048,
+              "embedding_length": 2048
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          {
+            "name": "nomic-embed-text:latest",
+            "model": "nomic-embed-text:latest",
+            "modified_at": "2026-09-18T16:19:23.7076639+05:30",
+            "size": 274302450,
+            "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "nomic-bert",
+              "families": [
+                "nomic-bert"
+              ],
+              "parameter_size": "137M",
+              "quantization_level": "F16",
+              "context_length": 2048,
+              "embedding_length": 768
+            },
+            "capabilities": [
+              "embedding"
+            ]
+          },
+          {
+            "name": "qwen3:8b",
+            "model": "qwen3:8b",
+            "modified_at": "2026-08-17T17:42:46.0631715+05:30",
+            "size": 5225388164,
+            "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen3",
+              "families": [
+                "qwen3"
+              ],
+              "parameter_size": "8.2B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 40960,
+              "embedding_length": 4096
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking"
+            ]
+          }
+        ]
+      },
+      "seconds": 0.0
+    },
+    "chat": {
+      "passed": true,
+      "result": {
+        "text": "Local-first software prioritizes offline access, ensuring data remains available and editable without constant internet connectivity. This enhances privacy by keeping sensitive information on your device, improves reliability during network outages, and reduces reliance on centralized servers, offering greater control over your personal digital life.",
+        "load_seconds": 6.5856877,
+        "tokens_per_second": 21.00305944565925,
+        "peaks": {
+          "app_ram_mb": 59.87890625,
+          "system_ram_mb": 13846.1953125,
+          "ram_total_mb": 16091.8671875,
+          "vram_mb": 3972.6171875,
+          "vram_total_mb": 8188.0,
+          "ollama_ram_mb": 135.890625
+        },
+        "residency": {
+          "models": [
+            {
+              "name": "qwen3.5:4b",
+              "model": "qwen3.5:4b",
+              "size": 3130009844,
+              "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+              "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen35",
+                "families": [
+                  "qwen35"
+                ],
+                "parameter_size": "4.2B",
+                "quantization_level": "Q4_K_M"
+              },
+              "expires_at": "2026-11-28T22:23:57.3728619+05:30",
+              "size_vram": 3130009844,
+              "context_length": 4096
+            }
+          ]
+        }
+      },
+      "seconds": 10.26600000000326
+    },
+    "memory_add_view_delete": {
+      "passed": true,
+      "result": {
+        "added_and_viewed": [
+          {
+            "id": 1,
+            "content": "Verification memory: prefer local tools"
+          }
+        ],
+        "remaining": []
+      },
+      "seconds": 0.0
+    },
+    "portfolio_real_model": {
+      "passed": true,
+      "result": {
+        "passed": true,
+        "folder": "C:\\Users\\vasud\\OneDrive\\Desktop\\CFV\\projects\\verified-portfolio-1795884538082964100",
+        "preview": "http://127.0.0.1:64081",
+        "seconds": 49.01600000000326,
+        "rounds": 2,
+        "checks": {
+          "passed": true,
+          "reports": {
+            "static": {
+              "passed": true,
+              "errors": [],
+              "checks": [
+                "HTML policy",
+                "local links",
+                "anchors"
+              ]
+            },
+            "js_syntax": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.07800000003771856
+            },
+            "js_types": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.375
+            },
+            "html_lint": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.42199999996228144
+            },
+            "css_lint": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.5
+            },
+            "browser": {
+              "passed": true,
+              "errors": [],
+              "checks": [
+                {
+                  "selector": "#projects",
+                  "action": "visible",
+                  "description": "The Projects section is visible with at least one project card containing a title and description."
+                },
+                {
+                  "selector": "#about",
+                  "action": "visible",
+                  "description": "The About section is visible and contains the text 'Software Engineer'."
+                },
+                {
+                  "selector": "#contact",
+                  "action": "click",
+                  "expected_text": "Email Me"
+                },
+                {
+                  "selector": "#theme-toggle",
+                  "action": "click",
+                  "description": "Requested theme switch must change the page theme"
+                }
+              ]
+            }
+          }
+        },
+        "peaks": {
+          "app_ram_mb": 62.1875,
+          "system_ram_mb": 14062.70703125,
+          "ram_total_mb": 16091.8671875,
+          "vram_mb": 4874.6171875,
+          "vram_total_mb": 8188.0,
+          "ollama_ram_mb": 136.1875
+        }
+      },
+      "seconds": 49.46899999998277
+    },
+    "unload": {
+      "passed": true,
+      "result": null,
+      "seconds": 0.01600000000325963
+    }
+  }
+}

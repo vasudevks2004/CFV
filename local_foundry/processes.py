@@ -14,17 +14,21 @@ def run_process(argv: list[str], cwd: Path, cancel: Cancellation, timeout: float
     cancel.check()
     environment = os.environ.copy()
     environment.update(env or {})
+    for name in list(environment):
+        if name.startswith("GIT_"):
+            del environment[name]
     environment["GIT_TERMINAL_PROMPT"] = "0"
+    environment["PYTHONUTF8"] = "1"
+    environment["PYTHONIOENCODING"] = "utf-8"
     environment["GIT_CONFIG_NOSYSTEM"] = "1"
     environment["GIT_CONFIG_GLOBAL"] = os.devnull
     environment.pop("GIT_EXTERNAL_DIFF", None)
     environment.pop("GIT_SSH_COMMAND", None)
     started = time.monotonic()
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, open(os.devnull, "rb") as input_stream:
         if os.name == "nt":
             import msvcrt
 
-            import win32api
             import win32con
             import win32event
             import win32job
@@ -39,7 +43,9 @@ def run_process(argv: list[str], cwd: Path, cancel: Cancellation, timeout: float
             startup.dwFlags |= win32con.STARTF_USESTDHANDLES
             startup.hStdOutput = handle
             startup.hStdError = handle
-            startup.hStdInput = win32api.GetStdHandle(win32con.STD_INPUT_HANDLE)
+            input_handle = msvcrt.get_osfhandle(input_stream.fileno())
+            os.set_handle_inheritable(input_handle, True)
+            startup.hStdInput = input_handle
             proc = thread = None
             try:
                 proc, thread, _, _ = win32process.CreateProcess(
@@ -90,4 +96,5 @@ def run_process(argv: list[str], cwd: Path, cancel: Cancellation, timeout: float
                 cancel.remove(kill)
         output.seek(0)
         text = output.read(2**20).decode("utf-8", errors="replace")
-    return {"returncode": code, "output": text, "seconds": time.monotonic() - started}
+        truncated = bool(output.read(1))
+    return {"returncode": code, "output": text, "output_truncated": truncated, "seconds": time.monotonic() - started}

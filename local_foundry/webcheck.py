@@ -1,4 +1,6 @@
 import json
+import shutil
+import re
 import sys
 from functools import partial
 from html.parser import HTMLParser
@@ -9,6 +11,45 @@ from urllib.parse import unquote, urlsplit
 
 from local_foundry.events import Cancellation
 from local_foundry.processes import run_process
+from local_foundry.config import ROOT
+from local_foundry.security import FolderPolicy, PolicyError
+
+
+def lint_commands(folder: Path) -> dict[str, list[str]]:
+    node = shutil.which("node") or "node"
+    tooling = ROOT / "node_modules"
+    return {
+        "js_policy": [node, str(ROOT / "web-tools/source-guard.cjs"), str(folder / "app.js")],
+        "js_syntax": [node, "--check", str(folder / "app.js")],
+        "js_types": [node, str(tooling / "typescript/bin/tsc"), "--noEmit", "--allowJs", "--checkJs",
+                     "--strict", "--lib", "es2022,dom", "--typeRoots", str(ROOT / "web-tools/empty-types"), str(folder / "app.js")],
+        "html_lint": [node, str(tooling / "html-validate/bin/html-validate.mjs"), "--config",
+                      str(ROOT / "web-tools/htmlvalidate.json"), str(folder / "index.html")],
+        "css_lint": [node, str(tooling / "stylelint/bin/stylelint.mjs"), "--config",
+                     str(ROOT / "web-tools/stylelint.json"), str(folder / "style.css")],
+    }
+
+
+def source_guard(folder: Path) -> dict:
+    errors: list[str] = []
+    for name in ("app.js", "style.css", "index.html"):
+        path = folder / name
+        if not path.exists():
+            continue
+        if path.is_symlink() or path.is_junction() or not path.resolve().is_relative_to(folder.resolve()):
+            errors.append(f"Source file escapes project: {name}")
+            continue
+        if path.stat().st_size > 2**20:
+            errors.append(f"Source exceeds the 1 MB limit: {name}")
+            continue
+        source = path.read_text(encoding="utf-8-sig").replace("\ufeff", "")
+        lowered = source.lower()
+        if any(marker in lowered for marker in ("@ts-ignore", "@ts-nocheck", "@ts-expect-error",
+                                                "stylelint-disable", "html-validate-disable")):
+            errors.append(f"Checker suppression is forbidden: {name}")
+        if name == "app.js" and (re.search(r"\bimport\b|\brequire\s*\(", source) or re.search(r"^\s*///", source, re.M)):
+            errors.append("Self-contained JavaScript only: imports, require and compiler references are forbidden")
+    return {"passed": not errors, "errors": errors}
 
 
 class HTMLAudit(HTMLParser):
@@ -35,11 +76,23 @@ class HTMLAudit(HTMLParser):
 
 
 def static_check(folder: Path) -> dict:
-    errors: list[str] = []
+    guard = source_guard(folder)
+    errors: list[str] = guard["errors"]
+    if not guard["passed"]:
+        return guard
     index = folder / "index.html"
     if not index.is_file():
         return {"passed": False, "errors": ["Missing index.html"]}
     for file in folder.glob("*.html"):
+        policy = FolderPolicy([folder])
+        try:
+            file = policy.path(file)
+        except PolicyError as exc:
+            errors.append(str(exc))
+            continue
+        if file.stat().st_size > 2**20:
+            errors.append("HTML exceeds the 1 MB limit")
+            continue
         parser = HTMLAudit()
         parser.feed(file.read_text(encoding="utf-8"))
         errors.extend(parser.errors)
@@ -50,12 +103,17 @@ def static_check(folder: Path) -> dict:
                 continue
             if parsed.scheme:
                 continue
-            target = (file.parent / unquote(parsed.path)).resolve() if parsed.path else file
-            if not target.is_relative_to(folder.resolve()):
-                errors.append(f"Link escapes project: {link}")
-            elif not target.exists():
+            try:
+                target = policy.path(file.parent / unquote(parsed.path)) if parsed.path else file
+            except PolicyError:
+                errors.append(f"Link escapes project or reaches protected metadata: {link}")
+                continue
+            if not target.exists():
                 errors.append(f"Broken link: {link}")
             elif parsed.fragment and target.suffix == ".html":
+                if target.stat().st_size > 2**20:
+                    errors.append("Linked HTML exceeds the 1 MB limit")
+                    continue
                 dest = HTMLAudit()
                 dest.feed(target.read_text(encoding="utf-8"))
                 if parsed.fragment not in dest.ids:

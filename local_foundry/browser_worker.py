@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 def audit(spec: dict) -> dict:
     from playwright.sync_api import sync_playwright
     errors: list[str] = []
+    def error(message):
+        if len(errors) < 100:
+            errors.append(str(message)[:1000])
     origin = urlsplit(spec["url"])
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
@@ -17,36 +20,42 @@ def audit(spec: dict) -> dict:
             if (target.scheme, target.netloc) == (origin.scheme, origin.netloc):
                 request_route.continue_()
             else:
-                errors.append(f"Blocked network request: {request_route.request.url}")
+                error(f"Blocked network request: {request_route.request.url}")
                 request_route.abort()
         context.route("**/*", route)
         page = context.new_page()
-        page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-        page.on("response", lambda response: errors.append(f"HTTP {response.status}: {response.url}")
+        page.on("pageerror", error)
+        page.on("console", lambda msg: error(msg.text) if msg.type == "error" else None)
+        page.on("response", lambda response: error(f"HTTP {response.status}: {response.url}")
                 if response.status >= 400 else None)
         page.goto(spec["url"], wait_until="networkidle")
         for check in spec["checks"]:
             try:
                 locator = page.locator(check["selector"])
-                locator.wait_for(state="visible", timeout=3000)
+                locator.first.wait_for(state="visible", timeout=3000)
                 if check["action"] == "click":
+                    theme_state = "() => JSON.stringify([document.documentElement.className,document.body.className,document.documentElement.getAttribute('style'),document.body.getAttribute('style'),getComputedStyle(document.body).backgroundColor])"
+                    before = page.evaluate(theme_state) if check["selector"] == "#theme-toggle" else None
                     locator.first.click(timeout=3000)
-                if check.get("text") and check["text"] not in locator.first.inner_text():
-                    errors.append(f"Expected text {check['text']!r} at {check['selector']}")
+                    if before is not None:
+                        page.wait_for_timeout(150)
+                        if before == page.evaluate(theme_state):
+                            error("Theme toggle did not change the page class, style, or background")
+                if check.get("expected_text") and check["expected_text"] not in locator.first.inner_text():
+                    error(f"Expected text {check['expected_text']!r} at {check['selector']}")
             except Exception as exc:
-                errors.append(str(exc)[:1000])
+                error(exc)
         links = page.locator("a[href]").evaluate_all("els => els.map(e => e.href)")
         for link in links:
             parsed = urlsplit(link)
             if parsed.scheme in {"mailto", "tel"}:
                 continue
             if parsed.netloc != origin.netloc:
-                errors.append(f"External link: {link}")
+                error(f"External link: {link}")
             else:
                 response = context.request.get(link.split("#")[0])
                 if response.status >= 400:
-                    errors.append(f"Broken link {response.status}: {link}")
+                    error(f"Broken link {response.status}: {link}")
         page.screenshot(path=str(Path(spec["artifact_dir"]) / "preview.png"))
         browser.close()
     return {"passed": not errors, "errors": errors, "checks": spec["checks"]}
