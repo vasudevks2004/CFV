@@ -1,0 +1,27 @@
+simulation: naadan-plugins
+routing: path
+mocks:
+  - name: github
+    routeKey: github
+    origin: api.github.com
+    path: postman/mocks/github
+  - name: notion
+    routeKey: notion
+    origin: api.notion.com
+    path: postman/mocks/notion
+  - name: slack
+    routeKey: slack
+    origin: slack.com
+    path: postman/mocks/slack
+  - name: linear
+    routeKey: linear
+    origin: api.linear.app
+    path: postman/mocks/linear
+  - name: todoist
+    routeKey: todoist
+    origin: api.todoist.com
+    path: postman/mocks/todoist
+  - name: supabase
+    routeKey: supabase
+    origin: fixtureproject.supabase.co
+    path: postman/mocks/supabase

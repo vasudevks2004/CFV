@@ -1,0 +1,44 @@
+purpose:
+  stands_in_for: Six external app APIs used by the naadan.ai Plugins page, using local contract-shaped fixtures only.
+  unblocks: Exercising the real PluginManager HTTP code without real credentials, account access, or provider writes.
+assumptions:
+  - id: six-connect-read-paths
+    status: supported
+    claim: The current caller can verify an account or table, read its supported data view, and disconnect for all six local provider fixtures.
+    reason: The actual PluginManager ran through real loopback HTTP requests to every Postman simulation member, rather than replacing its request method.
+    verification: On 2026-11-29, the local-dirty-2026-11-29 run passed six connect-read-disconnect cases. NDJSON recorded both request paths for each member, for 12 success requests. This establishes caller behavior against these fixtures, not live provider compatibility.
+    source: postman/run_plugins.py; postman/mocks/*/default.js; artifacts/PLUGIN-SIMULATION.json; https://docs.github.com/en/rest/users/users; https://docs.github.com/en/rest/repos/repos; https://developers.notion.com/reference/get-self; https://developers.notion.com/reference/post-search; https://docs.slack.dev/reference/methods/auth.test; https://docs.slack.dev/reference/methods/conversations.list/; https://linear.app/developers/graphql; https://developer.todoist.com/api/v1/; https://supabase.com/docs/guides/getting-started/api-keys
+    updated_at: "2026-11-29"
+  - id: rejected-and-revoked-access
+    status: supported
+    claim: Against the GitHub local fixture, a 401 during connect leaves the app disconnected, and a 401 during a subsequent read clears its connection.
+    reason: The caller surfaced safe errors and connection(provider) returned null in both exercised paths.
+    verification: On 2026-11-29, local-dirty-2026-11-29 exercised connect 401 and successful connect followed by read 401. The fixture log recorded exactly those requests; no retry occurred.
+    source: postman/run_plugins.py; local_foundry/plugins.py; artifacts/PLUGIN-SIMULATION.json
+    updated_at: "2026-11-29"
+  - id: controlled-error-behavior
+    status: supported
+    claim: Against the GitHub local fixture, 429, 302, an oversized JSON response, and an HTML 502 are rejected without connecting the app or making an automatic follow-up request.
+    reason: Each case raised the expected safe PluginError and the adapter and Postman request logs recorded one request per case. The redirect Location was not requested.
+    verification: On 2026-11-29, local-dirty-2026-11-29 exercised rate-limit, redirect, oversize, and html-error cases. The test transport buffers the local HTTP response before returning it to the caller, so the oversized-response case proves rejection, not peak-memory behavior of production streaming.
+    source: postman/run_plugins.py; postman/mocks/github/default.js; artifacts/PLUGIN-SIMULATION.json
+    updated_at: "2026-11-29"
+  - id: canceled-before-call
+    status: supported
+    claim: A cancellation set before connect prevents a request to the local fixture.
+    reason: Cancellation raised before the test transport was invoked; its request count did not increase.
+    verification: On 2026-11-29, local-dirty-2026-11-29 passed canceled-before-request after the 19 actual HTTP requests. This case does not establish mid-request cancellation behavior.
+    source: postman/run_plugins.py; artifacts/PLUGIN-SIMULATION.json
+    updated_at: "2026-11-29"
+  - id: live-provider-permissions
+    status: unknown
+    claim: User-supplied tokens with the documented permissions can access each supported live provider operation.
+    reason: No real app credentials were supplied, and no provider-account request was made. The local fixtures model only the paths used by this caller, not complete provider authorization, rate-limit policies, pagination, or schema evolution.
+    verification: Official provider references informed the endpoint and response shapes. Live account verification remains a user action in Plugins. Published-owner mock discovery was skipped because postman status reported no signed-in account.
+    source: local_foundry/plugins.py; postman/mocks/*/default.js; provider references listed in six-connect-read-paths
+    updated_at: "2026-11-29"
+fingerprints:
+  - id: local-dirty-2026-11-29
+    date: "2026-11-29"
+    commit: "41cb96b32b19842a2b1a9e3a38e47a963dab6cb2 plus uncommitted Plugins implementation and simulation files"
+    cli: "Postman CLI 1.95.0, npm package installed under .runtime/postman-cli"

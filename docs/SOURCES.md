@@ -16,5 +16,11 @@ Checked during implementation; exact installed dependencies are recorded in lock
 - Supabase Data API security: https://supabase.com/docs/guides/api/securing-your-api.md
 - Font licenses: https://github.com/rsms/inter/blob/master/LICENSE.txt and https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt
 - Windows Job Objects: https://learn.microsoft.com/windows/win32/procthread/job-objects
+- GitHub account and repository reads: https://docs.github.com/en/rest/users/users and https://docs.github.com/en/rest/repos/repos
+- Notion connection identity and search: https://developers.notion.com/reference/get-self and https://developers.notion.com/reference/post-search
+- Slack token verification and public channel lists: https://docs.slack.dev/reference/methods/auth.test and https://docs.slack.dev/reference/methods/conversations.list/
+- Linear GraphQL authentication and read queries: https://linear.app/developers/graphql
+- Todoist API v1 account and task endpoints: https://developer.todoist.com/api/v1/
+- Supabase publishable and secret API keys: https://supabase.com/docs/guides/getting-started/api-keys
 
 Online documentation verification is part of initial development. The resulting application does not load documentation, fonts, scripts or models from the internet automatically.

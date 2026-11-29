@@ -1,0 +1,192 @@
+{
+  "environment": "local Postman 1.95.0 simulation, no real app credentials",
+  "checks": [
+    {
+      "provider": "github",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "notion",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "slack",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "linear",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "todoist",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "supabase",
+      "case": "connect-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "github",
+      "case": "unauthorized",
+      "outcome": "passed",
+      "message": "GitHub refused access (HTTP 401). Check your token and its read permissions."
+    },
+    {
+      "provider": "github",
+      "case": "rate-limit",
+      "outcome": "passed",
+      "message": "GitHub is rate limiting requests. Try again later."
+    },
+    {
+      "provider": "github",
+      "case": "redirect",
+      "outcome": "passed",
+      "message": "GitHub redirected the request. No credentials were forwarded."
+    },
+    {
+      "provider": "github",
+      "case": "oversize",
+      "outcome": "passed",
+      "message": "GitHub response exceeded the 2 MB limit."
+    },
+    {
+      "provider": "github",
+      "case": "html-error",
+      "outcome": "passed",
+      "message": "GitHub request failed (HTTP 502). Try again later."
+    },
+    {
+      "provider": "github",
+      "case": "revoked-token-read-disconnect",
+      "outcome": "passed"
+    },
+    {
+      "provider": "github",
+      "case": "canceled-before-request",
+      "outcome": "passed"
+    }
+  ],
+  "requests": [
+    [
+      "github",
+      "GET",
+      "/user",
+      "success"
+    ],
+    [
+      "github",
+      "GET",
+      "/user/repos",
+      "success"
+    ],
+    [
+      "notion",
+      "GET",
+      "/v1/users/me",
+      "success"
+    ],
+    [
+      "notion",
+      "POST",
+      "/v1/search",
+      "success"
+    ],
+    [
+      "slack",
+      "POST",
+      "/api/auth.test",
+      "success"
+    ],
+    [
+      "slack",
+      "GET",
+      "/api/conversations.list",
+      "success"
+    ],
+    [
+      "linear",
+      "POST",
+      "/graphql",
+      "success"
+    ],
+    [
+      "linear",
+      "POST",
+      "/graphql",
+      "success"
+    ],
+    [
+      "todoist",
+      "GET",
+      "/api/v1/user",
+      "success"
+    ],
+    [
+      "todoist",
+      "GET",
+      "/api/v1/tasks",
+      "success"
+    ],
+    [
+      "supabase",
+      "GET",
+      "/rest/v1/items",
+      "success"
+    ],
+    [
+      "supabase",
+      "GET",
+      "/rest/v1/items",
+      "success"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "unauthorized"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "rate-limit"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "redirect"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "oversize"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "html-error"
+    ],
+    [
+      "github",
+      "GET",
+      "/user",
+      "success"
+    ],
+    [
+      "github",
+      "GET",
+      "/user/repos",
+      "unauthorized"
+    ]
+  ],
+  "request_count": 19
+}

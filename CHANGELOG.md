@@ -1,5 +1,13 @@
 # Changelog
 
+## App plugins
+
+- Added a Plugins sidebar page with searchable GitHub, Notion, Slack, Linear, Todoist and Supabase connectors.
+- Added explicit account verification, session connections, bounded data loading and disconnect controls.
+- Added reviewed app data to chat drafts only when requested, preserving existing draft text and leaving sending to the user.
+- Kept credentials in memory and added provider error handling, cancellation, fixed endpoints and redirect refusal.
+- Moved the existing one-time API controls into an Advanced API requests section in Settings.
+
 ## Chat and workspace redesign
 
 - Blended a compact Codex-inspired sidebar with Claude-inspired typography, warm neutral colors and a spacious chat canvas.

@@ -1,0 +1,10 @@
+version: 1
+name: github
+slug: github
+protocol: http
+origin: api.github.com
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

@@ -1,0 +1,10 @@
+version: 1
+name: supabase
+slug: supabase
+protocol: http
+origin: fixtureproject.supabase.co
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

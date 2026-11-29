@@ -1,0 +1,10 @@
+version: 1
+name: notion
+slug: notion
+protocol: http
+origin: api.notion.com
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

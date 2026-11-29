@@ -1,0 +1,10 @@
+version: 1
+name: linear
+slug: linear
+protocol: http
+origin: api.linear.app
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

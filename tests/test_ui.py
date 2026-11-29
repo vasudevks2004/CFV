@@ -18,8 +18,8 @@ def window(qtbot, tmp_path, monkeypatch):
 
 
 def test_screens_and_themes(window):
-    assert window.pages.count() == 6
-    for index in range(6):
+    assert window.pages.count() == 7
+    for index in range(7):
         window.nav.setCurrentRow(index)
         assert window.pages.currentIndex() == index
     window.theme_select.setCurrentText('light')
@@ -148,6 +148,30 @@ def test_welcome_suggestion_prepares_request_without_sending(window, qtbot):
     assert window.composer.toPlainText().startswith('Build a personal portfolio')
     assert window.conversation_id is None
     assert window.worker is None
+
+
+def test_telemetry_finishing_after_close_does_not_emit_to_deleted_ui(window, monkeypatch, qtbot):
+    import threading
+    started = threading.Event()
+    released = threading.Event()
+    completed = threading.Event()
+    received = []
+
+    def delayed_sample():
+        started.set()
+        released.wait(2)
+        completed.set()
+        return {}
+
+    monkeypatch.setattr('local_foundry.app.sample', delayed_sample)
+    window.signals.telemetry.connect(received.append)
+    window.poll_telemetry()
+    qtbot.waitUntil(started.is_set)
+    window.close()
+    released.set()
+    qtbot.waitUntil(completed.is_set)
+    qtbot.wait(20)
+    assert received == []
 
 
 def test_ui_screenshot(window, qtbot):

@@ -1,0 +1,10 @@
+version: 1
+name: slack
+slug: slack
+protocol: http
+origin: slack.com
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

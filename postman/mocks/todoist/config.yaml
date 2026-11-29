@@ -1,0 +1,10 @@
+version: 1
+name: todoist
+slug: todoist
+protocol: http
+origin: api.todoist.com
+interceptRequests: true
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true

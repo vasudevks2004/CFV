@@ -15,7 +15,9 @@ def load_fonts() -> None:
 
 
 def icon(name: str, color: str) -> QIcon:
-    path = ASSETS / "vendor/icons" / f"{name}.svg"
+    path = ASSETS / "controls" / f"{name}.svg"
+    if not path.exists():
+        path = ASSETS / "vendor/icons" / f"{name}.svg"
     data = path.read_bytes().replace(b"currentColor", color.encode())
     pixmap = QPixmap(22, 22)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -56,6 +58,10 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     QLabel#welcomeTitle {{ font-family: 'Georgia'; font-size: 36px; font-weight: 400; }}
     QLabel#welcomeSubtitle {{ color: {colors['muted']}; font-size: 14px; }}
     QLabel#composerHint {{ color: {colors['muted']}; font-size: 11px; }}
+    QFrame#pluginCard {{ background: {colors['panel']}; border: 1px solid {colors['border']}; border-radius: {r['md']}px; }}
+    QLabel#pluginName {{ font-size: 24px; font-weight: 600; }}
+    QLabel#pluginSubtitle {{ color: {colors['muted']}; font-size: 13px; }}
+    QLabel#pluginState {{ background: {colors['elevated']}; color: {colors['text']}; border-radius: 8px; padding: 5px 9px; font-size: 12px; }}
     QPushButton, QToolButton {{ background: {colors['panel']}; border: 1px solid {colors['border']};
                                border-radius: {r['sm']}px; padding: 7px 12px; }}
     QPushButton:hover, QToolButton:hover {{ background: {colors['elevated']}; }}
