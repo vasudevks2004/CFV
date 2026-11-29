@@ -1,5 +1,14 @@
 # Changelog
 
+## Phone, widgets and Chat / Work
+
+- Added a signed native Android companion with encrypted laptop pairing, chat, history, Stop and confirmed chat deletion.
+- Added Quick ask and Workspace home-screen widgets with explicit cached-status timestamps.
+- Added Chat / Work switches on desktop and phone, with bounded planning, streamed drafting, actual progress and saved text artifacts.
+- Added desktop chat deletion and transactional removal of messages and full-text search entries.
+- Added an authenticated HTTPS phone bridge with certificate pinning, shared GPU serialization, duplicate-request protection and coordinated shutdown.
+- Added build/install helpers, device-side verification, real local-model diagnostics and phone setup documentation.
+
 ## App plugins
 
 - Added a Plugins sidebar page with searchable GitHub, Notion, Slack, Linear, Todoist and Supabase connectors.

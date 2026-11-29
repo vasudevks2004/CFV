@@ -150,6 +150,39 @@ def test_welcome_suggestion_prepares_request_without_sending(window, qtbot):
     assert window.worker is None
 
 
+def test_chat_delete_requires_confirmation_and_clears_search(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    conversation = window.store.conversation('Delete this chat')
+    window.store.message(conversation, 'user', 'distinctdeletedphrase')
+    window.refresh_history()
+    window.open_conversation(window.history.item(0))
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.StandardButton.No)
+    window.delete_chat()
+    assert window.store.messages(conversation)
+    monkeypatch.setattr(QMessageBox, 'question', lambda *args: QMessageBox.StandardButton.Yes)
+    window.delete_chat()
+    assert window.conversation_id is None
+    assert window.history.count() == 0
+    assert window.store.rows("SELECT rowid FROM message_search WHERE message_search MATCH 'distinctdeletedphrase'") == []
+
+
+def test_chat_work_switch_and_actual_work_plan(window, qtbot, monkeypatch):
+    from tests.test_work_tasks import DraftAPI
+    api = DraftAPI()
+    monkeypatch.setattr(window.api, 'structured', api.structured)
+    monkeypatch.setattr(window.api, 'stream', api.stream)
+    qtbot.mouseClick(window.work_mode_button, Qt.MouseButton.LeftButton)
+    assert window.mode.currentText() == 'Work · Plan & draft'
+    window.composer.setPlainText('Write a proposal')
+    window.send()
+    qtbot.waitUntil(lambda: window.send_button.isEnabled(), timeout=10000)
+    assert 'FINISHED  Save the result' in window.work_plan.toPlainText()
+    assert list(window.config.project_root.rglob('result.md'))
+    assert 'A useful draft.' in window.store.messages(window.conversation_id)[-1]['content']
+    qtbot.mouseClick(window.chat_mode_button, Qt.MouseButton.LeftButton)
+    assert window.mode.currentText() == 'Chat'
+
+
 def test_telemetry_finishing_after_close_does_not_emit_to_deleted_ui(window, monkeypatch, qtbot):
     import threading
     started = threading.Event()

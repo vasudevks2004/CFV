@@ -1,0 +1,290 @@
+"""Real loopback TLS requests; model output is a local deterministic fixture."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import socket
+import ssl
+from threading import Event
+import time
+from uuid import uuid4
+
+import httpx
+import pytest
+
+from local_foundry.config import Config
+from local_foundry.mobile_bridge import MAX_BODY_BYTES, MAX_REPLY_CHARS, MobileBridge
+from local_foundry.storage import Store
+
+
+class FixtureAPI:
+    def __init__(self):
+        self.calls = []
+        self.started = Event()
+        self.release = Event()
+        self.waiting = False
+        self.fail = False
+        self.oversize = False
+
+    def stream(self, model, messages, cancel, context):
+        self.calls.append((model, messages, context))
+        self.started.set()
+        yield {"message": {"content": "A partial "}}
+        if self.waiting:
+            while not self.release.wait(0.01):
+                cancel.check()
+        cancel.check()
+        if self.fail:
+            raise RuntimeError("private-backend-credential-must-not-leak")
+        yield {"message": {"content": "x" * (MAX_REPLY_CHARS + 1) if self.oversize else "local response."}}
+
+
+@pytest.fixture
+def bridge(tmp_path):
+    config = Config(home=tmp_path / "data", project_root=tmp_path / "projects")
+    config.prepare()
+    store = Store(config.home / "foundry.sqlite3")
+    api = FixtureAPI()
+    changed = []
+    indicator = []
+    service = MobileBridge(api, store, config, changed=lambda: changed.append(True), indicator=indicator.append)
+    info = service.start("127.0.0.1", 0)
+    payload = json.loads(base64.urlsafe_b64decode(info.pairing_code.split(":", 1)[1] + "=="))
+    client = httpx.Client(base_url=info.url, verify=ssl.create_default_context(
+        cafile=str(config.home / "mobile/cert.pem")), trust_env=False, timeout=8,
+        headers={"Authorization": "Bearer " + payload["token"]})
+    yield service, api, store, client, info, payload, changed, indicator
+    api.release.set()
+    service.close()
+    client.close()
+    store.close()
+
+
+def request(prompt="Hello from my phone", **extra):
+    return {"prompt": prompt, "request_id": str(uuid4()), **extra}
+
+
+def terminal(client, job):
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        response = client.get("/v1/jobs/" + job["id"])
+        assert response.status_code == 200
+        data = response.json()
+        if data["state"] in {"finished", "failed", "stopped"}:
+            return data
+        time.sleep(0.01)
+    raise AssertionError("Phone model fixture did not finish")
+
+
+def test_pairing_tls_pin_and_encrypted_key(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    assert payload["version"] == 1
+    assert payload["url"] == info.url
+    assert len(payload["token"]) == 43
+    assert len(payload["fingerprint"]) == 64
+    assert info.pairing_code not in repr(info)
+    context = ssl.create_default_context(cafile=str(service.config.home / "mobile/cert.pem"))
+    with socket.create_connection(("127.0.0.1", int(info.url.rsplit(":", 1)[1]))) as raw:
+        with context.wrap_socket(raw, server_hostname="127.0.0.1") as secure:
+            assert hashlib.sha256(secure.getpeercert(binary_form=True)).hexdigest() == payload["fingerprint"]
+    key = (service.config.home / "mobile/key.pem").read_text()
+    assert "ENCRYPTED PRIVATE KEY" in key
+    assert payload["token"] not in key
+    result = client.get("/v1/status")
+    assert result.status_code == 200
+    assert result.json() == {"name": "naadan.ai", "model": service.config.model, "connected": True, "busy": False}
+    assert result.headers["cache-control"] == "no-store"
+
+
+def test_authentication_origin_host_and_fixed_routes(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    for path in ["/v1/status", "/v1/conversations", "/v1/jobs/" + str(uuid4())]:
+        assert client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/v1/status", headers={"Origin": "https://attacker.invalid"}).status_code == 403
+    assert client.get("/v1/status", headers={"Host": "attacker.invalid"}).status_code == 400
+    assert client.get("/v1/status?token=" + payload["token"]).status_code == 400
+    for path in ["/api/chat", "/v1/tools", "/v1/plugins", "/../foundry.sqlite3"]:
+        assert client.get(path).status_code == 404
+    response = client.options("/v1/status")
+    assert response.status_code == 405
+    assert "access-control-allow-origin" not in response.headers
+    assert api.calls == []
+
+
+def test_phone_chat_poll_and_shared_history(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    result = client.post("/v1/chat", json=request())
+    assert result.status_code == 202
+    job = terminal(client, result.json())
+    assert job["state"] == "finished"
+    assert job["text"] == "A partial local response."
+    assert api.calls[0][0] == service.config.model
+    assert api.calls[0][2] == service.config.context
+    assert api.calls[0][1][-1] == {"role": "user", "content": "Hello from my phone"}
+    conversations = client.get("/v1/conversations").json()["conversations"]
+    assert conversations == [{"id": job["conversation_id"], "title": "Hello from my phone"}]
+    detail = client.get("/v1/conversations/" + str(job["conversation_id"])).json()
+    assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
+    assert detail["messages"][-1]["status"] == "finished"
+    assert changed == [True, True]
+    assert indicator[-1] == "OFFLINE · local processing"
+
+
+def test_idempotent_concurrent_send_and_payload_conflict(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    body = request()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(lambda _: client.post("/v1/chat", json=body), range(2)))
+    assert sorted(response.status_code for response in responses) == [200, 202]
+    assert responses[0].json()["id"] == responses[1].json()["id"]
+    terminal(client, responses[0].json())
+    assert len(api.calls) == 1
+    assert len(store.rows("SELECT * FROM messages WHERE role='user'")) == 1
+    body["prompt"] = "A different message"
+    assert client.post("/v1/chat", json=body).status_code == 409
+
+
+def test_busy_stop_and_partial_history(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    api.waiting = True
+    response = client.post("/v1/chat", json=request())
+    job = response.json()
+    assert api.started.wait(1)
+    assert client.get("/v1/status").json()["busy"]
+    assert client.post("/v1/chat", json=request("Another request")).status_code == 409
+    with pytest.raises(RuntimeError, match="phone response"):
+        service.replace_api(FixtureAPI())
+    with pytest.raises(RuntimeError, match="phone response"):
+        with service.desktop_guard():
+            pytest.fail("Must not reconfigure or start desktop work during phone inference")
+    assert client.post("/v1/jobs/" + job["id"] + "/stop", json={}).status_code == 200
+    stopped = terminal(client, job)
+    assert stopped["state"] == "stopped"
+    assert stopped["text"] == "A partial "
+    assert store.messages(job["conversation_id"])[-1]["status"] == "stopped"
+
+
+def test_desktop_busy_prevents_admitting_phone_work(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    service.desktop_busy = lambda: True
+    assert client.get("/v1/status").json()["busy"]
+    assert client.post("/v1/chat", json=request()).status_code == 409
+    assert api.calls == []
+    assert store.rows("SELECT * FROM messages") == []
+
+
+@pytest.mark.parametrize("body", [
+    {}, {"prompt": "", "request_id": str(uuid4())}, {"prompt": "x" * 12001, "request_id": str(uuid4())},
+    {"prompt": "Hi", "request_id": "not-a-uuid"}, {"prompt": "Hi", "request_id": str(uuid4()), "model": "remote"},
+    {"prompt": "Hi", "request_id": str(uuid4()), "conversation_id": True},
+    {"prompt": "Hi", "request_id": str(uuid4()), "conversation_id": -1},
+])
+def test_invalid_chat_requests_do_not_write_or_run(bridge, body):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    assert client.post("/v1/chat", json=body).status_code == 400
+    assert api.calls == []
+    assert store.rows("SELECT * FROM messages") == []
+
+
+def test_body_limit_json_content_type_and_unknown_conversation(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    assert client.post("/v1/chat", json=request("x" * MAX_BODY_BYTES)).status_code == 413
+    assert client.post("/v1/chat", content=b"{invalid", headers={"Content-Type": "application/json"}).status_code == 400
+    assert client.post("/v1/chat", json=[]).status_code == 400
+    assert client.post("/v1/chat", content=b"hello").status_code == 415
+    assert client.post("/v1/chat", json=request(conversation_id=999)).status_code == 404
+    assert client.get("/v1/conversations/999").status_code == 404
+    assert api.calls == []
+
+
+@pytest.mark.parametrize("failure", ["fail", "oversize"])
+def test_backend_failures_are_safe_and_persist_as_failed(bridge, failure):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    setattr(api, failure, True)
+    response = client.post("/v1/chat", json=request())
+    job = terminal(client, response.json())
+    assert job["state"] == "failed"
+    assert "private-backend-credential" not in json.dumps(job)
+    assert job["text"] == "A partial "
+    assert store.messages(job["conversation_id"])[-1]["status"] == "failed"
+
+
+def test_shutdown_cancels_worker_before_shared_store_can_close_and_rotates_pairing(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    api.waiting = True
+    response = client.post("/v1/chat", json=request())
+    assert api.started.wait(1)
+    service.stop()
+    assert not service.running
+    assert not service.is_busy()
+    assert service.info is None
+    assert store.messages(response.json()["conversation_id"])[-1]["status"] == "stopped"
+    new_info = service.start("127.0.0.1", 0)
+    assert new_info.pairing_code != info.pairing_code
+    assert new_info.fingerprint != info.fingerprint
+    with httpx.Client(base_url=new_info.url, verify=ssl.create_default_context(
+            cafile=str(service.config.home / "mobile/cert.pem")), trust_env=False) as new_client:
+        assert new_client.get("/v1/status", headers={"Authorization": "Bearer " + payload["token"]}).status_code == 401
+    with pytest.raises(httpx.ConnectError):
+        client.get("/v1/status")
+
+
+def test_history_is_bounded_and_excludes_unfinished_response_from_next_prompt(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    conversation = store.conversation("Existing desktop chat")
+    for i in range(60):
+        store.message(conversation, "user", "x" * 40000)
+    store.message(conversation, "assistant", "unfinished-secret-example", "stopped")
+    detail = client.get("/v1/conversations/" + str(conversation)).json()
+    assert detail["truncated"]
+    assert sum(len(item["content"]) for item in detail["messages"]) <= 120000
+    response = client.post("/v1/chat", json=request("Continue the conversation", conversation_id=conversation))
+    terminal(client, response.json())
+    assert api.calls[0][1][-1]["content"] == "Continue the conversation"
+    assert "unfinished-secret-example" not in json.dumps(api.calls[0][1])
+
+
+def test_delete_chat_removes_messages_search_and_cached_jobs(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    job = terminal(client, client.post('/v1/chat', json=request('uniquedeletiontopic')).json())
+    conversation = job['conversation_id']
+    assert store.rows("SELECT rowid FROM message_search WHERE message_search MATCH 'uniquedeletiontopic'")
+    assert client.delete('/v1/conversations/' + str(conversation)).json()['deleted']
+    assert store.messages(conversation) == []
+    assert store.rows("SELECT rowid FROM message_search WHERE message_search MATCH 'uniquedeletiontopic'") == []
+    assert client.get('/v1/jobs/' + job['id']).status_code == 404
+    assert client.get('/v1/conversations/' + str(conversation)).status_code == 404
+    assert client.delete('/v1/conversations/' + str(conversation)).status_code == 404
+
+
+def test_delete_chat_is_blocked_while_a_response_is_running(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    api.waiting = True
+    job = client.post('/v1/chat', json=request()).json()
+    assert api.started.wait(1)
+    assert client.delete('/v1/conversations/' + str(job['conversation_id'])).status_code == 409
+    assert store.messages(job['conversation_id'])
+
+
+def test_work_mode_uses_real_plan_and_draft_pipeline(bridge):
+    from tests.test_work_tasks import DraftAPI
+    service, api, store, client, info, payload, changed, indicator = bridge
+    draft_api = DraftAPI()
+    service.replace_api(draft_api)
+    response = client.post('/v1/chat', json=request('Write a proposal', mode='work'))
+    assert response.status_code == 202
+    job = terminal(client, response.json())
+    assert job['mode'] == 'work'
+    assert job['state'] == 'finished'
+    assert all(step['state'] == 'finished' for step in job['steps'])
+    assert 'A useful draft.' in job['text']
+    assert list(service.config.project_root.rglob('result.md'))
+    assert client.post('/v1/chat', json=request(mode='unsupported')).status_code == 400
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "8.8.8.8", "example.com", "::1", "224.0.0.1"])
+def test_public_unspecified_and_hostname_listeners_are_refused(bridge, host):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    service.stop()
+    with pytest.raises(ValueError):
+        service.start(host, 0)

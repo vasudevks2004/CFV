@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'ai.naadan.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'ai.naadan.mobile'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+        testInstrumentationRunner 'ai.naadan.mobile.MobileReviewInstrumentation'
+    }
+    signingConfigs {
+        localRelease {
+            storeFile rootProject.file('../../data/android-signing/naadan-ai.p12')
+            storePassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            keyAlias 'naadan-ai'
+            keyPassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            storeType 'PKCS12'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.localRelease
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+    testBuildType 'release'
+}

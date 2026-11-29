@@ -71,9 +71,12 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
                                                  border: none; font-weight: 600; }}
     QPushButton#primary:hover, QPushButton#sendButton:hover {{ background: {accent}; border: 1px solid {colors['muted']}; }}
     QPushButton#sendButton:disabled {{ background: {colors['elevated']}; color: {colors['muted']}; }}
+    QPushButton#primary:disabled {{ background: {colors['elevated']}; color: {colors['muted']}; }}
     QPushButton#sidebarButton {{ background: transparent; border: 1px solid {colors['border']};
                                 text-align: left; padding: 10px 12px; }}
     QPushButton#sidebarButton:hover {{ background: {colors['elevated']}; }}
+    QPushButton#modeButton {{ background: transparent; color: {colors['muted']}; border: none; padding: 7px 18px; }}
+    QPushButton#modeButton:checked {{ background: {colors['elevated']}; color: {colors['text']}; font-weight: 600; }}
     QPushButton#ghost, QToolButton#ghost, QPushButton#messageCopy {{ background: transparent; border: none; color: {colors['muted']}; }}
     QPushButton#ghost:hover, QToolButton#ghost:hover, QPushButton#messageCopy:hover {{ background: {colors['elevated']}; color: {colors['text']}; }}
     QPushButton#messageCopy {{ padding: 3px 7px; font-size: 11px; }}

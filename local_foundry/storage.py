@@ -21,6 +21,8 @@ class Store:
             CREATE VIRTUAL TABLE IF NOT EXISTS message_search USING fts5(content, content=messages, content_rowid=id);
             CREATE TRIGGER IF NOT EXISTS messages_ai AFTER INSERT ON messages BEGIN
               INSERT INTO message_search(rowid,content) VALUES(new.id,new.content); END;
+            CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
+              INSERT INTO message_search(message_search,rowid,content) VALUES('delete',old.id,old.content); END;
             CREATE TABLE IF NOT EXISTS memories(id INTEGER PRIMARY KEY, content TEXT NOT NULL);
             CREATE VIRTUAL TABLE IF NOT EXISTS memory_search USING fts5(content, content=memories, content_rowid=id);
             CREATE TRIGGER IF NOT EXISTS memories_ai AFTER INSERT ON memories BEGIN
@@ -55,6 +57,14 @@ class Store:
 
     def messages(self, conversation: int) -> list[dict]:
         return self.rows("SELECT role,content,status FROM messages WHERE conversation_id=? ORDER BY id", (conversation,))
+
+    def delete_conversation(self, conversation: int) -> bool:
+        with self.lock, self.db:
+            if self.db.execute("SELECT 1 FROM conversations WHERE id=?", (conversation,)).fetchone() is None:
+                return False
+            self.db.execute("DELETE FROM messages WHERE conversation_id=?", (conversation,))
+            self.db.execute("DELETE FROM conversations WHERE id=?", (conversation,))
+            return True
 
     def setting(self, key: str, default=None):
         rows = self.rows("SELECT value FROM settings WHERE key=?", (key,))

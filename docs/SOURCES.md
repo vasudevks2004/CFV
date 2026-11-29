@@ -22,5 +22,9 @@ Checked during implementation; exact installed dependencies are recorded in lock
 - Linear GraphQL authentication and read queries: https://linear.app/developers/graphql
 - Todoist API v1 account and task endpoints: https://developer.todoist.com/api/v1/
 - Supabase publishable and secret API keys: https://supabase.com/docs/guides/getting-started/api-keys
+- Android native app widgets: https://developer.android.com/develop/ui/views/appwidgets and https://developer.android.com/develop/ui/views/appwidgets/overview
+- Android Gradle plugin 9.1 compatibility: https://developer.android.com/build/releases/agp-9-1-0-release-notes
+- Local X.509 certificate generation: https://cryptography.io/en/latest/x509/tutorial/
+- Java signing keystore tooling: https://docs.oracle.com/en/java/javase/24/docs/specs/man/keytool.html
 
 Online documentation verification is part of initial development. The resulting application does not load documentation, fonts, scripts or models from the internet automatically.

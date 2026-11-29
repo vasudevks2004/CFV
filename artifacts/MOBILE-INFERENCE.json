@@ -1,0 +1,34 @@
+{
+  "kind": "online-machine local diagnostic; not offline certification",
+  "model": "qwen3.5:4b",
+  "transport": "verified HTTPS loopback phone bridge",
+  "results": [
+    {
+      "mode": "chat",
+      "state": "finished",
+      "seconds": 14.17,
+      "text": "ready",
+      "steps": []
+    },
+    {
+      "mode": "work",
+      "state": "finished",
+      "seconds": 4.8,
+      "text": "# Work result\n\n## Draft a single-sentence welcome note\n\nWelcome to our team!  \n1. Compose a concise, warm greeting suitable for a text message.\n\nSaved on your laptop: `work/598cb7ab-19af-4d84-9564-f0e78b9f72dc/result.md`",
+      "steps": [
+        {
+          "title": "Make a plan",
+          "state": "finished"
+        },
+        {
+          "title": "Draft a single-sentence welcome note",
+          "state": "finished"
+        },
+        {
+          "title": "Save the result",
+          "state": "finished"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="naadan_widget_label">naadan.ai · Workspace</string>
+    <string name="naadan_widget_description">New chat, recent chats and your laptop’s last checked connection status.</string>
+    <string name="quick_widget_label">naadan.ai · Quick ask</string>
+    <string name="quick_widget_description">Open a new naadan.ai chat from your home screen.</string>
+</resources>
