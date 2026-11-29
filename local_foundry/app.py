@@ -9,12 +9,12 @@ import sys
 import time
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal, QObject, QSize
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QFormLayout,
     QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QDialog, QDialogButtonBox,
     QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
-    QSplitter, QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from local_foundry.agent import Agent
@@ -26,7 +26,6 @@ from local_foundry.events import Cancelled, State, Task
 from local_foundry.images import generate
 from local_foundry.integrations import Integrations
 from local_foundry.ollama import Ollama
-from local_foundry.pet import Pet
 from local_foundry.security import Approvals, FolderPolicy
 from local_foundry.storage import Store
 from local_foundry.telemetry import sample
@@ -155,119 +154,229 @@ class Window(QMainWindow):
         root = QWidget()
         self.setCentralWidget(root)
         layout = QHBoxLayout(root)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(20)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(230)
+        sidebar.setFixedWidth(248)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(16, 22, 16, 18)
+        side.setContentsMargins(14, 18, 14, 16)
+        side.setSpacing(8)
+        brand = QHBoxLayout()
+        brand.setContentsMargins(8, 0, 0, 10)
+        brand.setSpacing(10)
         self.brand_logo = QLabel()
         self.brand_logo.setPixmap(QPixmap(str(ASSETS / "brand/icon-512.png")).scaled(
-            64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-        self.brand_logo.setFixedSize(64, 64)
-        side.addWidget(self.brand_logo)
-        side.addSpacing(8)
-        self.brand_wordmark = label(APP_NAME, "title")
-        side.addWidget(self.brand_wordmark)
-        side.addWidget(label("Your machine. Your workspace.", "muted"))
-        side.addSpacing(18)
+            30, 30, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self.brand_logo.setFixedSize(30, 30)
+        brand.addWidget(self.brand_logo)
+        self.brand_wordmark = label(APP_NAME, "brandWordmark")
+        brand.addWidget(self.brand_wordmark)
+        brand.addStretch()
+        side.addLayout(brand)
+        self.new_chat_button = button("New chat", self.new_chat, "sidebarButton")
+        self.new_chat_button.setToolTip("Start a new conversation · Ctrl+N")
+        self.new_chat_button.setAccessibleName("New chat")
+        side.addWidget(self.new_chat_button)
+        side.addSpacing(12)
         self.nav = QListWidget()
+        self.nav.setObjectName("navigation")
+        self.nav.setAccessibleName("Workspace navigation")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         names = [("Chat", "message-square"), ("Workspace", "folder-code"), ("Images", "image"),
                  ("Memory", "brain"), ("Recipes", "sparkles"), ("Settings", "settings")]
         for name, icon_name in names:
             item = QListWidgetItem(name)
-            item.setSizeHint(QSize(180, 44))
+            item.setSizeHint(QSize(180, 36))
             item.setIcon(QIcon(str(ASSETS / "vendor/icons" / f"{icon_name}.svg")))
             self.nav.addItem(item)
         self.nav.currentRowChanged.connect(self.navigate)
-        self.nav.setFixedHeight(320)
+        self.nav.setFixedHeight(220)
         side.addWidget(self.nav)
-        side.addStretch()
-        self.pet = Pet()
-        self.pet.clicked.connect(self.pet_chat)
-        side.addWidget(self.pet, alignment=Qt.AlignmentFlag.AlignHCenter)
-        side.addWidget(label("MOSS · placeholder sprite", "muted"))
-        self.pet_status = label("idle", "badge")
-        side.addWidget(self.pet_status)
+        side.addSpacing(14)
+        side.addWidget(label("Conversations", "sidebarSection"))
+        self.search = QLineEdit()
+        self.search.setObjectName("sidebarSearch")
+        self.search.setPlaceholderText("Search chats…")
+        self.search.setAccessibleName("Search conversations")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self.refresh_history)
+        side.addWidget(self.search)
+        self.history_empty = label("Your chats will appear here.", "muted")
+        self.history_empty.setContentsMargins(10, 8, 4, 0)
+        side.addWidget(self.history_empty)
+        self.history = QListWidget()
+        self.history.setObjectName("conversationHistory")
+        self.history.setAccessibleName("Conversation history")
+        self.history.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.history.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.history.itemClicked.connect(self.open_conversation)
+        self.history.itemActivated.connect(self.open_conversation)
+        side.addWidget(self.history, 1)
+        side.addSpacing(12)
+        self.network = label("●  Local processing · offline", "status")
+        side.addWidget(self.network)
         self.resources = label("Measuring GPU / RAM…", "muted")
         side.addWidget(self.resources)
         layout.addWidget(sidebar)
-        main = QVBoxLayout()
-        header = QHBoxLayout()
-        self.network = label("OFFLINE · local processing", "badge")
-        header.addWidget(self.network)
+        content = QWidget()
+        content.setObjectName("content")
+        main = QVBoxLayout(content)
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(0)
+        header_frame = QFrame()
+        header_frame.setObjectName("appHeader")
+        header = QHBoxLayout(header_frame)
+        header.setContentsMargins(28, 12, 24, 12)
+        header.setSpacing(14)
+        self.page_title = label("Chat", "pageTitle")
+        header.addWidget(self.page_title)
+        self.conversation_title = label("New conversation", "muted")
+        self.conversation_title.setMaximumWidth(330)
+        self.conversation_title.setWordWrap(False)
+        header.addWidget(self.conversation_title)
         header.addStretch()
-        self.stop = button("■  Stop", self.stop_task, "stop")
+        self.task_state = State.IDLE
+        self.task_status = label("Ready", "taskStatus")
+        header.addWidget(self.task_status)
+        self.stop = button("Stop", self.stop_task, "stop")
         self.stop.setEnabled(False)
         header.addWidget(self.stop)
-        header.addWidget(button("Unload GPU", self.unload))
-        main.addLayout(header)
+        header.addWidget(button("Unload GPU", self.unload, "ghost"))
+        main.addWidget(header_frame)
         self.pages = QStackedWidget()
         for page in [self.chat_page(), self.workspace_page(), self.image_page(), self.memory_page(),
                      self.recipes_page(), self.settings_page()]:
+            page_layout = page.layout()
+            if page_layout:
+                page_layout.setContentsMargins(28, 22, 28, 22)
             self.pages.addWidget(page)
         main.addWidget(self.pages)
-        layout.addLayout(main, 1)
+        layout.addWidget(content, 1)
+        QShortcut("Ctrl+N", self).activated.connect(self.new_chat)
+        QShortcut("Ctrl+K", self).activated.connect(self.search.setFocus)
         self.nav.setCurrentRow(0)
 
     def chat_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        top = QHBoxLayout()
-        top.addWidget(label("A quiet place to think.", "title"))
-        top.addStretch()
+        layout.setSpacing(12)
+        self.conversation_stack = QStackedWidget()
+        self.empty_state = QWidget()
+        empty_layout = QVBoxLayout(self.empty_state)
+        empty_layout.setContentsMargins(0, 0, 0, 32)
+        empty_layout.addStretch(3)
+        welcome = QWidget()
+        welcome.setMaximumWidth(780)
+        greeting = QVBoxLayout(welcome)
+        greeting.setSpacing(14)
+        greeting.addWidget(label("A LITTLE SPACE FOR YOUR NEXT BIG IDEA", "welcomeEyebrow"))
+        greeting.addWidget(label("What shall we work on?", "welcomeTitle"))
+        greeting.addWidget(label("Think it through. Build something. Make it yours.", "welcomeSubtitle"))
+        greeting.addSpacing(12)
+        suggestions = QHBoxLayout()
+        suggestions.setSpacing(10)
+        self.suggestion_buttons: list[QPushButton] = []
+        for title, prompt, mode in [
+            ("Build a website", "Build a personal portfolio website with ", "Build portfolio"),
+            ("Explain a concept", "Explain how ", "Explain visually"),
+            ("Explore an idea", "Help me think through ", "Chat"),
+        ]:
+            suggestion = button(title, lambda checked=False, value=prompt, selected=mode:
+                                self.use_suggestion(value, selected), "suggestion")
+            self.suggestion_buttons.append(suggestion)
+            suggestions.addWidget(suggestion)
+        greeting.addLayout(suggestions)
+        empty_layout.addWidget(welcome, alignment=Qt.AlignmentFlag.AlignHCenter)
+        empty_layout.addStretch(4)
+        self.conversation_stack.addWidget(self.empty_state)
+        self.chat_scroll = QScrollArea()
+        self.chat_scroll.setWidgetResizable(True)
+        self.chat_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        message_shell = QWidget()
+        message_row = QHBoxLayout(message_shell)
+        message_row.setContentsMargins(0, 0, 0, 0)
+        message_row.addStretch()
+        self.messages_widget = QWidget()
+        self.messages_widget.setMaximumWidth(820)
+        self.messages_layout = QVBoxLayout(self.messages_widget)
+        self.messages_layout.setContentsMargins(0, 12, 0, 24)
+        self.messages_layout.setSpacing(24)
+        self.messages_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        message_row.addWidget(self.messages_widget, 1)
+        message_row.addStretch()
+        self.chat_scroll.setWidget(message_shell)
+        self.conversation_stack.addWidget(self.chat_scroll)
+        layout.addWidget(self.conversation_stack, 1)
+        compose_row = QHBoxLayout()
+        compose_row.setContentsMargins(0, 0, 0, 0)
+        compose_row.addStretch()
+        composer_column = QWidget()
+        composer_column.setMaximumWidth(820)
+        compose_layout = QVBoxLayout(composer_column)
+        compose_layout.setContentsMargins(0, 0, 0, 0)
+        compose_layout.setSpacing(10)
+        self.composer_card = QFrame()
+        self.composer_card.setObjectName("composerCard")
+        compose = QVBoxLayout(self.composer_card)
+        compose.setContentsMargins(14, 12, 14, 12)
+        compose.setSpacing(10)
+        self.composer = Composer()
+        self.composer.setObjectName("composerEditor")
+        self.composer.setAccessibleName("Message")
+        self.composer.setPlaceholderText("Ask naadan.ai anything…")
+        self.composer.setFixedHeight(78)
+        self.composer.submitted.connect(self.send)
+        compose.addWidget(self.composer)
+        options = QHBoxLayout()
+        options.setSpacing(10)
+        self.mode = QComboBox()
+        self.mode.addItems(["Chat", "Project tools", "Build portfolio", "Explain visually"])
+        self.mode.setAccessibleName("Task mode")
+        self.mode.setToolTip("Choose how to work with your request")
+        options.addWidget(self.mode)
+        self.use_memory = QCheckBox("Use memory")
+        self.use_memory.setToolTip("Include only the memory you have approved")
+        options.addWidget(self.use_memory)
+        options.addStretch()
         self.model = QComboBox()
         self.model.addItems(CANDIDATES)
         self.model.setCurrentText(self.config.model)
+        self.model.setAccessibleName("Local model")
+        self.model.setMinimumWidth(170)
         self.model.currentTextChanged.connect(self.select_model)
-        top.addWidget(self.model)
-        top.addWidget(button("Refresh", self.refresh_models))
-        top.addWidget(button("New chat", self.new_chat))
-        layout.addLayout(top)
-        self.model_status = label("Checking local Ollama…", "muted")
-        layout.addWidget(self.model_status)
-        split = QSplitter()
-        history_panel = QWidget()
-        history_layout = QVBoxLayout(history_panel)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Search conversation text")
-        self.search.textChanged.connect(self.refresh_history)
-        history_layout.addWidget(self.search)
-        self.history = QListWidget()
-        self.history.itemClicked.connect(self.open_conversation)
-        history_layout.addWidget(self.history)
-        split.addWidget(history_panel)
-        self.chat_scroll = QScrollArea()
-        self.chat_scroll.setWidgetResizable(True)
-        self.messages_widget = QWidget()
-        self.messages_layout = QVBoxLayout(self.messages_widget)
-        self.messages_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.chat_scroll.setWidget(self.messages_widget)
-        split.addWidget(self.chat_scroll)
-        split.setSizes([190, 780])
-        layout.addWidget(split, 1)
-        options = QHBoxLayout()
-        self.mode = QComboBox()
-        self.mode.addItems(["Chat", "Project tools", "Build portfolio", "Explain visually"])
-        options.addWidget(self.mode)
-        self.use_memory = QCheckBox("Include approved memory")
-        options.addWidget(self.use_memory)
-        options.addStretch()
-        options.addWidget(label("Enter to send · Shift+Enter for a new line", "muted"))
-        layout.addLayout(options)
-        compose = QHBoxLayout()
-        self.composer = Composer()
-        self.composer.setPlaceholderText("Ask anything, or choose Build portfolio to create and test a local website…")
-        self.composer.setFixedHeight(90)
-        self.composer.submitted.connect(self.send)
-        compose.addWidget(self.composer, 1)
-        self.send_button = button("Send  →", self.send, "primary")
-        compose.addWidget(self.send_button)
-        layout.addLayout(compose)
+        options.addWidget(self.model)
+        self.send_button = button("↑", self.send, "sendButton")
+        self.send_button.setFixedSize(36, 36)
+        self.send_button.setAccessibleName("Send message")
+        self.send_button.setToolTip("Send message · Enter")
+        options.addWidget(self.send_button)
+        compose.addLayout(options)
+        compose_layout.addWidget(self.composer_card)
+        hint = QHBoxLayout()
+        self.model_status = label("Checking local Ollama…", "composerHint")
+        hint.addWidget(self.model_status, 1)
+        refresh = button("Refresh", self.refresh_models, "ghost")
+        hint.addWidget(refresh)
+        keyboard_hint = label("Enter to send · Shift+Enter for a new line", "composerHint")
+        keyboard_hint.setWordWrap(False)
+        hint.addWidget(keyboard_hint)
+        compose_layout.addLayout(hint)
+        compose_row.addWidget(composer_column, 1)
+        compose_row.addStretch()
+        layout.addLayout(compose_row)
         return page
+
+    def use_suggestion(self, prompt: str, mode: str) -> None:
+        if self.is_busy():
+            return
+        self.mode.setCurrentText(mode)
+        self.composer.setPlainText(prompt)
+        self.composer.setFocus()
+        cursor = self.composer.textCursor()
+        cursor.movePosition(cursor.MoveOperation.End)
+        self.composer.setTextCursor(cursor)
 
     def workspace_page(self) -> QWidget:
         page = QWidget()
@@ -427,16 +536,21 @@ class Window(QMainWindow):
         self.setStyleSheet(stylesheet(mode, self.store.setting("accent")))
         for index, name in enumerate(["message-square", "folder-code", "image", "brain", "sparkles", "settings"]):
             self.nav.item(index).setIcon(icon(name, TOKENS[mode]["muted"]))
+        self.new_chat_button.setIcon(icon("message-square", TOKENS[mode]["text"]))
+        for suggestion, name in zip(self.suggestion_buttons, ["folder-code", "sparkles", "brain"]):
+            suggestion.setIcon(icon(name, TOKENS[mode]["muted"]))
 
     def navigate(self, index: int) -> None:
         self.pages.setCurrentIndex(index)
+        self.page_title.setText(self.nav.item(index).text())
+        self.conversation_title.setVisible(index == 0)
 
     def change_theme(self, value: str) -> None:
         self.store.set_setting("theme", value)
         self.apply_theme()
 
     def choose_accent(self) -> None:
-        color = QColorDialog.getColor(QColor(self.store.setting("accent", "#a3e8c6")), self)
+        color = QColorDialog.getColor(QColor(self.store.setting("accent", TOKENS["accent"])), self)
         if color.isValid():
             self.store.set_setting("accent", color.name())
             self.apply_theme()
@@ -541,9 +655,12 @@ class Window(QMainWindow):
 
     def on_event(self, event: dict) -> None:
         kind, text = event["kind"], event["text"]
-        self.pet.task_event(event)
         if kind == "state":
-            self.pet_status.setText(event["state"])
+            self.task_state = State(event["state"])
+            self.task_status.setText({State.IDLE: "Ready", State.WORKING: "Working…",
+                State.WAITING: "Needs attention", State.FINISHED: "Done", State.FAILED: "Failed",
+                State.STOPPED: "Stopped"}[self.task_state])
+            self.task_status.setToolTip(text)
         elif kind == "token":
             self.pending_tokens += text
             return
@@ -563,6 +680,7 @@ class Window(QMainWindow):
         elif kind == "image":
             self.display_image(json.loads(text))
         elif kind in {"tool", "tool_result"}:
+            self.conversation_stack.setCurrentWidget(self.chat_scroll)
             self.messages_layout.addWidget(ToolCard(kind.replace("_", " "), text))
         self.logs.appendPlainText(f"[{event['state']}] {kind}: {text[:4000]}")
 
@@ -575,6 +693,7 @@ class Window(QMainWindow):
             self.chat_scroll.verticalScrollBar().setValue(self.chat_scroll.verticalScrollBar().maximum())
 
     def add_message(self, role: str, text: str) -> ChatMessage:
+        self.conversation_stack.setCurrentWidget(self.chat_scroll)
         message = ChatMessage(role, text)
         self.messages_layout.addWidget(message)
         return message
@@ -582,12 +701,17 @@ class Window(QMainWindow):
     def new_chat(self) -> None:
         if self.is_busy():
             return
+        self.nav.setCurrentRow(0)
         self.conversation_id = None
+        self.conversation_title.setText("New conversation")
+        self.conversation_title.setToolTip("")
         while self.messages_layout.count():
             item = self.messages_layout.takeAt(0)
             child = item.widget() if item else None
             if child:
                 child.deleteLater()
+        self.conversation_stack.setCurrentWidget(self.empty_state)
+        self.history.clearSelection()
         self.composer.setFocus()
 
     def refresh_history(self, *args) -> None:
@@ -604,13 +728,23 @@ class Window(QMainWindow):
         for row in rows:
             item = QListWidgetItem(row["title"])
             item.setData(Qt.ItemDataRole.UserRole, row["id"])
+            item.setToolTip(row["title"])
+            item.setSizeHint(QSize(180, 36))
             self.history.addItem(item)
+            if row["id"] == self.conversation_id:
+                self.history.setCurrentItem(item)
+        self.history_empty.setText("No matching conversations." if query else "Your chats will appear here.")
+        self.history_empty.setVisible(not rows)
 
     def open_conversation(self, item: QListWidgetItem) -> None:
         if self.is_busy():
             return
         self.new_chat()
         self.conversation_id = item.data(Qt.ItemDataRole.UserRole)
+        self.history.setCurrentItem(item)
+        item.setSelected(True)
+        self.conversation_title.setText(item.text())
+        self.conversation_title.setToolTip(item.text())
         for row in self.store.messages(self.conversation_id):
             self.add_message(row["role"], row["content"] + (f"\n\n[{row['status']}]" if row["status"] != "finished" else "")).finish()
 
@@ -623,8 +757,10 @@ class Window(QMainWindow):
         self.composer.clear()
         if self.conversation_id is None:
             self.conversation_id = self.store.conversation(prompt)
+            self.conversation_title.setText(prompt[:55] + ("…" if len(prompt) > 55 else ""))
+            self.conversation_title.setToolTip(prompt)
         self.store.message(self.conversation_id, "user", prompt)
-        self.add_message("you", prompt)
+        self.add_message("user", prompt)
         self.active_message = self.add_message("assistant", "")
         self.partial = self.pending_tokens = ""
         mode = self.mode.currentText()
@@ -699,10 +835,6 @@ class Window(QMainWindow):
         value = self.preview_url.text()
         if self.workflow.preview and value == self.workflow.preview.url:
             QDesktopServices.openUrl(QUrl(value))
-
-    def pet_chat(self) -> None:
-        self.nav.setCurrentRow(0)
-        self.composer.setFocus()
 
     def unload(self) -> None:
         if self.is_busy():
@@ -795,8 +927,8 @@ class Window(QMainWindow):
     def display_telemetry(self, values: dict) -> None:
         self.telemetry_busy = False
         gpu = f"GPU {values['vram_mb']:.0f} / {values['vram_total_mb']:.0f} MB" if values["vram_mb"] is not None else "GPU unavailable"
-        self.resources.setText(gpu + f"\nRAM {values['system_ram_mb'] / 1024:.1f} / {values['ram_total_mb'] / 1024:.1f} GB"
-                                + f"\nApp {values['app_ram_mb']:.0f} MB")
+        self.resources.setText(gpu + f"\nRAM {values['system_ram_mb'] / 1024:.1f} / {values['ram_total_mb'] / 1024:.1f} GB")
+        self.resources.setToolTip(f"App memory: {values['app_ram_mb']:.0f} MB")
 
     def network_status(self, text: str) -> None:
         self.network.setText(text)

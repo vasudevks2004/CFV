@@ -19,7 +19,7 @@ powershell -ExecutionPolicy Bypass -File scripts/setup.ps1 -DownloadAssets
 powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1
 ```
 
-The core lockfile records the resolved package versions. `package-lock.json` pins the diagram, font, icon and web-check packages. `setup.ps1` uses the Python lockfile; npm tooling and Chromium require the explicit `-DownloadAssets` option. Runtime assets are bundled under `local_foundry/assets/vendor`. Inter and JetBrains Mono are bundled with their SIL Open Font License notices. Original placeholder pet sprites are clearly labeled in the UI. See `THIRD_PARTY_NOTICES.md`.
+The core lockfile records the resolved package versions. `package-lock.json` pins the diagram, font, icon and web-check packages. `setup.ps1` uses the Python lockfile; npm tooling and Chromium require the explicit `-DownloadAssets` option. Runtime assets are bundled under `local_foundry/assets/vendor`. Inter and JetBrains Mono are bundled with their SIL Open Font License notices. See `THIRD_PARTY_NOTICES.md`.
 
 ### Explicit, one-time model downloads
 
@@ -60,6 +60,8 @@ The experimental image preflight inspected publisher metadata only: FLUX compone
 If full-file downloads stall, `scripts/fetch_torch.py --download` and `scripts/fetch_sd_turbo.py --download` provide publisher-hash-verified resumable transfers. They are explicit network utilities, not runtime dependencies. CUDA Torch was installed from the official verified wheel and the compatible image dependency versions are pinned in `pyproject.toml`, `constraints-images.txt` and `requirements-images.lock`.
 
 ## Use the workspace
+
+The interface combines a compact workspace sidebar with a spacious chat view. Conversation search and history stay in the sidebar. The composer contains task mode, approved-memory selection and local model selection. Dark mode uses graphite tones; light mode uses warm ivory. Task progress appears in the header, and the desktop pet has been removed. Press Ctrl+N for a new chat or Ctrl+K to search conversations.
 
 - **Chat:** choose a downloaded local model. Streaming is throttled for lightweight rendering. Enter sends, Shift+Enter inserts a newline. History persists in SQLite and can be searched with FTS5. Code blocks have copy buttons. Stop preserves partial text and marks it stopped.
 - **Project tools:** the model returns schema-validated JSON proposals. Python dispatches only registered tools. Malformed proposals get two repair retries, then fail. Tool results are marked untrusted and appear as collapsible cards. Arbitrary shell commands are not exposed.

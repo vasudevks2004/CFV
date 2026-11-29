@@ -1,5 +1,12 @@
 # Changelog
 
+## Chat and workspace redesign
+
+- Blended a compact Codex-inspired sidebar with Claude-inspired typography, warm neutral colors and a spacious chat canvas.
+- Moved conversation search and history into the sidebar, added a welcome screen and grouped message controls into one composer.
+- Added new-chat and search keyboard shortcuts, and kept local processing and task progress visible.
+- Removed the desktop pet, its sprite assets and its generator; task status now reads directly from task events.
+
 ## Desktop branding
 
 - Renamed the public desktop app to **naadan.ai**.
