@@ -1,5 +1,12 @@
 # Changelog
 
+## Desktop branding
+
+- Renamed the public desktop app to **naadan.ai**.
+- Added an original circuit-N logo, SVG/PNG assets and a Windows icon in nine sizes.
+- Applied the identity to the sidebar, native window/taskbar icon and desktop shortcut.
+- Added a windowless desktop launcher with local Ollama preflight and startup-error logging.
+
 ## 0.1.0
 
 - Added an offline-gated candidate benchmark, raw case results, CSV export, residency sweep and conditional Ollama pin.

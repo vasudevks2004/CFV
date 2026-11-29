@@ -117,7 +117,7 @@ def test_scheduled_recipe_preserves_an_unsent_draft(window):
 
 def test_ui_screenshot(window, qtbot):
     window.show()
-    window.add_message('assistant', 'Welcome to **Local Foundry**.\n\nEverything starts on your machine. Choose a local model, ask a question, or build and test a portfolio in your project folder.').finish()
+    window.add_message('assistant', 'Welcome to **naadan.ai**.\n\nEverything starts on your machine. Choose a local model, ask a question, or build and test a portfolio in your project folder.').finish()
     qtbot.wait(300)
     target = Path(__file__).resolve().parents[1] / 'artifacts/screenshots'
     target.mkdir(parents=True, exist_ok=True)

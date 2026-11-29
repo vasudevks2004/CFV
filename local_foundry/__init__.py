@@ -1,1 +1,1 @@
-"""Local Foundry: models propose; application policy decides."""
+"""naadan.ai: models propose; application policy decides."""

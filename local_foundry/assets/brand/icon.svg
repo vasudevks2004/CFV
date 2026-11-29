@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>naadan.ai app icon</title>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#0d2029"/>
+  <rect x="8.75" y="8.75" width="238.5" height="238.5" rx="55.25" fill="none" stroke="#315564" stroke-width="1.5"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 174v24h30M176 82V58h-30" stroke="#59cfff" stroke-width="9"/>
+    <path d="M80 174V82l96 92V82" stroke="#9af3ce" stroke-width="22"/>
+  </g>
+  <circle cx="112" cy="198" r="8" fill="#59cfff"/>
+  <circle cx="144" cy="58" r="8" fill="#59cfff"/>
+</svg>

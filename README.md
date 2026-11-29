@@ -1,4 +1,4 @@
-# Local Foundry
+# naadan.ai
 
 A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop (8 GB VRAM / 16 GB RAM). Chat, projects, memory, images and explanations run locally after setup. There are no paid API dependencies.
 
@@ -6,9 +6,9 @@ A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop 
 
 ## Start on this laptop
 
-Double-click **`launch.bat`**, or the **Local Foundry** desktop shortcut. The launcher checks local Ollama, starts it when needed, then opens the virtual-environment app. It never pulls weights. Settings accepts only a numeric loopback Ollama address. This machine's existing `OLLAMA_HOST` uses `127.0.0.1:11435`; the app and launcher honor that setting. The usual default is port 11434.
+Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. It opens the app without a command window and checks local Ollama before starting. `launch.bat` remains available for console diagnostics. No weights are pulled at startup. Settings accepts only a numeric loopback Ollama address. This machine's existing `OLLAMA_HOST` uses `127.0.0.1:11435`; the app and launcher honor that setting. The usual default is port 11434.
 
-If Ollama is already running, its environment cannot be changed by the app. Set `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_NO_CLOUD=1` in the server's environment and restart it to enforce those limits at the server too. Within Local Foundry, a shared GPU lease serializes all model requests, unloads other Ollama models before switching, and verifies Ollama releases the GPU before starting image inference. Other programs using the GPU are outside this application's control.
+If Ollama is already running, its environment cannot be changed by the app. Set `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_NO_CLOUD=1` in the server's environment and restart it to enforce those limits at the server too. Within naadan.ai, a shared GPU lease serializes all model requests, unloads other Ollama models before switching, and verifies Ollama releases the GPU before starting image inference. Other programs using the GPU are outside this application's control.
 
 ## Initial setup on another machine
 

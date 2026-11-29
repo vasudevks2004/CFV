@@ -183,5 +183,5 @@ def git(path: Path, args: list[str], cancel: Cancellation) -> dict:
     return run_process([executable, "-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
                         "-c", "submodule.recurse=false", "-c", "diff.ignoreSubmodules=all",
                         "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
-                        "-c", "user.name=Local Foundry", "-c", "user.email=local@foundry.invalid", *args],
+                        "-c", "user.name=naadan.ai", "-c", "user.email=local@naadan.invalid", *args],
                        path, cancel)

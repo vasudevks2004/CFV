@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>naadan.ai circuit N</title>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M80 174v24h30M176 82V58h-30" stroke="#59cfff" stroke-width="9"/>
+    <path d="M80 174V82l96 92V82" stroke="#9af3ce" stroke-width="22"/>
+  </g>
+  <circle cx="112" cy="198" r="8" fill="#59cfff"/>
+  <circle cx="144" cy="58" r="8" fill="#59cfff"/>
+</svg>

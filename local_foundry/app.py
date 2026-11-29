@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from local_foundry.agent import Agent
+from local_foundry.branding import APP_NAME, APP_ICON, configure_windows_identity
 from local_foundry.automation import Recipes
 from local_foundry.chat_widgets import ChatMessage, Composer, ToolCard
 from local_foundry.config import Config, CANDIDATES
@@ -128,7 +129,8 @@ class Window(QMainWindow):
         self.signals.models.connect(self.show_models)
         self.integrations = Integrations(self.approvals, self.signals.network.emit)
         self.recipes = Recipes(self.store, self.signals.recipe.emit)
-        self.setWindowTitle("Local Foundry · Offline AI workspace")
+        self.setWindowTitle(f"{APP_NAME} · Local AI workspace")
+        self.setWindowIcon(QIcon(str(APP_ICON)))
         self.resize(1360, 900)
         self.setMinimumSize(1000, 700)
         self.build_ui()
@@ -160,7 +162,14 @@ class Window(QMainWindow):
         sidebar.setFixedWidth(230)
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(16, 22, 16, 18)
-        side.addWidget(label("LOCAL\nFOUNDRY", "title"))
+        self.brand_logo = QLabel()
+        self.brand_logo.setPixmap(QPixmap(str(ASSETS / "brand/icon-512.png")).scaled(
+            64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self.brand_logo.setFixedSize(64, 64)
+        side.addWidget(self.brand_logo)
+        side.addSpacing(8)
+        self.brand_wordmark = label(APP_NAME, "title")
+        side.addWidget(self.brand_wordmark)
         side.addWidget(label("Your machine. Your workspace.", "muted"))
         side.addSpacing(18)
         self.nav = QListWidget()
@@ -454,7 +463,7 @@ class Window(QMainWindow):
             self.notify(str(exc))
 
     def notify(self, text: str) -> None:
-        QMessageBox.information(self, "Local Foundry", text[:12000])
+        QMessageBox.information(self, APP_NAME, text[:12000])
 
     def is_busy(self) -> bool:
         if self.worker and self.worker.isRunning():
@@ -927,9 +936,12 @@ class Window(QMainWindow):
 
 def main() -> None:
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-background-networking")
+    configure_windows_identity()
     app = QApplication(sys.argv)
-    app.setApplicationName("Local Foundry")
-    app.setOrganizationName("Local Foundry")
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_NAME)
+    app.setOrganizationName(APP_NAME)
+    app.setWindowIcon(QIcon(str(APP_ICON)))
     load_fonts()
     window = Window()
     window.show()
