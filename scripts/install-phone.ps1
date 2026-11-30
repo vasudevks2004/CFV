@@ -15,4 +15,4 @@ if (-not $Serial) {
 if ($LASTEXITCODE -ne 0) { throw 'Installation failed. No existing app or phone data was removed.' }
 & $adb -s $Serial shell am start -n ai.naadan.mobile/.MainActivity
 if ($LASTEXITCODE -ne 0) { throw 'Installed, but Android could not open the app automatically.' }
-Write-Output 'naadan.ai is installed. Pair it from laptop Settings → Phone & home-screen widgets.'
+Write-Output 'naadan.ai is installed. Choose Connect phone at the top of the laptop app to pair it.'

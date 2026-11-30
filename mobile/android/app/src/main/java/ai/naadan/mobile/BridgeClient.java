@@ -82,11 +82,12 @@ public final class BridgeClient implements AutoCloseable {
             connection.setSSLSocketFactory(sockets);
             connection.setHostnameVerifier((name, session) -> host.equals(name));
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(6000);
-            connection.setReadTimeout(20000);
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(8000);
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "naadan.ai Android/1.1");
             // HttpsURLConnection performs the pinned TLS handshake before transmitting headers.
             connection.setRequestProperty("Authorization", "Bearer " + pairing.token);
             if (body != null) {
@@ -105,6 +106,8 @@ public final class BridgeClient implements AutoCloseable {
             try { result = new JSONObject(new String(bytes, StandardCharsets.UTF_8)); }
             catch (Exception error) { throw new IOException("The laptop returned an unreadable response."); }
             if (status < 200 || status >= 300) {
+                if (status == 401) throw new ApiException(status,
+                    "Refresh this connection. On your laptop, choose Connect phone and copy its connection code.");
                 String message = result.optString("error", "The laptop could not complete this request.")
                         .replace(pairing.token, "[removed]");
                 throw new ApiException(status, message.substring(0, Math.min(500, message.length())));

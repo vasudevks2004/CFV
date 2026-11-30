@@ -30,40 +30,61 @@ def icon(name: str, color: str) -> QIcon:
 def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     colors = TOKENS[mode]
     accent = accent or colors["accent"]
-    on_accent = "#252627" if QColor(accent).lightnessF() > 0.6 else "#faf9f5"
+    accent_color = QColor(accent)
+    if not accent_color.isValid():
+        accent = colors["accent"]
+        accent_color = QColor(accent)
+    # Compare actual luminance so custom yellows/greens stay readable too.
+    channels = (accent_color.redF(), accent_color.greenF(), accent_color.blueF())
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+              for value in channels]
+    luminance = sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+    dark_contrast = (luminance + 0.05) / 0.06521
+    light_contrast = 1.05 / (luminance + 0.05)
+    on_accent = "#212121" if dark_contrast >= light_contrast else "#ffffff"
+    if max(dark_contrast, light_contrast) < 4.5:
+        on_accent = "#000000"
     controls = ASSETS / "controls"
     arrow = (controls / f"chevron-{mode}.svg").as_posix()
-    check = (controls / ("check-dark.svg" if on_accent == "#252627" else "check-light.svg")).as_posix()
+    check = (controls / ("check-light.svg" if on_accent == "#ffffff" else "check-dark.svg")).as_posix()
     s, r, t = TOKENS["spacing"], TOKENS["radius"], TOKENS["type"]
     return f"""
     QWidget {{ background: transparent; color: {colors['text']}; font-family: 'Inter Variable';
                font-size: {t['body']}px; }}
     QMainWindow, QDialog {{ background: {colors['bg']}; }}
     QWidget#content {{ background: {colors['bg']}; }}
-    QFrame#sidebar {{ background: {colors['sidebar']}; border: none;
-                      border-right: 1px solid {colors['border']}; }}
+    QFrame#sidebar {{ background: {colors['sidebar']}; border: none; }}
     QFrame#card, QGroupBox {{ background: {colors['panel']}; border: 1px solid {colors['border']};
                              border-radius: {r['md']}px; }}
-    QFrame#appHeader {{ border: none; border-bottom: 1px solid {colors['border']}; }}
+    QFrame#appHeader {{ border: none; }}
     QLabel#title {{ font-size: {t['title']}px; font-weight: 600; }}
     QLabel {{ background: transparent; }}
     QLabel#muted {{ color: {colors['muted']}; font-size: {t['small']}px; }}
     QLabel#brandWordmark {{ font-size: 17px; font-weight: 600; }}
-    QLabel#sidebarSection {{ color: {colors['muted']}; font-size: 11px; font-weight: 600; padding: 8px 10px 5px; }}
-    QLabel#pageTitle {{ font-size: 14px; font-weight: 500; }}
+    QLabel#sidebarSection {{ color: {colors['muted']}; font-size: 11px; font-weight: 500; padding: 8px 10px 5px; }}
+    QLabel#pageTitle {{ font-size: 14px; font-weight: 600; }}
     QLabel#status, QLabel#taskStatus {{ color: {colors['muted']}; font-size: 11px; }}
     QLabel#badge {{ color: {colors['muted']}; background: {colors['elevated']}; padding: 5px 8px;
                     border-radius: {r['sm']}px; font-size: 11px; }}
-    QLabel#welcomeEyebrow {{ color: {colors['muted']}; font-size: 13px; }}
-    QLabel#welcomeTitle {{ font-family: 'Georgia'; font-size: 36px; font-weight: 400; }}
+    QLabel#welcomeEyebrow {{ color: {colors['muted']}; font-size: 12px; }}
+    QLabel#welcomeTitle {{ font-size: 30px; font-weight: 600; }}
     QLabel#welcomeSubtitle {{ color: {colors['muted']}; font-size: 14px; }}
     QLabel#composerHint {{ color: {colors['muted']}; font-size: 11px; }}
+    QLabel#setupTitle {{ font-size: 25px; font-weight: 600; }}
+    QLabel#stepNumber {{ color: {colors['text']}; background: {colors['elevated']};
+                        font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 12px; }}
+    QLabel#success {{ color: {colors['success']}; background: {colors['success_bg']};
+                     padding: 10px 12px; border-radius: 10px; font-size: 13px; }}
+    QLabel#problem {{ color: {colors['danger']}; background: {colors['problem_bg']};
+                     padding: 10px 12px; border-radius: 10px; font-size: 13px; }}
+    QFrame#setupCard {{ background: {colors['panel']}; border: 1px solid {colors['border']};
+                       border-radius: 16px; }}
     QFrame#pluginCard {{ background: {colors['panel']}; border: 1px solid {colors['border']}; border-radius: {r['md']}px; }}
     QLabel#pluginName {{ font-size: 24px; font-weight: 600; }}
     QLabel#pluginSubtitle {{ color: {colors['muted']}; font-size: 13px; }}
     QLabel#pluginState {{ background: {colors['elevated']}; color: {colors['text']}; border-radius: 8px; padding: 5px 9px; font-size: 12px; }}
     QPushButton, QToolButton {{ background: {colors['panel']}; border: 1px solid {colors['border']};
-                               border-radius: {r['sm']}px; padding: 7px 12px; }}
+                               border-radius: {r['sm']}px; padding: 8px 12px; }}
     QPushButton:hover, QToolButton:hover {{ background: {colors['elevated']}; }}
     QPushButton:pressed, QToolButton:pressed {{ border-color: {colors['muted']}; }}
     QPushButton:disabled {{ color: {colors['muted']}; background: transparent; }}
@@ -72,18 +93,25 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     QPushButton#primary:hover, QPushButton#sendButton:hover {{ background: {accent}; border: 1px solid {colors['muted']}; }}
     QPushButton#sendButton:disabled {{ background: {colors['elevated']}; color: {colors['muted']}; }}
     QPushButton#primary:disabled {{ background: {colors['elevated']}; color: {colors['muted']}; }}
-    QPushButton#sidebarButton {{ background: transparent; border: 1px solid {colors['border']};
-                                text-align: left; padding: 10px 12px; }}
+    QPushButton#sendButton {{ padding: 0; border-radius: 18px; font-size: 20px; }}
+    QPushButton#sidebarButton {{ background: transparent; border: 1px solid transparent;
+                                text-align: left; padding: 9px 10px; font-weight: 500; }}
     QPushButton#sidebarButton:hover {{ background: {colors['elevated']}; }}
-    QPushButton#modeButton {{ background: transparent; color: {colors['muted']}; border: none; padding: 7px 18px; }}
+    QPushButton#modeButton {{ background: transparent; color: {colors['muted']}; border: 1px solid transparent;
+                             padding: 7px 16px; border-radius: 15px; }}
     QPushButton#modeButton:checked {{ background: {colors['elevated']}; color: {colors['text']}; font-weight: 600; }}
-    QPushButton#ghost, QToolButton#ghost, QPushButton#messageCopy {{ background: transparent; border: none; color: {colors['muted']}; }}
+    QPushButton#connectionButton {{ background: transparent; border: 1px solid {colors['border']};
+                                   color: {colors['text']}; border-radius: 16px; padding: 7px 13px; font-size: 12px; }}
+    QPushButton#connectionButton:hover {{ background: {colors['elevated']}; }}
+    QPushButton#ghost, QToolButton#ghost, QPushButton#messageCopy {{ background: transparent; border: 1px solid transparent; color: {colors['muted']}; }}
     QPushButton#ghost:hover, QToolButton#ghost:hover, QPushButton#messageCopy:hover {{ background: {colors['elevated']}; color: {colors['text']}; }}
+    QPushButton#ghost:focus, QPushButton#modeButton:focus, QPushButton#sidebarButton:focus,
+    QPushButton#connectionButton:focus, QPushButton#messageCopy:focus {{ border: 1px solid {colors['muted']}; }}
     QPushButton#messageCopy {{ padding: 3px 7px; font-size: 11px; }}
     QPushButton#suggestion {{ background: transparent; border: 1px solid {colors['border']};
-                             text-align: left; padding: 13px 16px; border-radius: {r['md']}px; }}
+                             text-align: left; padding: 11px 14px; border-radius: {r['md']}px; font-size: 13px; }}
     QPushButton#suggestion:hover {{ background: {colors['panel']}; border-color: {colors['muted']}; }}
-    QPushButton#stop {{ color: {TOKENS['danger']}; }}
+    QPushButton#stop {{ color: {colors['danger']}; }}
     QPushButton#stop:disabled {{ color: {colors['muted']}; }}
     QListWidget, QTextEdit, QPlainTextEdit, QTextBrowser, QLineEdit, QComboBox, QSpinBox {{
         background: {colors['panel']}; border: 1px solid {colors['border']};
@@ -102,12 +130,18 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     QListWidget#navigation, QListWidget#conversationHistory {{ background: transparent; border: none; padding: 0; }}
     QListWidget#navigation::item {{ padding: 6px 10px; }}
     QListWidget#conversationHistory::item {{ padding: 9px 10px; font-size: 12px; }}
-    QLineEdit#sidebarSearch {{ background: transparent; border: 1px solid {colors['border']}; font-size: 12px; padding: 7px 10px; }}
+    QListWidget#pluginCatalog {{ background: transparent; border: none; padding: 0; }}
+    QLineEdit#sidebarSearch {{ background: transparent; border: 1px solid transparent; font-size: 12px; padding: 7px 10px; }}
+    QLineEdit#sidebarSearch:hover {{ background: {colors['elevated']}; }}
+    QLineEdit#sidebarSearch:focus {{ border-color: {colors['border']}; background: {colors['panel']}; }}
     QFrame#composerCard {{ background: {colors['panel']}; border: 1px solid {colors['border']}; border-radius: {r['lg']}px; }}
     QPlainTextEdit#composerEditor {{ background: transparent; border: none; border-radius: 0; padding: 4px; font-size: 15px; }}
-    QFrame#userMessage {{ background: {colors['user']}; border: none; border-radius: {r['md']}px; }}
-    QFrame#assistantMessage {{ background: transparent; border: none; }}
-    QLabel#messageRole {{ color: {colors['muted']}; font-size: 12px; font-weight: 600; }}
+    QFrame#composerCard QComboBox {{ background: transparent; border: 1px solid transparent; padding: 5px 22px 5px 8px; font-size: 12px; }}
+    QFrame#composerCard QComboBox:hover {{ background: {colors['elevated']}; }}
+    QFrame#userMessage, QFrame#assistantMessage {{ background: transparent; border: none; }}
+    QFrame#messageSurface[user="true"] {{ background: {colors['user']}; border: none; border-radius: 18px; }}
+    QFrame#messageSurface[user="false"] {{ background: transparent; border: none; }}
+    QLabel#messageRole {{ color: {colors['muted']}; font-size: 11px; font-weight: 500; }}
     QTextBrowser#messageBody {{ border: none; background: transparent; padding: 0; font-size: 15px; }}
     QTabWidget::pane {{ border: 1px solid {colors['border']}; border-radius: {r['sm']}px; }}
     QTabBar::tab {{ padding: {s['sm']}px {s['md']}px; background: {colors['panel']}; }}
@@ -127,4 +161,8 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url("{check}"); }}
     QGroupBox {{ margin-top: {s['md']}px; padding: {s['md']}px; }}
     QToolTip {{ background: {colors['elevated']}; color: {colors['text']}; border: 1px solid {colors['border']}; padding: 5px; }}
+    QMenu {{ background: {colors['panel']}; color: {colors['text']}; border: 1px solid {colors['border']}; border-radius: 10px; padding: 5px; }}
+    QMenu::item {{ padding: 8px 14px; border-radius: 6px; }}
+    QMenu::item:selected {{ background: {colors['elevated']}; }}
+    QMenu::separator {{ height: 1px; background: {colors['border']}; margin: 5px 8px; }}
     """

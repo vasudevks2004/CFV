@@ -26,5 +26,8 @@ Checked during implementation; exact installed dependencies are recorded in lock
 - Android Gradle plugin 9.1 compatibility: https://developer.android.com/build/releases/agp-9-1-0-release-notes
 - Local X.509 certificate generation: https://cryptography.io/en/latest/x509/tutorial/
 - Java signing keystore tooling: https://docs.oracle.com/en/java/javase/24/docs/specs/man/keytool.html
+- Windows firewall rule priority and explicit blocks: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-windows-firewall-with-advanced-security-guidance
+- Scoped firewall rule changes: https://learn.microsoft.com/en-us/powershell/module/netsecurity/set-netfirewallrule
+- Current-user Windows DPAPI protection: https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
 
 Online documentation verification is part of initial development. The resulting application does not load documentation, fonts, scripts or models from the internet automatically.

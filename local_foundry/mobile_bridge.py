@@ -7,18 +7,16 @@ from collections import OrderedDict
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
-from pathlib import Path
 import re
-import secrets
 import ssl
 from threading import BoundedSemaphore, RLock, Thread, current_thread
+import time
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -28,6 +26,7 @@ from local_foundry.events import Cancellation, Cancelled
 from local_foundry.ollama import Ollama
 from local_foundry.storage import Store
 from local_foundry.work_tasks import WorkRunner
+from local_foundry.mobile_identity import PhoneIdentity
 
 
 MAX_BODY_BYTES = 32 * 1024
@@ -140,6 +139,8 @@ class _Handler(BaseHTTPRequestHandler):
                 raise _APIError(405, "This method is not supported.")
             body = self._body() if method == "POST" else None
             status, data = bridge._route(method, parts.path, body)
+            if "naadan.ai android" in self.headers.get("User-Agent", "").lower():
+                bridge.note_phone_seen()
             self._json(status, data)
         except _APIError as exc:
             self._json(exc.status, {"error": exc.message})
@@ -159,6 +160,9 @@ class _Handler(BaseHTTPRequestHandler):
             raise _APIError(411, "A valid content length is required.")
         length = int(lengths[0])
         if length > MAX_BODY_BYTES:
+            # Drain a small, bounded excess before closing TLS. Otherwise an
+            # unread request can reset the socket and discard the 413 response.
+            self.rfile.read(min(length, MAX_BODY_BYTES + 4096))
             raise _APIError(413, "The request exceeds the phone API size limit.")
         raw = self.rfile.read(length)
         if len(raw) != length:
@@ -204,6 +208,22 @@ class MobileBridge:
         self._jobs: OrderedDict[str, _Job] = OrderedDict()
         self._requests: dict[str, tuple[str, str]] = {}
         self.info: ConnectionInfo | None = None
+        self.identity = PhoneIdentity(self.config.home / "mobile")
+        self.last_seen: float | None = None
+
+    def note_phone_seen(self) -> None:
+        with self._lock:
+            first = self.last_seen is None
+            self.last_seen = time.time()
+        if first:
+            self.changed()
+
+    def reset_pairing(self) -> None:
+        with self._lock:
+            if self.running or self.is_busy():
+                raise RuntimeError("Stop phone access before forgetting paired phones.")
+            self.identity.reset()
+            self.last_seen = None
 
     @property
     def running(self) -> bool:
@@ -260,10 +280,10 @@ class MobileBridge:
         with self._lock:
             if self.running or self.is_busy():
                 raise RuntimeError("Stop the existing phone connection before enabling another one.")
-            context, fingerprint = self._tls(str(address))
+            context, fingerprint, token = self.identity.load_or_create(str(address))
             server = _Server((str(address), port), self, context)
             actual_port = server.server_address[1]
-            self._token = secrets.token_urlsafe(32)
+            self._token = token
             self._jobs.clear()
             self._requests.clear()
             self._allowed_hosts = {f"{address}:{actual_port}"}
@@ -278,38 +298,6 @@ class MobileBridge:
                                          name="naadan-phone-api", daemon=True)
             self._server_thread.start()
             return self.info
-
-    def _tls(self, host: str) -> tuple[ssl.SSLContext, str]:
-        # Deferred import keeps the desktop importable while dependencies are set up.
-        from cryptography import x509
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import ec
-        from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
-
-        folder: Path = self.config.home / "mobile"
-        folder.mkdir(parents=True, exist_ok=True)
-        key_path, cert_path = folder / "key.pem", folder / "cert.pem"
-        key = ec.generate_private_key(ec.SECP256R1())
-        subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, APP_NAME + " phone connection")])
-        now = datetime.now(timezone.utc)
-        cert = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject)
-                .public_key(key.public_key()).serial_number(x509.random_serial_number())
-                .not_valid_before(now - timedelta(minutes=5)).not_valid_after(now + timedelta(days=365))
-                .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.IPv4Address(host))]), False)
-                .add_extension(x509.BasicConstraints(ca=False, path_length=None), True)
-                .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
-                .sign(key, hashes.SHA256()))
-        # The on-disk key is encrypted. Its fresh passphrase exists only while
-        # loading this SSLContext; re-enabling access generates a new identity.
-        password = secrets.token_bytes(32)
-        key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                               serialization.BestAvailableEncryption(password)))
-        key_path.chmod(0o600)
-        cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
-        context.load_cert_chain(cert_path, key_path, password=password)
-        return context, cert.fingerprint(hashes.SHA256()).hex()
 
     def _authenticate(self, value: str) -> None:
         with self._lock:

@@ -29,6 +29,23 @@ def test_screens_and_themes(window):
     assert not window.integrations.enabled['supabase']
 
 
+def test_phone_access_restores_only_a_previously_enabled_connection(window):
+    import socket
+    assert not window.mobile.running
+    window.restore_phone_access()
+    assert not window.mobile.running
+    with socket.socket() as reserve:
+        reserve.bind(('127.0.0.1', 0))
+        port = reserve.getsockname()[1]
+    window.store.set_setting('phone_connection', {'host': '127.0.0.1', 'port': port})
+    window.restore_phone_access()
+    assert window.mobile.info.url == f'https://127.0.0.1:{port}'
+    window.mobile.stop()
+    window.store.set_setting('phone_connection', {'host': '8.8.8.8', 'port': port})
+    window.restore_phone_access()
+    assert not window.mobile.running
+
+
 def test_memory_ui_add_is_explicit_approval(window):
     window.memory_text.setPlainText('Prefer offline tools')
     window.add_memory()
@@ -144,8 +161,8 @@ def test_sidebar_history_reopens_chat_and_new_chat_restores_welcome(window, qtbo
 
 def test_welcome_suggestion_prepares_request_without_sending(window, qtbot):
     qtbot.mouseClick(window.suggestion_buttons[0], Qt.MouseButton.LeftButton)
-    assert window.mode.currentText() == 'Build portfolio'
-    assert window.composer.toPlainText().startswith('Build a personal portfolio')
+    assert window.mode.currentText() == 'Work · Plan & draft'
+    assert window.composer.toPlainText().startswith('Help me write a clear draft')
     assert window.conversation_id is None
     assert window.worker is None
 

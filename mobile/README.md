@@ -2,13 +2,19 @@
 
 The Android companion provides Chat, Work, conversation history, confirmed chat deletion and two native home-screen widgets. Your laptop runs the local model and stores the conversation history. Keep the laptop awake with naadan.ai open, and connect both devices to the same Wi-Fi.
 
-## Install and pair
+## Update, connect and pair
 
-1. Transfer `dist/naadan-ai-android.apk` to your Android phone and open it to install. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
-2. Reopen the updated laptop app. Open **Settings → Phone & home-screen widgets**.
-3. Choose your laptop's Wi-Fi address and click **Enable phone access**. The listener is off at startup.
-4. Scan the QR with your phone camera to open the installed app. Alternatively, copy the connection code into the phone app's **Connect** screen and tap **Connect & verify**.
-5. Enabling phone access again creates a new code and laptop certificate. Reconnect the phone with that new code. **Stop phone access** revokes the current connection.
+The update is configured as **1.1.0, version code 2**, using the existing local release signing identity. Install the newly built `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. The current build, signature and connection-repair verification status is recorded in `artifacts/PHONE-CONNECTION-FIX.md`.
+
+1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
+2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
+3. Let the connection check finish. If Windows access needs attention, choose **Fix Windows connection** and complete Windows' administrator prompt. The guide checks again after repair. The prompt is required by Windows to change its firewall rules; declining it leaves that repair unapplied.
+4. When the guide is ready, scan its QR with your phone camera. Alternatively, choose **Copy connection code**, paste it into the phone app's **Connect** screen and tap **Connect & verify**.
+5. The laptop guide reports a last-checked time after an authenticated phone request reaches it. A successful laptop self-check alone does not prove that your phone can reach it over Wi-Fi.
+
+On Windows, pairing now survives ordinary app/laptop restarts when you use the same Windows account, address and port. Once enabled, phone access restarts automatically when you reopen naadan.ai; an already paired phone can reconnect without a new code. **Pause phone access** stops the service and prevents automatic activation while retaining its protected pairing identity. Choose **Connect phone → Prepare connection** to enable it again.
+
+Use **Advanced connection options → Forget paired phones…** when you deliberately want a new pairing identity. Your phone then needs the new code. A router-assigned IP change also creates a new laptop identity; a port change requires a new connection URL. If Windows cannot unlock the protected identity, or its certificate expires, follow the guide's reset instruction and pair again.
 
 For USB installation with Android debugging already authorized:
 
@@ -16,7 +22,7 @@ For USB installation with Android debugging already authorized:
 pwsh -File scripts/install-phone.ps1
 ```
 
-The helper selects one authorized physical Android device, or accepts `-Serial` when you deliberately choose a device. It does not uninstall an existing app to bypass a signing conflict. No physical phone was connected during delivery; installation was verified in an Android emulator.
+The helper selects one authorized physical Android device, or accepts `-Serial` when you deliberately choose a device. It does not uninstall an existing app to bypass a signing conflict. The original installation was verified in an Android emulator. Check the connection-fix report for the latest physical-device and update verification status.
 
 ## Add widgets
 
@@ -37,11 +43,15 @@ Delete a conversation from the phone's History list or its open-chat toolbar. An
 
 ## Connection and privacy
 
-Phone traffic uses HTTPS with the exact laptop certificate fingerprint from the pairing code. Tokens are never sent in HTTP query strings or server logs. The phone protects its connection credential with Android Keystore AES-GCM, and app backup/device-transfer rules exclude app data. The laptop's generated TLS private key is encrypted on disk with a temporary in-memory password.
+Phone traffic uses HTTPS with the exact laptop certificate fingerprint from the pairing code. Tokens are never sent in HTTP query strings or server logs. The phone protects its connection credential with Android Keystore AES-GCM, and app backup/device-transfer rules exclude app data. On Windows, the laptop saves its pairing identity under the current account's DPAPI protection; the projected TLS private-key file is also encrypted. Pausing access does not discard that saved identity. Explicitly forgetting paired phones removes it.
 
 The listener binds only to the chosen private/loopback IPv4 address. It has no anonymous browser/CORS access, model-selection endpoint, filesystem tools or shell. Chat bodies, response sizes, history and concurrent requests are bounded. Desktop and phone inference share the same Ollama client and GPU lock; the app prevents conflicting task starts and service reconfiguration during a phone task.
 
-If connection verification fails, keep the laptop awake, select its Wi-Fi interface, check that both devices share the network, and verify Windows permits the app on the private network. Some guest Wi-Fi networks isolate devices. The laptop-only address `127.0.0.1` is intended for USB forwarding/testing rather than ordinary Wi-Fi pairing.
+If the phone says it cannot reach the laptop, open **Connect phone** on the laptop first and use its checks. The guide separates service availability from Windows network access and offers the scoped repair when needed. Its advanced options let you choose another laptop interface or port. The laptop-only address `127.0.0.1` is intended for USB forwarding/testing rather than Wi-Fi pairing.
+
+The Windows repair targets the naadan.ai runtime, selected local IPv4 address, phone TCP port and current Wi-Fi subnet. It adds a matching allow rule and excludes that port from a matching local runtime-specific TCP block while preserving the remaining blocked ports. It keeps the network's existing Public/Private category and does not disable Windows Firewall. Managed/domain policies are left for their administrator. A backup of intended rule changes is saved under `data/phone-network/`; the helper attempts to roll back its changes if repair fails.
+
+If Windows checks pass but the phone still cannot connect, check that the laptop is awake and both devices use the same Wi-Fi rather than mobile data or different guest networks. Guest-network client isolation can prevent device-to-device traffic. If the error instead says the laptop identity changed, use a fresh code from this laptop rather than bypassing certificate verification.
 
 ## Build and verification
 
@@ -53,4 +63,4 @@ pwsh -File scripts/build-mobile.ps1 -JavaHome 'C:\Program Files\Java\jdk-24'
 
 The build uses pinned Gradle/Android plugin versions, verifies the Gradle distribution checksum, creates a local signing identity and verifies the final APK signature. Signing material stays in ignored `data/android-signing/`; its password is protected with Windows DPAPI for the current user. Preserve that signing identity for updates.
 
-Validation evidence and exact limits are in `artifacts/MOBILE.md`. No physical handset or iPhone compatibility certification is claimed.
+The original mobile validation is recorded in `artifacts/MOBILE.md`. Current connection/UI update evidence and pending checks are recorded separately in `artifacts/PHONE-CONNECTION-FIX.md`. No iPhone package or certification is included.

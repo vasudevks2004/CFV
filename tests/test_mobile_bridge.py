@@ -111,6 +111,38 @@ def test_authentication_origin_host_and_fixed_routes(bridge):
     assert api.calls == []
 
 
+def test_only_authenticated_native_phone_requests_update_connection_status(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    assert service.last_seen is None
+    assert client.get('/v1/status').status_code == 200
+    assert service.last_seen is None
+    headers = {'User-Agent': 'naadan.ai Android/1.1'}
+    assert client.get('/v1/status', headers={**headers, 'Authorization': 'Bearer wrong'}).status_code == 401
+    assert service.last_seen is None
+    assert client.get('/v1/status', headers=headers).status_code == 200
+    first_seen = service.last_seen
+    assert first_seen is not None
+    assert changed == [True]
+    assert client.get('/v1/status', headers=headers).status_code == 200
+    assert service.last_seen >= first_seen
+    assert changed == [True]
+
+
+def test_pairing_survives_a_new_desktop_bridge_instance(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    service.close()
+    restarted = MobileBridge(api, store, service.config)
+    try:
+        new_info = restarted.start('127.0.0.1', 0)
+        assert new_info.fingerprint == info.fingerprint
+        with httpx.Client(base_url=new_info.url, verify=ssl.create_default_context(
+                cafile=str(service.config.home / 'mobile/cert.pem')), trust_env=False) as new_client:
+            response = new_client.get('/v1/status', headers={'Authorization': 'Bearer ' + payload['token']})
+        assert response.status_code == 200
+    finally:
+        restarted.close()
+
+
 def test_phone_chat_poll_and_shared_history(bridge):
     service, api, store, client, info, payload, changed, indicator = bridge
     result = client.post("/v1/chat", json=request())
@@ -209,7 +241,7 @@ def test_backend_failures_are_safe_and_persist_as_failed(bridge, failure):
     assert store.messages(job["conversation_id"])[-1]["status"] == "failed"
 
 
-def test_shutdown_cancels_worker_before_shared_store_can_close_and_rotates_pairing(bridge):
+def test_shutdown_cancels_worker_and_remembers_pairing_until_explicit_reset(bridge):
     service, api, store, client, info, payload, changed, indicator = bridge
     api.waiting = True
     response = client.post("/v1/chat", json=request())
@@ -221,12 +253,16 @@ def test_shutdown_cancels_worker_before_shared_store_can_close_and_rotates_pairi
     assert store.messages(response.json()["conversation_id"])[-1]["status"] == "stopped"
     new_info = service.start("127.0.0.1", 0)
     assert new_info.pairing_code != info.pairing_code
-    assert new_info.fingerprint != info.fingerprint
+    assert new_info.fingerprint == info.fingerprint
     with httpx.Client(base_url=new_info.url, verify=ssl.create_default_context(
             cafile=str(service.config.home / "mobile/cert.pem")), trust_env=False) as new_client:
-        assert new_client.get("/v1/status", headers={"Authorization": "Bearer " + payload["token"]}).status_code == 401
+        assert new_client.get("/v1/status", headers={"Authorization": "Bearer " + payload["token"]}).status_code == 200
     with pytest.raises(httpx.ConnectError):
         client.get("/v1/status")
+    service.stop()
+    service.reset_pairing()
+    reset_info = service.start('127.0.0.1', 0)
+    assert reset_info.fingerprint != info.fingerprint
 
 
 def test_history_is_bounded_and_excludes_unfinished_response_from_next_prompt(bridge):

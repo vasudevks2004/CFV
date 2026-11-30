@@ -162,6 +162,7 @@ class Window(QMainWindow):
         self.telemetry_busy = False
         QTimer.singleShot(100, self.refresh_models)
         QTimer.singleShot(150, self.poll_telemetry)
+        QTimer.singleShot(200, self.restore_phone_access)
 
     def build_ui(self) -> None:
         root = QWidget()
@@ -171,7 +172,7 @@ class Window(QMainWindow):
         layout.setSpacing(0)
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(248)
+        sidebar.setFixedWidth(232)
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(14, 18, 14, 16)
         side.setSpacing(8)
@@ -204,8 +205,17 @@ class Window(QMainWindow):
             item.setSizeHint(QSize(180, 36))
             self.nav.addItem(item)
         self.nav.currentRowChanged.connect(self.navigate)
-        self.nav.setFixedHeight(256)
+        for index in range(2, self.nav.count()):
+            self.nav.item(index).setHidden(True)
+        self.nav.setFixedHeight(78)
         side.addWidget(self.nav)
+        tools_menu = QMenu(self)
+        for index in range(2, self.nav.count()):
+            action = tools_menu.addAction(self.nav.item(index).text())
+            action.triggered.connect(lambda checked=False, value=index: self.nav.setCurrentRow(value))
+        self.tools_button = button("Tools && settings", lambda: None, "ghost")
+        self.tools_button.setMenu(tools_menu)
+        side.addWidget(self.tools_button)
         side.addSpacing(14)
         side.addWidget(label("Conversations", "sidebarSection"))
         self.search = QLineEdit()
@@ -231,7 +241,7 @@ class Window(QMainWindow):
         side.addSpacing(12)
         self.network = label("●  Local processing · offline", "status")
         side.addWidget(self.network)
-        self.resources = label("Measuring GPU / RAM…", "muted")
+        self.resources = label("AI runs on your laptop", "muted")
         side.addWidget(self.resources)
         layout.addWidget(sidebar)
         content = QWidget()
@@ -247,7 +257,7 @@ class Window(QMainWindow):
         self.page_title = label("Chat", "pageTitle")
         header.addWidget(self.page_title)
         self.conversation_title = label("New conversation", "muted")
-        self.conversation_title.setMaximumWidth(330)
+        self.conversation_title.setMaximumWidth(180)
         self.conversation_title.setWordWrap(False)
         header.addWidget(self.conversation_title)
         self.delete_chat_button = button("Delete chat", self.delete_chat, "ghost")
@@ -259,8 +269,17 @@ class Window(QMainWindow):
         header.addWidget(self.task_status)
         self.stop = button("Stop", self.stop_task, "stop")
         self.stop.setEnabled(False)
+        self.stop.hide()
         header.addWidget(self.stop)
-        header.addWidget(button("Unload GPU", self.unload, "ghost"))
+        self.connect_phone_button = button("Connect phone", self.show_phone_setup, "connectionButton")
+        header.addWidget(self.connect_phone_button)
+        more = button("···", lambda: None, "ghost")
+        more.setAccessibleName("More options")
+        more_menu = QMenu(self)
+        more_menu.addAction("Free model memory", self.unload)
+        more_menu.addAction("Settings", lambda: self.nav.setCurrentRow(6))
+        more.setMenu(more_menu)
+        header.addWidget(more)
         main.addWidget(header_frame)
         self.pages = QStackedWidget()
         for page in [self.chat_page(), self.workspace_page(), self.image_page(), self.memory_page(),
@@ -288,17 +307,16 @@ class Window(QMainWindow):
         welcome.setMaximumWidth(780)
         greeting = QVBoxLayout(welcome)
         greeting.setSpacing(14)
-        greeting.addWidget(label("A LITTLE SPACE FOR YOUR NEXT BIG IDEA", "welcomeEyebrow"))
-        greeting.addWidget(label("What shall we work on?", "welcomeTitle"))
-        greeting.addWidget(label("Think it through. Build something. Make it yours.", "welcomeSubtitle"))
+        greeting.addWidget(label("What can I help with?", "welcomeTitle"))
+        greeting.addWidget(label("Ask a question, or switch to Work to make a plan and create a draft.", "welcomeSubtitle"))
         greeting.addSpacing(12)
         suggestions = QHBoxLayout()
         suggestions.setSpacing(10)
         self.suggestion_buttons: list[QPushButton] = []
         for title, prompt, mode in [
-            ("Build a website", "Build a personal portfolio website with ", "Build portfolio"),
-            ("Explain a concept", "Explain how ", "Explain visually"),
-            ("Explore an idea", "Help me think through ", "Chat"),
+            ("Write a draft", "Help me write a clear draft about ", "Work · Plan & draft"),
+            ("Explain simply", "Explain in simple terms ", "Chat"),
+            ("Make a plan", "Make a practical plan for ", "Work · Plan & draft"),
         ]:
             suggestion = button(title, lambda checked=False, value=prompt, selected=mode:
                                 self.use_suggestion(value, selected), "suggestion")
@@ -355,7 +373,7 @@ class Window(QMainWindow):
         self.composer = Composer()
         self.composer.setObjectName("composerEditor")
         self.composer.setAccessibleName("Message")
-        self.composer.setPlaceholderText("Ask naadan.ai anything…")
+        self.composer.setPlaceholderText("Message naadan.ai…")
         self.composer.setFixedHeight(78)
         self.composer.submitted.connect(self.send)
         compose.addWidget(self.composer)
@@ -366,7 +384,11 @@ class Window(QMainWindow):
         self.mode.currentTextChanged.connect(self.sync_chat_mode)
         self.mode.setAccessibleName("Task mode")
         self.mode.setToolTip("Choose how to work with your request")
+        self.mode.hide()
         options.addWidget(self.mode)
+        advanced_tools = button("Tools", lambda: self.mode.setVisible(not self.mode.isVisible()), "ghost")
+        advanced_tools.setToolTip("Choose project tools, website building or visual explanations")
+        options.addWidget(advanced_tools)
         self.use_memory = QCheckBox("Use memory")
         self.use_memory.setToolTip("Include only the memory you have approved")
         options.addWidget(self.use_memory)
@@ -598,7 +620,7 @@ class Window(QMainWindow):
         form.addRow("", button("Save local settings", self.save_settings, "primary"))
         layout.addLayout(form)
         layout.addWidget(label(f"Allowlisted project folder:\n{self.config.project_root}", "muted"))
-        layout.addWidget(button("Phone & home-screen widgets", self.show_phone_setup))
+        layout.addWidget(button("Connect phone", self.show_phone_setup))
         layout.addWidget(button("Manage app connections in Plugins", lambda: self.nav.setCurrentRow(5)))
         advanced_toggle = button("Advanced API requests", lambda: None, "ghost")
         advanced_toggle.setCheckable(True)
@@ -683,6 +705,20 @@ class Window(QMainWindow):
         except (ValueError, RuntimeError) as exc:
             self.notify(str(exc))
 
+    def restore_phone_access(self) -> None:
+        if self.closing or self.mobile.running:
+            return
+        saved = self.store.setting("phone_connection")
+        if not isinstance(saved, dict):
+            return
+        host, port = saved.get("host"), saved.get("port")
+        if not isinstance(host, str) or type(port) is not int or not 1024 <= port <= 65535:
+            return
+        try:
+            self.mobile.start(host, port)
+        except (OSError, RuntimeError, ValueError):
+            self.statusBar().showMessage("Phone access needs attention. Open Connect phone to check your Wi-Fi.")
+
     def show_phone_setup(self) -> None:
         if self.phone_dialog is None:
             self.phone_dialog = MobileSetup(self.mobile, ROOT, self)
@@ -690,6 +726,7 @@ class Window(QMainWindow):
         self.phone_dialog.show()
         self.phone_dialog.raise_()
         self.phone_dialog.activateWindow()
+        QTimer.singleShot(0, self.phone_dialog.prepare_if_needed)
 
     def refresh_phone(self) -> None:
         if self.closing:
@@ -702,6 +739,7 @@ class Window(QMainWindow):
         phone_busy = self.mobile.is_busy()
         if not desktop_busy:
             self.stop.setEnabled(phone_busy)
+            self.stop.setVisible(phone_busy)
             self.send_button.setEnabled(not phone_busy)
             self.model.setEnabled(not phone_busy)
             self.plugins_page.set_busy(phone_busy)
@@ -730,6 +768,7 @@ class Window(QMainWindow):
                 self.worker.failure.connect(self.job_failed)
                 self.worker.finished.connect(self.job_finished)
                 self.stop.setEnabled(True)
+                self.stop.show()
                 self.send_button.setEnabled(False)
                 self.model.setEnabled(False)
                 self.plugins_page.set_busy(True)
@@ -786,6 +825,7 @@ class Window(QMainWindow):
 
     def job_finished(self) -> None:
         self.stop.setEnabled(False)
+        self.stop.hide()
         self.send_button.setEnabled(True)
         self.model.setEnabled(True)
         self.plugins_page.set_busy(False)
@@ -1086,7 +1126,8 @@ class Window(QMainWindow):
         Thread(target=work, daemon=True).start()
 
     def show_models(self, names: list, status: str) -> None:
-        self.model_status.setText(status)
+        self.model_status.setText(f"Ready · {len(names)} local models" if names else "Local AI needs attention · open Settings")
+        self.model_status.setToolTip(status)
         current = self.config.model
         self.model.blockSignals(True)
         self.model.clear()
@@ -1107,8 +1148,9 @@ class Window(QMainWindow):
     def display_telemetry(self, values: dict) -> None:
         self.telemetry_busy = False
         gpu = f"GPU {values['vram_mb']:.0f} / {values['vram_total_mb']:.0f} MB" if values["vram_mb"] is not None else "GPU unavailable"
-        self.resources.setText(gpu + f"\nRAM {values['system_ram_mb'] / 1024:.1f} / {values['ram_total_mb'] / 1024:.1f} GB")
-        self.resources.setToolTip(f"App memory: {values['app_ram_mb']:.0f} MB")
+        self.resources.setText("AI runs on your laptop")
+        self.resources.setToolTip(gpu + f"\nRAM {values['system_ram_mb'] / 1024:.1f} / {values['ram_total_mb'] / 1024:.1f} GB"
+                                  + f"\nApp memory: {values['app_ram_mb']:.0f} MB")
 
     def network_status(self, text: str) -> None:
         self.network.setText(text)

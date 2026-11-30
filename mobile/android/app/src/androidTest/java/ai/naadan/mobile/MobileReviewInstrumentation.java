@@ -26,6 +26,19 @@ public class MobileReviewInstrumentation extends Instrumentation {
         try {
             Context context = getTargetContext();
             PairingStore.Pairing pairing = PairingStore.parse(arguments.getString("pairing"));
+            // Read-only check of a live desktop listener, without touching chats
+            // or replacing the emulator's isolated fixture pairing.
+            if ("true".equals(arguments.getString("status_only"))) {
+                try (BridgeClient client = new BridgeClient(pairing)) {
+                    JSONObject status = client.request("GET", "/v1/status", null);
+                    check("naadan.ai".equals(status.getString("name")) && status.getBoolean("connected"),
+                            "Live laptop HTTPS status failed");
+                }
+                result.putString("stream", "Native Android reached the live laptop Wi-Fi HTTPS listener. Read-only status check passed.");
+                result.putInt("checks", checks);
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             PairingStore.save(context, pairing);
             check(PairingStore.load(context).token.equals(pairing.token), "Encrypted pairing did not round-trip");
             check(!context.getSharedPreferences("naadan_pairing", Context.MODE_PRIVATE)
