@@ -30,13 +30,22 @@ public final class RichMessageView extends LinearLayout {
         while (cursor < rows.length && blocks++ < 240) {
             String value = rows[cursor], trimmed = value.trim();
             if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-                String fence = trimmed.substring(0, 3), language = trimmed.substring(3).trim();
+                char fenceCharacter = trimmed.charAt(0); int fenceLength = 3;
+                while (fenceLength < trimmed.length() && trimmed.charAt(fenceLength) == fenceCharacter) fenceLength++;
+                String language = trimmed.substring(fenceLength).trim();
                 StringBuilder code = new StringBuilder(); boolean firstLine = true; cursor++;
-                while (cursor < rows.length && !rows[cursor].trim().startsWith(fence)) {
+                while (cursor < rows.length && !closingFence(rows[cursor], fenceCharacter, fenceLength)) {
                     if (!firstLine) code.append('\n'); firstLine = false; code.append(rows[cursor++]);
                 }
-                if (cursor < rows.length) cursor++;
-                codeBlock(code.toString(), language); continue;
+                boolean closed = cursor < rows.length;
+                if (closed) cursor++;
+                LessonVisualView.Diagram visual = closed && "naadan-visual".equals(language)
+                        ? LessonVisualView.parse(code.toString()) : null;
+                if (visual != null) {
+                    LayoutParams params = new LayoutParams(-1, -2); params.setMargins(0, dp(8), 0, dp(10));
+                    addView(new LessonVisualView(context, visual, ink, muted, panel, line), params);
+                } else codeBlock(code.toString(), language);
+                continue;
             }
             if (cursor + 1 < rows.length && value.contains("|") && separator(rows[cursor + 1])) {
                 List<List<String>> table = new ArrayList<>(); table.add(cells(value)); cursor += 2;
@@ -61,6 +70,11 @@ public final class RichMessageView extends LinearLayout {
         copyMessage.setOnClickListener(view -> ((ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE))
             .setPrimaryClip(ClipData.newPlainText("naadan.ai message", source)));
         addView(copyMessage, new LayoutParams(-2, dp(44)));
+    }
+    private static boolean closingFence(String line, char character, int length) {
+        String value = line.trim(); if (value.length() < length) return false;
+        for (int index = 0; index < value.length(); index++) if (value.charAt(index) != character) return false;
+        return true;
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private TextView label(String value, int size, int color) {

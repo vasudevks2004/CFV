@@ -414,9 +414,10 @@ public final class MainActivity extends Activity {
         if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
             android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
             LinearLayout choices = new LinearLayout(this);
-            String[] labels = {"Explain simply", "Show example", "Quiz me"};
+            String[] labels = {"Explain simply", "Show example", "Show visually", "Quiz me"};
             String[] prompts = {"Explain the last concept more simply with one everyday example.",
                 "Show a small complete example of the last concept and explain every line and why it is needed.",
+                "Explain the last concept with a visual flow diagram and a short explanation of each step.",
                 "Quiz me on the last concept, one question at a time. Wait for my answer before revealing the solution."};
             for (int index = 0; index < labels.length; index++) {
                 final String prompt = prompts[index];

@@ -1,5 +1,6 @@
 import math
 import re
+import json
 from html import escape
 
 from markdown_it import MarkdownIt
@@ -11,6 +12,9 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QTextOption
 from PySide6.QtWidgets import (QApplication, QFrame, QLabel, QPlainTextEdit, QPushButton,
                                QTextBrowser, QVBoxLayout, QHBoxLayout, QGridLayout, QWidget, QSizePolicy)
+
+from local_foundry.lesson_visuals import parse_visual
+from local_foundry.lesson_visual_widgets import LessonVisual
 
 
 def highlighted(source: str, language: str, attrs: str = "") -> str:
@@ -56,6 +60,9 @@ class ChatMessage(QFrame):
         self.setObjectName("userMessage" if role == "user" else "assistantMessage")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         self._is_user = role == "user"
+        self._allow_visuals = role == 'assistant'
+        self._body_signature: tuple = ()
+        self.browsers: list[_MessageBrowser] = []
         self.text = text
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
@@ -83,26 +90,11 @@ class ChatMessage(QFrame):
         copy.clicked.connect(lambda: QApplication.clipboard().setText(self.text))
         top.addWidget(copy)
         layout.addLayout(top)
-        self.browser = _MessageBrowser()
-        self.browser.width_changed.connect(self._size_browser)
-        self.browser.setObjectName("messageBody")
-        self.browser.setOpenLinks(False)
-        self.browser.setOpenExternalLinks(False)
-        self.browser.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.browser.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.browser.setFrameShape(QFrame.Shape.NoFrame)
-        self.browser.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-        self.browser.document().setDocumentMargin(0)
-        self.browser.document().setDefaultStyleSheet(
-            "p { margin: 0 0 12px; line-height: 145%; } "
-            "h1 { font-size: 23px; margin-top:16px; margin-bottom:10px; } "
-            "h2 { font-size: 20px; margin-top:16px; margin-bottom:9px; } "
-            "h3 { font-size: 17px; margin-top:12px; margin-bottom:8px; } "
-            "pre { white-space: pre-wrap; font-family:'JetBrains Mono',Consolas,monospace; font-size:13px; } "
-            "code { font-family:'JetBrains Mono',Consolas,monospace; font-size:13px; } "
-            "li { margin-bottom:6px; } table { margin-top:8px; margin-bottom:12px; }"
-        )
-        layout.addWidget(self.browser)
+        self.body = QWidget()
+        self.body_layout = QVBoxLayout(self.body)
+        self.body_layout.setContentsMargins(0, 0, 0, 0)
+        self.body_layout.setSpacing(8)
+        layout.addWidget(self.body)
         self.code_buttons = QWidget()
         self.code_layout = QGridLayout(self.code_buttons)
         self.code_layout.setContentsMargins(0, 0, 0, 0)
@@ -112,20 +104,84 @@ class ChatMessage(QFrame):
         self.code_buttons.hide()
         self.update_text(text)
 
+    def _new_browser(self) -> _MessageBrowser:
+        browser = _MessageBrowser()
+        browser.width_changed.connect(self._size_browser)
+        browser.setObjectName("messageBody")
+        browser.setOpenLinks(False)
+        browser.setOpenExternalLinks(False)
+        browser.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        browser.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        browser.setFrameShape(QFrame.Shape.NoFrame)
+        browser.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        browser.document().setDocumentMargin(0)
+        browser.document().setDefaultStyleSheet(
+            "p { margin: 0 0 12px; line-height: 145%; } "
+            "h1 { font-size: 23px; margin-top:16px; margin-bottom:10px; } "
+            "h2 { font-size: 20px; margin-top:16px; margin-bottom:9px; } "
+            "h3 { font-size: 17px; margin-top:12px; margin-bottom:8px; } "
+            "pre { white-space: pre-wrap; font-family:'JetBrains Mono',Consolas,monospace; font-size:13px; } "
+            "code { font-family:'JetBrains Mono',Consolas,monospace; font-size:13px; } "
+            "li { margin-bottom:6px; } table { margin-top:8px; margin-bottom:12px; }"
+        )
+        return browser
+
+    def _segments(self, text: str) -> list[tuple[str, object]]:
+        segments: list[tuple[str, object]] = []
+        text_tokens = []
+        visuals = 0
+        for token in MARKDOWN.parse(text):
+            visual = None
+            if self._allow_visuals and token.type == 'fence' and token.info.strip() == 'naadan-visual' and visuals < 3:
+                visual = parse_visual(token.content)
+            if visual is None:
+                text_tokens.append(token)
+                continue
+            segments.append(('text', MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+            segments.append(('visual', visual))
+            text_tokens = []
+            visuals += 1
+        segments.append(('text', MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+        return segments
+
     def update_text(self, text: str) -> None:
         self.text = text
-        # QTextBrowser cannot execute JS. Raw model HTML and image downloads are disabled.
-        rendered = MARKDOWN.render(text)
-        rendered = re.sub(r"<img\b[^>]*>", "[image omitted]", rendered)
-        self.browser.setHtml(rendered)
+        segments = self._segments(text)
+        signature = tuple((kind, json.dumps(value, sort_keys=True) if kind == 'visual' else '')
+                          for kind, value in segments)
+        if signature != self._body_signature:
+            self._body_signature = signature
+            self.browsers = []
+            while self.body_layout.count():
+                item = self.body_layout.takeAt(0)
+                widget = item.widget() if item else None
+                if widget is not None:
+                    widget.setParent(None)
+                    widget.deleteLater()
+            for kind, value in segments:
+                if kind == 'visual':
+                    assert isinstance(value, dict)
+                    self.body_layout.addWidget(LessonVisual(value))
+                else:
+                    browser = self._new_browser()
+                    self.browsers.append(browser)
+                    self.body_layout.addWidget(browser)
+            self.browser = self.browsers[0]
+        for browser, (_, rendered) in zip(self.browsers, (part for part in segments if part[0] == 'text')):
+            # No JS, raw model HTML or image downloads. Visual labels are native plain text.
+            assert isinstance(rendered, str)
+            rendered = re.sub(r"<img\b[^>]*>", "[image omitted]", rendered)
+            browser.setVisible(bool(rendered.strip()))
+            browser.setHtml(rendered)
         self._size_browser()
 
     def _size_browser(self) -> None:
         # The outer conversation owns scrolling; each document gets its complete height.
-        self.browser.document().setTextWidth(max(1, self.browser.viewport().width()))
-        height = max(24, math.ceil(self.browser.document().size().height()) + 3)
-        if self.browser.height() != height:
-            self.browser.setFixedHeight(height)
+        for browser in self.browsers:
+            browser.document().setTextWidth(max(1, browser.viewport().width()))
+            height = max(24, math.ceil(browser.document().size().height()) + 3)
+            if browser.height() != height:
+                browser.setFixedHeight(height)
 
     def finish(self) -> None:
         while self.code_layout.count():
@@ -133,7 +189,8 @@ class ChatMessage(QFrame):
             widget = item.widget() if item else None
             if widget is not None:
                 widget.deleteLater()
-        blocks = [token.content for token in MARKDOWN.parse(self.text) if token.type == "fence"]
+        blocks = [token.content for token in MARKDOWN.parse(self.text) if token.type == "fence"
+                  and not (self._allow_visuals and token.info.strip() == 'naadan-visual' and parse_visual(token.content))]
         self.code_buttons.setVisible(bool(blocks))
         for number, code in enumerate(blocks, 1):
             button = QPushButton(f"Copy code {number}")

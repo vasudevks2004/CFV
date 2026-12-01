@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "release": "1.2.1",
+  "kind": "actual_frozen_visual_delivery",
+  "profile_isolated": true,
+  "pinned_https_ready": true,
+  "local_inference_completed": true,
+  "inline_visual_valid": true,
+  "visual_saved_in_history": true,
+  "production_conversations_touched": false
+}

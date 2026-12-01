@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "release": "1.2.1-c70741a43bdddd69",
+  "verified_at_utc": "2026-12-01T16:50:23.323244+00:00",
+  "installed_executable": "C:\\Users\\vasud\\AppData\\Local\\Programs\\naadan.ai\\releases\\1.2.1-c70741a43bdddd69\\naadan.ai.exe",
+  "shortcut_updated": true,
+  "previous_release_retained": true,
+  "self_check": {
+    "ok": true,
+    "frozen": true,
+    "qt_version": "6.12.0",
+    "missing": [],
+    "qt_platform": "windows",
+    "brand_icon_loaded": true,
+    "inline_visual_rendered": true,
+    "trusted_release_key_bytes": 32,
+    "optional_image_browser_runtime_bundled": false
+  },
+  "pinned_https_status": {
+    "name": "naadan.ai",
+    "model": "qwen3.5:4b",
+    "connected": true,
+    "busy": false,
+    "runtime_ready": true,
+    "model_available": true,
+    "status_message": "Local AI ready"
+  },
+  "network": {
+    "profile": "Public",
+    "administrator": false,
+    "allow_rule": true,
+    "repair_needed": false,
+    "address": "192.168.1.47",
+    "interface": "Wi-Fi",
+    "backup": null,
+    "changes": [],
+    "subnet": "192.168.1.0/24",
+    "ok": true,
+    "blocked": false,
+    "port": 8765,
+    "allow_rule_valid": true
+  },
+  "network_backup": "C:\\Users\\vasud\\AppData\\Local\\naadan.ai\\phone-network\\811df7f1-1d6b-4d06-b483-b89190795fe9.json",
+  "native_android_wifi_status_passed": true,
+  "adb_reverse_mappings_removed": true,
+  "physical_phone_tested": false
+}

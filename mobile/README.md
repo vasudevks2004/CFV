@@ -4,7 +4,7 @@ The Android companion provides Chat, Work, cached conversation history, confirme
 
 ## Update, connect and pair
 
-The update is **1.2.0, version code 3**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
+The update is **1.2.1, version code 4**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
 
 1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
 2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
@@ -20,7 +20,9 @@ Use **Advanced connection options → Forget paired phones…** to deliberately 
 
 Drafts, cached chats and the explicit Outbox are protected with Android Keystore and written atomically. Queued messages remain local until you choose **Send**; reopening the app does not silently send an old queue. Cached history stays readable without the laptop. Accepted requests retain their identifiers across interruption, so a retry can recover the existing result.
 
-Concept questions inherit the laptop's **Step by step** teaching preference: definitions, examples, comparison tables, code explanations and review practice. Code has its own copy action, tables scroll horizontally, and **Explain simply**, **Show example** and **Quiz me** prepare follow-up drafts without sending them. The small local model can still make technical mistakes; formatting checks are not proof of factual accuracy.
+Concept questions inherit the laptop's **Step by step** teaching preference: definitions, examples, comparison tables, code explanations and review practice. Ordinary Chat can show native flow diagrams inside an answer, with rounded boxes, downward arrows and outcome notes. Steps stack vertically to fit the phone; the desktop also supports horizontal flows when space permits. These diagrams render locally without loading remote diagrams or running model-written scripts. The desktop's separate advanced **Explain visually** editor remains available for Mermaid, charts and math.
+
+Code has its own copy action and tables scroll horizontally. **Explain simply**, **Show example**, **Show visually** and **Quiz me** prepare follow-up drafts without sending them or replacing an existing draft. See the [teaching guide](../docs/TEACHING-STYLE.md) for the visual format and its limits. The small local model can still make technical mistakes; formatting checks are not proof of factual accuracy.
 
 For USB installation with Android debugging already authorized:
 

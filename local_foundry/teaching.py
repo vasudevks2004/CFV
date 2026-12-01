@@ -79,13 +79,24 @@ _STYLE = {
             'do not add unrelated topics merely to make the answer longer.',
 }
 
+_VISUAL = """For a process or comparison that is clearer visually, include one small
+diagram inside the explanation, not just a description of a diagram. Use a fenced
+naadan-visual block containing JSON with exactly this shape:
+{"version":1,"title":"Process","flows":[{"title":"Flow","steps":["Start","Result"],"note":"What changes"}]}
+Use 1-3 flows, each with 2-6 short text steps. Title limits are 80 characters,
+steps 120, notes 240. The app draws boxes and arrows from this data; never put
+HTML, scripts, actions or additional keys in it. Explain what the arrows mean.
+Respect requests for no diagram or only code/JSON. Diagrams are illustrative,
+not evidence that a request or program ran.
+"""
+
 
 def normalize_style(value: object) -> str:
     return value if isinstance(value, str) and value in STYLES else 'guided'
 
 
 def system_prompt(style: str = 'guided') -> str:
-    return _BASE + '\n' + _STYLE[normalize_style(style)]
+    return _BASE + '\n' + _STYLE[normalize_style(style)] + '\n' + _VISUAL
 
 
 def build_chat_messages(history: Sequence[Mapping[str, Any]], style: str = 'guided') -> list[dict[str, Any]]:

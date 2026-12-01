@@ -318,6 +318,18 @@ def test_work_mode_uses_real_plan_and_draft_pipeline(bridge):
     assert client.post('/v1/chat', json=request(mode='unsupported')).status_code == 400
 
 
+def test_phone_visual_response_is_saved_and_reloaded_without_another_model_call(bridge):
+    from local_foundry.lesson_visuals import has_visual
+    service, api, store, client, info, payload, changed, indicator = bridge
+    job = terminal(client, client.post('/v1/chat', json=request('Explain Django render() vs redirect().')).json())
+    assert job['state'] == 'finished'
+    assert has_visual(job['text'])
+    assert len(api.calls) == 1
+    saved = client.get('/v1/conversations/' + str(job['conversation_id'])).json()['messages']
+    assert saved[-1]['content'] == job['text']
+    assert client.get('/v1/jobs/' + job['id']).json()['text'] == job['text']
+
+
 @pytest.mark.parametrize("host", ["0.0.0.0", "8.8.8.8", "example.com", "::1", "224.0.0.1"])
 def test_public_unspecified_and_hostname_listeners_are_refused(bridge, host):
     service, api, store, client, info, payload, changed, indicator = bridge

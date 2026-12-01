@@ -29,6 +29,7 @@ from local_foundry.storage import Store
 from local_foundry.work_tasks import WorkRunner
 from local_foundry.mobile_identity import PhoneIdentity
 from local_foundry.teaching import build_chat_messages, normalize_style
+from local_foundry.lesson_visuals import complete_lesson_visuals
 
 
 MAX_BODY_BYTES = 32 * 1024
@@ -512,6 +513,11 @@ class MobileBridge:
                             raise ValueError("Local response limit")
                         job.text += text
                         self._checkpoint(job)
+                prompt = next((item['content'] for item in reversed(history) if item['role'] == 'user'), '')
+                completed = complete_lesson_visuals(job.text, prompt, history)
+                if len(completed) <= MAX_REPLY_CHARS:
+                    with self._lock:
+                        job.text = completed
             job.cancel.check()
             state, error = "finished", ""
         except Exception as exc:

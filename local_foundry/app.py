@@ -47,6 +47,7 @@ from local_foundry.desktop_lifecycle import SingleInstance, set_login_start, log
 from local_foundry.credential_vault import CredentialVault
 from local_foundry.phone_discovery import preferred_address
 from local_foundry.teaching import STYLE_LABELS, normalize_style, build_chat_messages
+from local_foundry.lesson_visuals import complete_lesson_visuals
 
 if TYPE_CHECKING:
     from local_foundry.diagrams import DiagramPanel
@@ -430,8 +431,9 @@ class Window(QMainWindow):
         self.study_followups = QWidget()
         study_row = QHBoxLayout(self.study_followups)
         study_row.setContentsMargins(0, 0, 0, 0)
-        for title, draft in [('Explain more simply', 'Explain the last concept more simply, with one everyday example.'),
-                ('Show an example', 'Show a small complete example of the last concept and explain each line and why it is needed.'),
+        for title, draft in [('Explain simply', 'Explain the last concept more simply, with one everyday example.'),
+                ('Show example', 'Show a small complete example of the last concept and explain each line and why it is needed.'),
+                ('Show visually', 'Explain the last concept with a visual flow diagram and a short explanation of each step.'),
                 ('Quiz me', 'Quiz me on the last concept, one question at a time. Wait for my answer before revealing the solution.')]:
             study_row.addWidget(button(title, lambda checked=False, value=draft: self.study_followup(value), 'ghost'))
         study_row.addStretch()
@@ -1560,7 +1562,7 @@ class Window(QMainWindow):
                         seconds = chunk.get("eval_duration", 0) / 1e9
                         task.emit("metrics", json.dumps({"tokens": chunk.get("eval_count"), "seconds": seconds,
                                   "tokens_per_second": chunk.get("eval_count", 0) / seconds if seconds else None}))
-                return output
+                return complete_lesson_visuals(output, prompt, messages)
             self.start_job(operation)
         if self._job_serial == serial:
             if self.live_response_id is not None:

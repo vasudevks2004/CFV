@@ -33,5 +33,11 @@ Checked during implementation; exact installed dependencies are recorded in lock
 - SQLite consistent online backups: https://sqlite.org/backup.html
 - Android offline queues and recovery: https://developer.android.com/topic/architecture/data-layer/offline-first
 - PyInstaller self-contained distribution: https://www.pyinstaller.org/en/stable/operating-mode.html
+- Django shortcut functions, checked for the reviewed default-GET render/redirect example: https://docs.djangoproject.com/en/6.0/topics/http/shortcuts/ (`render()` defaults to status 200; `redirect()` defaults to 302, with other statuses available through its options). The illustrated redirect response supplies a `Location` header, followed by a second browser request; it does not render that destination template itself. Redirect response details: https://docs.djangoproject.com/en/6.0/ref/request-response/#httpresponseredirect
+
+User-selected teaching and visual references:
+
+- Original Django review explanation format: https://chatgpt.com/share/6b0d1540-e8bc-83ee-b57e-49e84eb79778
+- Render/redirect flow-card visual reference: https://chatgpt.com/share/6b0ef2b2-8aec-83ee-be8c-e694d6c21e01
 
 Online documentation verification is part of initial development. The resulting application does not load documentation, fonts, scripts or models from the internet automatically.

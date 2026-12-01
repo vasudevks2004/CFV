@@ -37,9 +37,16 @@ def main() -> int:
         missing = [str(path) for path in required if not path.is_file()]
         application = PySide6.QtWidgets.QApplication.instance() or PySide6.QtWidgets.QApplication([])
         icon_ok = not PySide6.QtGui.QIcon(str(required[0])).isNull()
-        result = {'ok': not missing and icon_ok, 'frozen': bool(getattr(sys, 'frozen', False)),
+        from local_foundry.chat_widgets import ChatMessage
+        from local_foundry.lesson_visuals import django_request_visual, visual_fence
+        from local_foundry.lesson_visual_widgets import LessonVisual
+        message = ChatMessage('assistant', visual_fence(django_request_visual()))
+        visual_ok = len(message.findChildren(LessonVisual)) == 1
+        message.deleteLater()
+        result = {'ok': not missing and icon_ok and visual_ok, 'frozen': bool(getattr(sys, 'frozen', False)),
                   'qt_version': PySide6.QtCore.qVersion(), 'missing': missing,
                   'qt_platform': application.platformName(), 'brand_icon_loaded': icon_ok,
+                  'inline_visual_rendered': visual_ok,
                   'trusted_release_key_bytes': len(trusted_public_key()),
                   'optional_image_browser_runtime_bundled': False}
         if '--result' in sys.argv:

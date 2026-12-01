@@ -17,7 +17,7 @@ def test_style_choices_are_distinct_and_default_is_guided():
     assert normalize_style('deep') == 'deep'
     assert system_prompt() == system_prompt('guided')
     assert len({system_prompt(value) for value in STYLES}) == 3
-    assert all(len(system_prompt(value).split()) < 650 for value in STYLES)
+    assert all(len(system_prompt(value).split()) < 850 for value in STYLES)
 
 
 def test_chat_history_and_existing_safety_instructions_are_not_rewritten():

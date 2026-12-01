@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +16,7 @@ import org.json.JSONObject;
 import org.json.JSONArray;
 import java.io.IOException;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -177,6 +180,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 check(clipboard.getPrimaryClip() != null && sample.contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()), "Full message copy unavailable or changed its source");
                 check(RichMessageView.cells("| `a|b` | C:\\Users\\review | a\\|b |").size() == 3, "Escaped table columns split incorrectly");
                 check(RichMessageView.cells("| `a|b` | C:\\Users\\review | a\\|b |").get(1).equals("C:\\Users\\review"), "Table changed a Windows path");
+                verifyVisualLesson(activity, clipboard);
             });
             result.putString("stream", "Native phone checks passed: " + checks + ". TLS, encrypted pairing, work, history, delete and widgets verified.");
             result.putInt("checks", checks);
@@ -185,6 +189,81 @@ public class MobileReviewInstrumentation extends Instrumentation {
             result.putString("stream", "Native phone check failed: " + error.getClass().getSimpleName() + " " + error.getMessage());
             finish(Activity.RESULT_CANCELED, result);
         }
+    }
+
+    private void verifyVisualLesson(Activity activity, android.content.ClipboardManager clipboard) {
+        String source = "{\"version\":1,\"title\":\"Render vs redirect\",\"flows\":["
+                + "{\"title\":\"render()\",\"steps\":[\"GET /home/\",\"Django + home.html\",\"200 HTML response\"],"
+                + "\"note\":\"Browser stays on /home/.\"},"
+                + "{\"title\":\"redirect()\",\"steps\":[\"GET /home/\",\"302 + Location: /login/\",\"GET /login/\",\"200 HTML response\"],"
+                + "\"note\":\"Browser makes another request; URL becomes /login/.\"}]}";
+        check(LessonVisualView.parse(source) != null, "Valid flow lesson was rejected");
+        String message = "A visual comparison:\n```naadan-visual\n" + source + "\n```\nSame topic, two request flows.";
+        RichMessageView lesson = new RichMessageView(activity, message, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
+        check(find(lesson, "Render vs redirect") != null && find(lesson, "render()") != null && find(lesson, "redirect()") != null,
+                "Native flow panel titles missing");
+        check(find(lesson, "↓") != null && find(lesson, "302 + Location: /login/") != null, "Flow arrows or redirect response missing");
+        check(find(lesson, "Browser stays on /home/.") != null && find(lesson, "Browser makes another request; URL becomes /login/.") != null,
+                "URL outcome notes missing");
+        check(find(lesson, "Copy code") == null, "A visual diagram was exposed as executable code");
+        View copy = find(lesson, "Copy message"); copy.performClick();
+        check(clipboard.getPrimaryClip() != null && message.contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()),
+                "Copy message changed its original visual source");
+        check(LessonVisualView.parse(source.replace("\"version\":1", "\"version\":1,\"script\":\"alert(1)\"")) == null,
+                "Unknown visual fields were accepted");
+        check(LessonVisualView.parse(source.replace("\"version\":1", "\"version\":1,\"version\":1")) == null,
+                "Duplicate visual keys were accepted");
+        check(LessonVisualView.parse(source.replace("\"version\":1", "\"version\":1.0")) == null,
+                "A noninteger visual version was accepted");
+        check(LessonVisualView.parse(source + " {}") == null && LessonVisualView.parse("{'version':1}") == null,
+                "Trailing or nonstandard JSON was accepted");
+        check(LessonVisualView.parse(source.replace("\"GET /home/\",\"Django + home.html\",\"200 HTML response\"",
+                "\"A\",\"B\",\"C\",\"D\",\"E\",\"F\",\"G\"")) == null, "An unbounded flow was accepted");
+        check(LessonVisualView.parse(source.replace("GET /home/", " ")) == null,
+                "An empty flow step was accepted");
+        check(LessonVisualView.parse(source.replace("GET /home/", "x".repeat(121))) == null,
+                "An oversized flow label was accepted");
+        check(LessonVisualView.parse(source.replace("GET /home/", "\\u0000")) == null,
+                "A control character was accepted in a flow label");
+        RichMessageView malformed = new RichMessageView(activity, "```naadan-visual\n{\"version\":99}\n```", 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
+        check(find(malformed, "Copy code") != null, "Malformed visual source lost its safe fallback");
+        RichMessageView partial = new RichMessageView(activity, "```naadan-visual\n" + source, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
+        check(find(partial, "Copy code") != null, "An unfinished streamed fence became a diagram");
+        int width = Math.round(280 * activity.getResources().getDisplayMetrics().density);
+        lesson.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        lesson.layout(0, 0, width, lesson.getMeasuredHeight());
+        check(fitsWidth(lesson), "Dark visual lesson extends outside a narrow phone width");
+        saveVisualPreview(activity, lesson, "lesson-native-dark.png", 0xff1c1c1c);
+        RichMessageView light = new RichMessageView(activity, message.replace("Django + home.html", "<img src=example>"), 0xff161616, 0xff555555, 0xfff7f7f7, 0xffcccccc);
+        light.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        light.layout(0, 0, width, light.getMeasuredHeight());
+        check(fitsWidth(light) && find(light, "<img src=example>") != null, "Light visual layout clipped or interpreted a text label as HTML");
+        saveVisualPreview(activity, light, "lesson-native-light.png", 0xffffffff);
+    }
+
+    private void saveVisualPreview(Context context, View view, String name, int background) {
+        File folder = context.getExternalFilesDir(null);
+        if (folder == null) throw new IllegalStateException("Native preview storage unavailable");
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        try {
+            Canvas canvas = new Canvas(bitmap); canvas.drawColor(background); view.draw(canvas);
+            try (FileOutputStream output = new FileOutputStream(new File(folder, name))) {
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+                    throw new IOException("Native preview could not be encoded");
+            }
+        } catch (IOException error) { throw new IllegalStateException("Could not save native visual preview", error); }
+        finally { bitmap.recycle(); }
+    }
+
+    private boolean fitsWidth(View view) {
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                View child = group.getChildAt(index);
+                if (child.getLeft() < 0 || child.getRight() > group.getWidth() || !fitsWidth(child)) return false;
+            }
+        }
+        return true;
     }
 
     private View find(View root, String text) {

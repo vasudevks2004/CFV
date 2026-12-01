@@ -141,3 +141,22 @@ def test_response_checkpoint_disk_failure_retains_visible_output(window, monkeyp
     assert window._unsaved_response
     status = ' '.join([window.model_status.text(), window.task_status.text(), window.statusBar().currentMessage()])
     assert 'not saved' in status.lower()
+
+
+def test_chat_visual_is_delivered_and_persisted_by_the_normal_send_pipeline(window, qtbot, monkeypatch):
+    from local_foundry.chat_widgets import ChatMessage
+    from local_foundry.lesson_visuals import has_visual
+    calls = []
+    def stream(*args):
+        calls.append(args)
+        yield {'message': {'content': 'A simple comparison.'}}
+    monkeypatch.setattr(window.api, 'stream', stream)
+    window.composer.setPlainText('Explain Django render() vs redirect().')
+    window.send()
+    qtbot.waitUntil(lambda: bool(window.store.messages(window.conversation_id)) and
+                   window.store.messages(window.conversation_id)[-1]['status'] == 'finished', timeout=6000)
+    saved = window.store.messages(window.conversation_id)[-1]
+    assert saved['role'] == 'assistant' and has_visual(saved['content'])
+    assert any(message.text == saved['content'] for message in window.findChildren(ChatMessage))
+    assert len(calls) == 1
+    qtbot.waitUntil(lambda: not window.is_busy(), timeout=6000)

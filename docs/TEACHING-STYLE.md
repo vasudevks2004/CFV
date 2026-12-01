@@ -16,6 +16,31 @@ intuition, prerequisites, practical examples, mistakes and review practice. An
 explicit user instruction takes priority over the selected depth. A greeting or
 request for only JSON should not acquire a full lesson template.
 
+The second [shared visual example](https://chatgpt.com/share/6b0ef2b2-8aec-83ee-be8c-e694d6c21e01)
+is the reference for inline diagrams. Chat can display named flows with rounded
+steps, arrows and short outcome notes directly among the explanation and code.
+The desktop uses horizontal flows when space permits; compact windows and the
+Android app stack steps vertically. Both use local native views. **Show visually**
+prepares a follow-up draft without sending it or replacing an existing draft.
+
+For the Django render/redirect comparison, a reviewed illustrative diagram is
+used when the model supplies that comparison or omits its diagram. It distinguishes a rendered HTML response
+from a redirect response followed by the browser's new request. Example paths
+describe a lesson, not files or requests inspected on the user's computer.
+General process diagrams come from the model and can contain factual mistakes.
+Explicit no-diagram and code/JSON-only requests skip the reviewed fallback.
+
+`local_foundry/lesson_visuals.py` validates the bounded `naadan-visual` fenced
+JSON format. It permits only a version, title and 1–3 flows with 2–6 short text
+steps each. Unknown fields, duplicate keys, malformed data and oversized labels
+are rejected. Labels remain literal text; a diagram cannot load a URL, execute
+HTML/JavaScript, call tools or grant permissions. Full-message copy preserves
+the source. A malformed diagram retains a safe text/code fallback.
+The delivery layer also recognizes this exact schema when the model labels it
+`json`. Up to nine model flow groups can be split into at most three bounded
+diagram blocks, preserving every group. Ordinary JSON examples stay code, and
+this normalization does not make another model request.
+
 The shared policy is implemented in `local_foundry/teaching.py`. Its
 `build_chat_messages(history, style='guided')` function prepends application-owned
 guidance and preserves every original message, including existing safety and
