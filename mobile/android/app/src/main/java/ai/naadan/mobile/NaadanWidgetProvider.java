@@ -63,8 +63,7 @@ public class NaadanWidgetProvider extends AppWidgetProvider {
             RemoteViews views = new RemoteViews(context.getPackageName(), workspace
                     ? R.layout.naadan_widget_workspace : R.layout.quick_widget_ask);
             if (workspace) {
-                String summary = !paired ? "Connect your laptop"
-                        : (status == null || status.isEmpty() ? "Open app to check laptop" : status);
+                String summary = statusSummary(paired, status, checked, System.currentTimeMillis());
                 views.setTextViewText(R.id.naadan_widget_status, summary);
                 String detail = !paired || model == null || model.isEmpty()
                         ? "AI runs on your laptop" : shortText(model, 55);
@@ -100,6 +99,12 @@ public class NaadanWidgetProvider extends AppWidgetProvider {
     private static String shortText(String text, int limit) {
         String oneLine = text.replace('\n', ' ').replace('\r', ' ');
         return oneLine.length() <= limit ? oneLine : oneLine.substring(0, limit - 1) + "…";
+    }
+
+    static String statusSummary(boolean paired, String status, long checked, long now) {
+        if (!paired) return "Connect your laptop";
+        if (checked <= 0 || now < checked || now - checked > 120000) return "Status may have changed · tap to check";
+        return status == null || status.isEmpty() ? "Open app to check laptop" : status;
     }
 
     private static PendingIntent open(Context context, int widgetId, String action, int slot) {

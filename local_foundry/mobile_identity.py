@@ -5,7 +5,7 @@ for Python's TLS loader and can be recovered after an interrupted write.
 Other operating systems keep the record only in this helper's memory.
 """
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
@@ -38,6 +38,7 @@ class _Record:
     password: bytes = field(repr=False)
     certificate: bytes = field(repr=False)
     key: bytes = field(repr=False)
+    version: int = 2
 
 
 class PhoneIdentity:
@@ -114,7 +115,7 @@ class PhoneIdentity:
 
     @staticmethod
     def _encode(record: _Record) -> bytes:
-        payload = json.dumps({"version": 1, "host": record.host, "token": record.token,
+        payload = json.dumps({"version": record.version, "host": record.host, "token": record.token,
             "password": record.password.decode("ascii"),
             "certificate": base64.b64encode(record.certificate).decode("ascii"),
             "key": base64.b64encode(record.key).decode("ascii")}, separators=(",", ":")).encode("utf-8")
@@ -132,7 +133,7 @@ class PhoneIdentity:
             raise ValueError("Phone identity integrity mismatch")
         value = json.loads(payload)
         if (not isinstance(value, dict) or set(value) != {"version", "host", "token", "password", "certificate", "key"}
-                or type(value["version"]) is not int or value["version"] != 1
+                or type(value["version"]) is not int or value["version"] not in (1, 2)
                 or not all(isinstance(value[key], str) for key in ("host", "token", "password", "certificate", "key"))
                 or not re.fullmatch(r"[A-Za-z0-9_-]{43}", value["token"])
                 or not re.fullmatch(r"[A-Za-z0-9_-]{43}", value["password"])):
@@ -142,7 +143,7 @@ class PhoneIdentity:
         key = base64.b64decode(value["key"], validate=True)
         if not certificate or len(certificate) > 8192 or not key or len(key) > 16384:
             raise ValueError("Invalid phone identity material")
-        return _Record(host, value["token"], value["password"].encode("ascii"), certificate, key)
+        return _Record(host, value["token"], value["password"].encode("ascii"), certificate, key, value["version"])
 
     @staticmethod
     def _create(host: str) -> _Record:
@@ -202,8 +203,17 @@ class PhoneIdentity:
                     self._validate(record)
                 elif not self._windows() and vault.exists():
                     raise PhoneIdentityError("This saved pairing belongs to a Windows account. Reset phone pairing on this computer.")
-                if record is None or record.host != host:
+                if record is None:
                     record = self._create(host)
+                    if self._windows():
+                        self._atomic("identity.dpapi", self._protect(self._encode(record)))
+                    else:
+                        self._memory = record
+                elif record.version == 1:
+                    # A v1 certificate remains the trusted device identity. Its
+                    # original SAN is metadata, not a reason to rotate trust
+                    # when DHCP assigns a different private address.
+                    record = replace(record, version=2)
                     if self._windows():
                         self._atomic("identity.dpapi", self._protect(self._encode(record)))
                     else:

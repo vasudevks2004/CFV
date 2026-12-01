@@ -1,0 +1,11 @@
+{
+  "release_version": "1.2.0",
+  "python": "3.12",
+  "pyinstaller": "6.22.3",
+  "pyside6": "6.12.0",
+  "format": "onedir",
+  "platform": "windows-x86_64",
+  "optional_runtime_bundled": false,
+  "external_components": ["Ollama and model weights", "CUDA image runtime and image weights", "Playwright browser runtime", "Node.js website validation toolchain"],
+  "signature": "Ed25519 local release key protected with current-user Windows DPAPI; not Authenticode"
+}

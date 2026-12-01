@@ -1,21 +1,25 @@
 """Native Qt desktop shell. Heavy image and browser work runs outside the GUI process."""
 from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event, Thread
 from typing import Callable, TYPE_CHECKING
 import json
+import ipaddress
 import os
+import subprocess
+import sqlite3
 import sys
 import time
 from uuid import uuid4
 
-from PySide6.QtCore import Qt, QThread, QTimer, Signal, QObject, QSize
+from PySide6.QtCore import Qt, QThread, QTimer, Signal, QObject, QSize, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QFormLayout,
     QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QDialog, QDialogButtonBox,
     QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSpinBox,
-    QStackedWidget, QTabWidget, QVBoxLayout, QWidget,
+    QStackedWidget, QTabWidget, QVBoxLayout, QWidget, QFileDialog, QSystemTrayIcon,
 )
 
 from local_foundry.agent import Agent
@@ -32,12 +36,17 @@ from local_foundry.ollama import Ollama
 from local_foundry.plugins import PluginManager
 from local_foundry.plugins_ui import PluginPage
 from local_foundry.security import Approvals, FolderPolicy
-from local_foundry.storage import Store
+from local_foundry.data_recovery import open_store
 from local_foundry.telemetry import sample
 from local_foundry.theme import ASSETS, TOKENS, icon, load_fonts, stylesheet
 from local_foundry.tools import Registry
 from local_foundry.workflow import PortfolioWorkflow
 from local_foundry.work_tasks import WorkRunner
+from local_foundry.runtime_health import RuntimeHealth
+from local_foundry.desktop_lifecycle import SingleInstance, set_login_start, login_start_enabled
+from local_foundry.credential_vault import CredentialVault
+from local_foundry.phone_discovery import preferred_address
+from local_foundry.teaching import STYLE_LABELS, normalize_style, build_chat_messages
 
 if TYPE_CHECKING:
     from local_foundry.diagrams import DiagramPanel
@@ -100,18 +109,30 @@ class Signals(QObject):
     telemetry = Signal(dict)
     models = Signal(list, str)
     mobile = Signal()
+    health = Signal(bool, str)
+    health_checked = Signal(object, bool, str)
+    models_checked = Signal(object, list, str)
+    maintenance = Signal(str)
+    phone_rebound = Signal(str)
 
 
 class Window(QMainWindow):
-    def __init__(self, config: Config | None = None) -> None:
+    def __init__(self, config: Config | None = None, *, background: bool = False) -> None:
         super().__init__()
         self.config = config or Config()
         self.config.prepare()
-        self.store = Store(self.config.home / "foundry.sqlite3")
+        self.store = open_store(self.config.home / "foundry.sqlite3")
         self.config.ollama_url = self.store.setting("ollama_url", self.config.ollama_url)
         self.config.model = self.store.setting("model", self.config.model)
         self.config.coder = self.store.setting("coder", self.config.coder)
         self.config.context = self.store.setting("context", self.config.context)
+        tool_python = self.store.setting('tool_python')
+        if isinstance(tool_python, str) and Path(tool_python).is_file():
+            os.environ['NAADAN_TOOL_PYTHON'] = tool_python
+        for key in ('tool_home', 'model_home'):
+            folder = self.store.setting(key)
+            if isinstance(folder, str) and Path(folder).is_dir():
+                os.environ['NAADAN_' + key.upper()] = folder
         self.api = Ollama(self.config.ollama_url)
         self.approvals = Approvals()
         self.policy = FolderPolicy([self.config.project_root])
@@ -119,6 +140,23 @@ class Window(QMainWindow):
         self.worker: JobWorker | None = None
         self.active_message: ChatMessage | None = None
         self.partial = ""
+        self.live_response_id: int | None = None
+        self._job_serial = 0
+        self._checkpoint_at = 0.0
+        self._draft_loading = False
+        self._health_busy = False
+        self._health_ready = False
+        self._model_names: list[str] = []
+        self._restore_in_progress = False
+        self._unsaved_response: tuple[int, str, str | None] | None = None
+        self._last_backup_attempt: float | None = None
+        self._draft_save_failed = False
+        self._discard_unsaved = False
+        self._phone_rebinding = False
+        self._maintenance_threads: list[Thread] = []
+        self.background_enabled = background
+        self.force_quit = False
+        self.tray: QSystemTrayIcon | None = None
         self.pending_tokens = ""
         self.conversation_id: int | None = None
         self.visual_panel: DiagramPanel | None = None
@@ -134,18 +172,48 @@ class Window(QMainWindow):
         self.signals.telemetry.connect(self.display_telemetry)
         self.signals.models.connect(self.show_models)
         self.signals.mobile.connect(self.refresh_phone)
+        self.signals.health.connect(self.show_health)
+        self.signals.health_checked.connect(self.apply_health_result)
+        self.signals.models_checked.connect(self.apply_models_result)
+        self.signals.maintenance.connect(lambda message: self.statusBar().showMessage(message, 10000))
+        self.signals.phone_rebound.connect(self.phone_rebound)
         self.mobile = MobileBridge(self.api, self.store, self.config,
             desktop_busy=lambda: bool(self.worker and self.worker.isRunning()),
-            changed=self.signals.mobile.emit, indicator=self.signals.network.emit)
+            changed=self.signals.mobile.emit, indicator=self.signals.network.emit,
+            runtime_status=lambda: {'runtime_ready': self._health_ready,
+                'model_available': self.config.model in self._model_names,
+                'status_message': 'Local AI ready' if self._health_ready and self.config.model in self._model_names
+                    else 'Laptop connected; local AI needs attention. Open Settings on the laptop.'})
         self.phone_dialog: MobileSetup | None = None
         self.integrations = Integrations(self.approvals, self.signals.network.emit)
-        self.plugins = PluginManager(self.signals.network.emit)
+        self.plugins = PluginManager(self.signals.network.emit, vault=CredentialVault(self.config.home / 'connections'))
         self.recipes = Recipes(self.store, self.signals.recipe.emit)
         self.setWindowTitle(f"{APP_NAME} · Local AI workspace")
         self.setWindowIcon(QIcon(str(APP_ICON)))
         self.resize(1360, 900)
         self.setMinimumSize(1000, 700)
         self.build_ui()
+        self.health = RuntimeHealth(self.config.ollama_url, self.config.home)
+        self.draft_timer = QTimer(self)
+        self.draft_timer.setSingleShot(True)
+        self.draft_timer.setInterval(300)
+        self.draft_timer.timeout.connect(self.save_current_draft)
+        self.composer.textChanged.connect(lambda: self.draft_timer.start())
+        self.mode.currentTextChanged.connect(lambda: self.draft_timer.start())
+        self.health_timer = QTimer(self)
+        self.health_timer.setInterval(15000)
+        self.health_timer.timeout.connect(self.check_health)
+        self.phone_timer = QTimer(self)
+        self.phone_timer.setInterval(10000)
+        self.phone_timer.timeout.connect(self.check_phone_network)
+        self.backup_timer = QTimer(self)
+        self.backup_timer.setInterval(3600000)
+        self.backup_timer.timeout.connect(self.automatic_backup)
+        if background:
+            self.install_tray()
+            self.health_timer.start()
+            self.phone_timer.start()
+            self.backup_timer.start()
         self.apply_theme()
         self.refresh_history()
         self.refresh_memory()
@@ -163,6 +231,10 @@ class Window(QMainWindow):
         QTimer.singleShot(100, self.refresh_models)
         QTimer.singleShot(150, self.poll_telemetry)
         QTimer.singleShot(200, self.restore_phone_access)
+        QTimer.singleShot(0, self.restore_current_draft)
+        if background:
+            QTimer.singleShot(500, self.check_health)
+            QTimer.singleShot(1500, self.automatic_backup)
 
     def build_ui(self) -> None:
         root = QWidget()
@@ -315,7 +387,7 @@ class Window(QMainWindow):
         self.suggestion_buttons: list[QPushButton] = []
         for title, prompt, mode in [
             ("Write a draft", "Help me write a clear draft about ", "Work · Plan & draft"),
-            ("Explain simply", "Explain in simple terms ", "Chat"),
+            ("Learn a concept", "Explain this step by step, with a simple example and practice: ", "Chat"),
             ("Make a plan", "Make a practical plan for ", "Work · Plan & draft"),
         ]:
             suggestion = button(title, lambda checked=False, value=prompt, selected=mode:
@@ -355,6 +427,16 @@ class Window(QMainWindow):
         self.work_progress = label("", "muted")
         self.work_progress.hide()
         compose_layout.addWidget(self.work_progress)
+        self.study_followups = QWidget()
+        study_row = QHBoxLayout(self.study_followups)
+        study_row.setContentsMargins(0, 0, 0, 0)
+        for title, draft in [('Explain more simply', 'Explain the last concept more simply, with one everyday example.'),
+                ('Show an example', 'Show a small complete example of the last concept and explain each line and why it is needed.'),
+                ('Quiz me', 'Quiz me on the last concept, one question at a time. Wait for my answer before revealing the solution.')]:
+            study_row.addWidget(button(title, lambda checked=False, value=draft: self.study_followup(value), 'ghost'))
+        study_row.addStretch()
+        self.study_followups.hide()
+        compose_layout.addWidget(self.study_followups)
         mode_bar = QHBoxLayout()
         self.chat_mode_button = button("Chat", lambda: self.mode.setCurrentText("Chat"), "modeButton")
         self.work_mode_button = button("Work", lambda: self.mode.setCurrentText("Work · Plan & draft"), "modeButton")
@@ -595,8 +677,11 @@ class Window(QMainWindow):
         return page
 
     def settings_page(self) -> QWidget:
-        page = QWidget()
-        layout = QVBoxLayout(page)
+        page = QScrollArea()
+        page.setWidgetResizable(True)
+        body = QWidget()
+        page.setWidget(body)
+        layout = QVBoxLayout(body)
         layout.addWidget(label("Local by default.", "title"))
         form = QFormLayout()
         self.theme_select = QComboBox()
@@ -617,11 +702,43 @@ class Window(QMainWindow):
         self.context.setSingleStep(1024)
         self.context.setValue(self.config.context)
         form.addRow("Context (benchmark before increasing)", self.context)
+        self.explanation_style = QComboBox()
+        for value, title in STYLE_LABELS.items():
+            self.explanation_style.addItem(title, value)
+        self.explanation_style.setCurrentIndex(self.explanation_style.findData(
+            normalize_style(self.store.setting('explanation_style', 'guided'))))
+        self.explanation_style.setAccessibleName('Explanation style')
+        self.explanation_style.currentIndexChanged.connect(lambda: self.store.set_setting(
+            'explanation_style', self.explanation_style.currentData()))
+        form.addRow('How naadan.ai explains', self.explanation_style)
         form.addRow("", button("Save local settings", self.save_settings, "primary"))
         layout.addLayout(form)
         layout.addWidget(label(f"Allowlisted project folder:\n{self.config.project_root}", "muted"))
         layout.addWidget(button("Connect phone", self.show_phone_setup))
         layout.addWidget(button("Manage app connections in Plugins", lambda: self.nav.setCurrentRow(5)))
+        reliability = QFormLayout()
+        self.background_toggle = QCheckBox("Keep naadan.ai running in the tray when I close its window")
+        self.background_toggle.setChecked(self.store.setting('background_enabled', True))
+        self.background_toggle.toggled.connect(lambda value: self.store.set_setting('background_enabled', value))
+        reliability.addRow(self.background_toggle)
+        self.login_toggle = QCheckBox("Start naadan.ai when I sign into Windows")
+        self.login_toggle.setChecked(login_start_enabled())
+        self.login_toggle.toggled.connect(self.change_login_start)
+        reliability.addRow(self.login_toggle)
+        reliability.addRow(button('Retry local AI', self.check_health))
+        reliability.addRow(button('Back up chats now', self.backup_chats))
+        reliability.addRow(button('Restore a backup…', self.restore_chats))
+        reliability.addRow(button('Export chats…', self.export_chats))
+        reliability.addRow(button('Open saved data folder', lambda: QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(self.config.home)))))
+        reliability.addRow(button('Choose optional tools runtime…', self.choose_tools_runtime))
+        reliability.addRow(button('Install a verified update…', self.install_update))
+        reliability.addRow(button('Return to the previous app version…', self.rollback_update))
+        reliability.addRow(button('Quit naadan.ai', self.quit_application))
+        self.recovery_quit_button = button('Copy unsaved work and quit…', self.quit_without_saving)
+        self.recovery_quit_button.hide()
+        reliability.addRow(self.recovery_quit_button)
+        layout.addLayout(reliability)
         advanced_toggle = button("Advanced API requests", lambda: None, "ghost")
         advanced_toggle.setCheckable(True)
         layout.addWidget(advanced_toggle)
@@ -659,6 +776,8 @@ class Window(QMainWindow):
 
     def apply_theme(self) -> None:
         mode = self.store.setting("theme", "dark")
+        if mode not in {'dark', 'light'}:
+            mode = 'dark'
         self.setStyleSheet(stylesheet(mode, self.store.setting("accent")))
         for index, name in enumerate(["message-square", "folder-code", "image", "brain", "sparkles", "plug", "settings"]):
             self.nav.item(index).setIcon(icon(name, TOKENS[mode]["muted"]))
@@ -695,6 +814,10 @@ class Window(QMainWindow):
                 self.mobile.replace_api(api)
                 self.api.client.close()
                 self.api = api
+                self.health = RuntimeHealth(api.url, self.config.home)
+                self._health_busy = False
+                self._health_ready = False
+                self._model_names = []
                 self.workflow.api = api
                 self.config.ollama_url = api.url
                 self.config.coder = self.coder.currentText().strip()
@@ -706,7 +829,7 @@ class Window(QMainWindow):
             self.notify(str(exc))
 
     def restore_phone_access(self) -> None:
-        if self.closing or self.mobile.running:
+        if self.closing or self.mobile.running or self._restore_in_progress:
             return
         saved = self.store.setting("phone_connection")
         if not isinstance(saved, dict):
@@ -715,9 +838,376 @@ class Window(QMainWindow):
         if not isinstance(host, str) or type(port) is not int or not 1024 <= port <= 65535:
             return
         try:
+            address = ipaddress.IPv4Address(host)
+            if not address.is_private or address.is_reserved or address.is_unspecified or address.is_multicast:
+                return
+        except ValueError:
+            return
+        if host != '127.0.0.1':
+            host = preferred_address(host)
+            if not host:
+                self.statusBar().showMessage('Phone access is waiting for Wi-Fi.')
+                return
+        try:
             self.mobile.start(host, port)
+            self.store.set_setting('phone_connection', {'host': host, 'port': port})
         except (OSError, RuntimeError, ValueError):
             self.statusBar().showMessage("Phone access needs attention. Open Connect phone to check your Wi-Fi.")
+
+    def install_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self.tray = QSystemTrayIcon(QIcon(str(APP_ICON)), self)
+        self.tray.setToolTip('naadan.ai · local assistant')
+        menu = QMenu(self)
+        menu.addAction('Open naadan.ai', self.show_from_tray)
+        menu.addAction('Connect phone', self.show_phone_setup)
+        menu.addAction('Pause phone access', self.pause_phone_access)
+        menu.addSeparator()
+        menu.addAction('Quit naadan.ai', self.quit_application)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(lambda reason: self.show_from_tray()
+            if reason in {QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick} else None)
+        self.tray.show()
+
+    def check_phone_network(self) -> None:
+        if self.closing or self._restore_in_progress or self._phone_rebinding or (self.phone_dialog and self.phone_dialog.busy):
+            return
+        if not self.mobile.info:
+            self.restore_phone_access()
+            return
+        host = self.mobile.info.url.split('//', 1)[1].rsplit(':', 1)[0]
+        if host == '127.0.0.1':
+            return
+        address = preferred_address(host)
+        if not address or address == host:
+            return
+        self._phone_rebinding = True
+        def rebound():
+            try:
+                self.mobile.rebind(address)
+                error = ''
+            except Exception:
+                error = 'Phone reconnection needs attention. Open Connect phone to check the current Wi-Fi.'
+            if not self.closing:
+                self.signals.phone_rebound.emit(error)
+        Thread(target=rebound, daemon=True).start()
+
+    def phone_rebound(self, error: str) -> None:
+        self._phone_rebinding = False
+        if error:
+            self.statusBar().showMessage(error, 15000)
+            return
+        info = self.mobile.info
+        if info:
+            host, port = info.url.split('//', 1)[1].rsplit(':', 1)
+            self.store.set_setting('phone_connection', {'host': host, 'port': int(port)})
+        if self.phone_dialog is None:
+            self.phone_dialog = MobileSetup(self.mobile, ROOT, self)
+        self.phone_dialog.start()
+
+    def show_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit_application(self) -> None:
+        self.force_quit = True
+        if (self.worker and self.worker.isRunning()) or self._phone_rebinding:
+            self.stop_task()
+            QTimer.singleShot(250, self.quit_application)
+            return
+        self.close()
+
+    def quit_without_saving(self) -> None:
+        if QMessageBox.question(self, 'Copy unsaved work and quit?',
+                'Windows could not save some work. Copy the current draft and unsaved response to your clipboard, then quit?',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        values = [self.composer.toPlainText()]
+        if self._unsaved_response:
+            values.append(self._unsaved_response[1])
+        QApplication.clipboard().setText('\n\n'.join(value for value in values if value))
+        self._discard_unsaved = True
+        self._unsaved_response = None
+        self.quit_application()
+
+    def pause_phone_access(self) -> None:
+        if self.is_busy() or self._phone_rebinding:
+            return
+        self.store.set_setting('phone_connection', None)
+        def paused():
+            try:
+                self.mobile.stop()
+                self.signals.maintenance.emit('Phone access is paused. Your pairing is saved.')
+            except RuntimeError as error:
+                self.signals.maintenance.emit(str(error))
+        Thread(target=paused, daemon=True).start()
+
+    def change_login_start(self, value: bool) -> None:
+        try:
+            set_login_start(value)
+            self.store.set_setting('login_start', value)
+        except (OSError, RuntimeError) as error:
+            self.login_toggle.blockSignals(True)
+            self.login_toggle.setChecked(not value)
+            self.login_toggle.blockSignals(False)
+            self.statusBar().showMessage(str(error), 10000)
+
+    def choose_tools_runtime(self) -> None:
+        if self.is_busy():
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, 'Python runtime for optional image and browser tools',
+            self.store.setting('tool_python', ''), 'Python executable (python.exe)')
+        if filename and Path(filename).name.casefold() == 'python.exe':
+            self.store.set_setting('tool_python', filename)
+            os.environ['NAADAN_TOOL_PYTHON'] = filename
+            source = Path(filename).parent.parent.parent
+            if (source / 'web-tools').is_dir():
+                self.store.set_setting('tool_home', str(source))
+                os.environ['NAADAN_TOOL_HOME'] = str(source)
+            if (source / 'models').is_dir():
+                self.store.set_setting('model_home', str(source / 'models'))
+                os.environ['NAADAN_MODEL_HOME'] = str(source / 'models')
+            self.statusBar().showMessage('Optional tools runtime saved. Chat and Work use the bundled app runtime.', 10000)
+
+    def save_current_draft(self) -> bool:
+        if self.closing or self._draft_loading:
+            return True
+        try:
+            for key in ('desktop', self.draft_key(self.conversation_id)):
+                self.store.save_draft(key, self.composer.toPlainText(), self.conversation_id, self.mode.currentText())
+            self._draft_save_failed = False
+            return True
+        except (sqlite3.Error, OSError):
+            self._draft_save_failed = True
+            self.recovery_quit_button.show()
+            self.statusBar().showMessage('Your draft could not be saved. Keep this window open and check free disk space.', 15000)
+            return False
+
+    def study_followup(self, text: str) -> None:
+        if self.is_busy():
+            return
+        if self.composer.toPlainText().strip():
+            self.statusBar().showMessage('Your current draft is safe. Send it or clear it before choosing a follow-up.', 10000)
+            self.composer.setFocus()
+            return
+        self.mode.setCurrentText('Chat')
+        self.composer.setPlainText(text)
+        self.composer.setFocus()
+
+    @staticmethod
+    def draft_key(conversation: int | None) -> str:
+        return 'desktop:new' if conversation is None else f'desktop:chat:{conversation}'
+
+    def load_conversation_draft(self) -> None:
+        saved = self.store.load_draft(self.draft_key(self.conversation_id))
+        self.composer.setPlainText(saved['text'] if saved else '')
+        if saved and self.mode.findText(saved.get('mode', 'Chat')) >= 0:
+            self.mode.setCurrentText(saved['mode'])
+
+    def restore_current_draft(self) -> None:
+        saved = self.store.load_draft('desktop')
+        if not saved:
+            return
+        self._draft_loading = True
+        conversation = saved.get('conversation_id')
+        found = False
+        for index in range(self.history.count()):
+            item = self.history.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) == conversation:
+                self.open_conversation(item)
+                found = True
+                break
+        if conversation is not None and not found:
+            rows = self.store.rows('SELECT id,title FROM conversations WHERE id=?', (conversation,))
+            if rows:
+                item = QListWidgetItem(rows[0]['title'])
+                item.setData(Qt.ItemDataRole.UserRole, conversation)
+                self.history.addItem(item)
+                self.open_conversation(item)
+        if self.mode.findText(saved.get('mode', 'Chat')) >= 0:
+            self.mode.setCurrentText(saved['mode'])
+        self.composer.setPlainText(saved['text'])
+        self.draft_timer.stop()
+        self._draft_loading = False
+
+    def check_health(self) -> None:
+        if self.closing or self._health_busy:
+            return
+        self._health_busy = True
+        health = self.health
+        def checked():
+            try:
+                ready, text = health.check()
+            except Exception:
+                ready, text = False, 'Local AI needs attention · check Settings'
+            if not self.closing:
+                self.signals.health_checked.emit(health, ready, text)
+        Thread(target=checked, daemon=True).start()
+
+    def show_health(self, ready: bool, text: str) -> None:
+        self._health_busy = False
+        self._health_ready = ready
+        self.model_status.setText(text)
+        if ready:
+            self.refresh_models()
+        if self.tray:
+            self.tray.setToolTip('naadan.ai · ' + text)
+
+    def apply_health_result(self, health, ready: bool, text: str) -> None:
+        if health is self.health and not self.closing:
+            self.show_health(ready, text)
+
+    def apply_models_result(self, api, names: list, status: str) -> None:
+        if api is self.api and not self.closing:
+            self.show_models(names, status)
+
+    def automatic_backup(self) -> None:
+        day = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+        if (self.closing or self.store.setting('last_backup_day') == day
+                or (self._last_backup_attempt is not None and time.monotonic() - self._last_backup_attempt < 300)):
+            return
+        self._last_backup_attempt = time.monotonic()
+        def saved():
+            try:
+                self.store.auto_backup()
+                self.store.set_setting('last_backup_day', day)
+            except Exception:
+                self.signals.maintenance.emit('Automatic backup needs attention. Open Settings to back up your chats.')
+        thread = Thread(target=saved, daemon=True)
+        self._maintenance_threads.append(thread)
+        thread.start()
+
+    def backup_chats(self) -> None:
+        if self.is_busy():
+            return
+        self.save_current_draft()
+        def operation(task):
+            task.transition(State.WORKING, 'Backing up chats and settings')
+            destination = self.config.home / 'backups' / (time.strftime('manual-%Y%m%d-%H%M%S-') + str(uuid4())[:8] + '.sqlite3')
+            return str(self.store.backup(destination))
+        self.start_job(operation, lambda path: self.statusBar().showMessage('Backup saved: ' + path, 15000))
+
+    def export_chats(self) -> None:
+        if self.is_busy():
+            return
+        filename, kind = QFileDialog.getSaveFileName(self, 'Export chats', str(self.config.home / 'chats.json'),
+            'JSON (*.json);;Markdown (*.md)')
+        if filename:
+            self.start_job(lambda task: str(self.store.export_conversations(Path(filename),
+                'markdown' if 'Markdown' in kind else 'json')),
+                lambda path: self.statusBar().showMessage('Export saved: ' + path, 15000))
+
+    def restore_chats(self) -> None:
+        if self.is_busy():
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, 'Restore chats', str(self.config.home / 'backups'),
+                                                 'SQLite backups (*.sqlite3 *.db)')
+        if not filename:
+            return
+        if QMessageBox.question(self, 'Restore saved chats?',
+                'Replace saved chats and settings with this backup? A safety backup will preserve your current data.',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        self._draft_loading = True
+        self._restore_in_progress = True
+        def restored(task):
+            task.transition(State.WORKING, 'Validating and restoring saved chats')
+            self.recipes.close()
+            self.mobile.stop()
+            return str(self.store.restore(Path(filename)))
+        def complete(path):
+            self.conversation_id = None
+            self.composer.clear()
+            self.refresh_history()
+            self.refresh_memory()
+            self.reload_restored_settings()
+            self.restart_recipes()
+            self.refresh_recipes()
+            self._draft_loading = False
+            self._restore_in_progress = False
+            self.statusBar().showMessage('Chats restored. Previous data saved in ' + path, 15000)
+            QTimer.singleShot(100, self.restore_current_draft)
+            QTimer.singleShot(150, self.restore_phone_access)
+        if not self.start_job(restored, complete):
+            self._draft_loading = False
+            self._restore_in_progress = False
+
+    def restart_recipes(self) -> None:
+        self.recipes.close()
+        self.recipes = Recipes(self.store, self.signals.recipe.emit)
+        self.recipes.start()
+
+    def reload_restored_settings(self) -> None:
+        url = self.store.setting('ollama_url', self.config.ollama_url)
+        try:
+            api = Ollama(url)
+        except (ValueError, TypeError):
+            api = Ollama(self.config.ollama_url)
+        self.mobile.replace_api(api)
+        self.api.client.close()
+        self.api = api
+        self.workflow.api = api
+        self.config.ollama_url = api.url
+        self.health = RuntimeHealth(api.url, self.config.home)
+        self._health_busy = False
+        self._health_ready = False
+        self._model_names = []
+        for key in ('model', 'coder'):
+            value = self.store.setting(key, getattr(self.config, key))
+            if isinstance(value, str) and 0 < len(value) < 201:
+                setattr(self.config, key, value)
+        context = self.store.setting('context', self.config.context)
+        if type(context) is int and 1024 <= context <= 32768:
+            self.config.context = context
+        self.endpoint.setText(api.url)
+        self.coder.setCurrentText(self.config.coder)
+        self.context.setValue(self.config.context)
+        self.theme_select.setCurrentText(self.store.setting('theme', 'dark'))
+        self.apply_theme()
+        self.refresh_models()
+
+    def install_update(self) -> None:
+        if self.is_busy():
+            return
+        filename, _ = QFileDialog.getOpenFileName(self, 'Install verified naadan.ai update', '', 'Signed release (*.zip)')
+        if filename:
+            self.apply_release(Path(filename))
+
+    def rollback_update(self) -> None:
+        if self.is_busy():
+            return
+        if QMessageBox.question(self, 'Use the previous app version?',
+                'Keep your current data, save a safety backup, and switch to the previous verified app version?',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+            self.apply_release(None)
+
+    def apply_release(self, package: Path | None) -> None:
+        self.save_current_draft()
+        def operation(task):
+            from local_foundry.release_update import install_release, rollback_release
+            task.transition(State.WORKING, 'Verifying the app version and saving a safety backup')
+            self.store.backup(self.config.home / 'backups' / (time.strftime('before-update-%Y%m%d-%H%M%S-')
+                + str(uuid4())[:8] + '.sqlite3'))
+            return str(install_release(package) if package else rollback_release())
+        def installed(path):
+            from local_foundry.release_update import create_shortcuts
+            executable = Path(path)
+            create_shortcuts(executable, legacy_root=ROOT)
+            if login_start_enabled():
+                set_login_start(True, executable)
+            self.statusBar().showMessage('Verified app version installed. Saved work is retained.', 15000)
+            if QMessageBox.question(self, 'Restart naadan.ai?', 'The verified app version is ready. Restart now?',
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes) == QMessageBox.StandardButton.Yes:
+                subprocess.Popen([str(executable), '--wait-for-exit', str(os.getpid())],
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+                QTimer.singleShot(250, self.quit_application)
+        self.start_job(operation, installed)
 
     def show_phone_setup(self) -> None:
         if self.phone_dialog is None:
@@ -762,6 +1252,8 @@ class Window(QMainWindow):
         try:
             with self.mobile.desktop_guard():
                 self.worker = JobWorker(operation)
+                if self.active_message and self.conversation_id and self.live_response_id is None:
+                    self.live_response_id = self.store.begin_response(self.conversation_id)
                 self.worker.task_event.connect(self.on_event)
                 self.worker.ask.connect(self.confirm_tool)
                 self.worker.done.connect(callback or self.show_result)
@@ -772,6 +1264,7 @@ class Window(QMainWindow):
                 self.send_button.setEnabled(False)
                 self.model.setEnabled(False)
                 self.plugins_page.set_busy(True)
+                self._job_serial += 1
                 self.worker.start()
         except RuntimeError as exc:
             self.statusBar().showMessage(str(exc), 5000)
@@ -818,12 +1311,23 @@ class Window(QMainWindow):
         if self.active_message:
             self.active_message.update_text(self.partial + f"\n\n**{error}**")
             self.active_message.finish()
-        if self.conversation_id and self.partial:
+        if self.live_response_id is not None:
+            self.persist_response(self.partial, 'stopped' if 'Stopped' in error else 'failed')
+            self.live_response_id = None
+        elif self.conversation_id and self.partial:
             self.store.message(self.conversation_id, "assistant", self.partial, "stopped" if "Stopped" in error else "failed")
         self.recipe_steps.clear()
         self.recipe_mode = False
+        self._draft_loading = False
+        if self._restore_in_progress:
+            self._restore_in_progress = False
+            self.restart_recipes()
+            QTimer.singleShot(100, self.restore_phone_access)
 
     def job_finished(self) -> None:
+        if self.live_response_id is not None:
+            self.persist_response(self.partial, 'stopped')
+            self.live_response_id = None
         self.stop.setEnabled(False)
         self.stop.hide()
         self.send_button.setEnabled(True)
@@ -877,9 +1381,45 @@ class Window(QMainWindow):
         if self.pending_tokens:
             self.partial += self.pending_tokens
             self.pending_tokens = ""
+            if self.live_response_id is not None and time.monotonic() - self._checkpoint_at >= .25:
+                self.persist_response(self.partial)
+                self._checkpoint_at = time.monotonic()
             if self.active_message:
                 self.active_message.update_text(self.partial)
             self.chat_scroll.verticalScrollBar().setValue(self.chat_scroll.verticalScrollBar().maximum())
+
+    def persist_response(self, text: str, status: str | None = None) -> bool:
+        if self.live_response_id is None:
+            return True
+        message_id = self.live_response_id
+        try:
+            if status is None:
+                self.store.checkpoint_response(message_id, text)
+            else:
+                self.store.finish_response(message_id, text, status)
+            self._unsaved_response = None
+            return True
+        except (sqlite3.Error, OSError):
+            self._unsaved_response = (message_id, text, status)
+            self.recovery_quit_button.show()
+            self.task_status.setText('Not saved')
+            self.statusBar().showMessage('Saving failed. Your response is still visible. Keep the window open and free disk space.', 15000)
+            return False
+
+    def retry_unsaved_response(self) -> bool:
+        if self._unsaved_response is None:
+            return True
+        identifier, text, status = self._unsaved_response
+        try:
+            if status is None:
+                self.store.checkpoint_response(identifier, text)
+            else:
+                self.store.finish_response(identifier, text, status)
+            self._unsaved_response = None
+            self.statusBar().showMessage('Your recovered response has been saved.', 10000)
+            return True
+        except (sqlite3.Error, OSError):
+            return False
 
     def add_message(self, role: str, text: str) -> ChatMessage:
         self.conversation_stack.setCurrentWidget(self.chat_scroll)
@@ -890,11 +1430,13 @@ class Window(QMainWindow):
     def new_chat(self) -> None:
         if self.is_busy():
             return
+        self.save_current_draft()
         self.nav.setCurrentRow(0)
         self.conversation_id = None
         self.delete_chat_button.hide()
         self.work_progress.clear()
         self.work_progress.hide()
+        self.study_followups.hide()
         self.conversation_title.setText("New conversation")
         self.conversation_title.setToolTip("")
         while self.messages_layout.count():
@@ -905,6 +1447,7 @@ class Window(QMainWindow):
         self.conversation_stack.setCurrentWidget(self.empty_state)
         self.history.clearSelection()
         self.composer.setFocus()
+        self.load_conversation_draft()
 
     def refresh_history(self, *args) -> None:
         self.history.clear()
@@ -940,6 +1483,8 @@ class Window(QMainWindow):
         self.conversation_title.setToolTip(item.text())
         for row in self.store.messages(self.conversation_id):
             self.add_message(row["role"], row["content"] + (f"\n\n[{row['status']}]" if row["status"] != "finished" else "")).finish()
+        self.study_followups.setVisible(bool(self.store.messages(self.conversation_id)))
+        self.load_conversation_draft()
 
     def send(self) -> None:
         if self.is_busy():
@@ -947,7 +1492,7 @@ class Window(QMainWindow):
         try:
             with self.mobile.desktop_guard():
                 self._send_reserved()
-        except RuntimeError as exc:
+        except (RuntimeError, sqlite3.Error, OSError, ValueError) as exc:
             self.statusBar().showMessage(str(exc), 5000)
 
     def _send_reserved(self) -> None:
@@ -956,17 +1501,20 @@ class Window(QMainWindow):
         prompt = self.composer.toPlainText().strip()
         if not prompt:
             return
+        previous = self.conversation_id
+        conversation, response = self.store.accept_desktop(previous, prompt)
+        self.conversation_id, self.live_response_id = conversation, response
         self.composer.clear()
-        if self.conversation_id is None:
-            self.conversation_id = self.store.conversation(prompt)
+        if previous is None:
             self.delete_chat_button.show()
             self.conversation_title.setText(prompt[:55] + ("…" if len(prompt) > 55 else ""))
             self.conversation_title.setToolTip(prompt)
-        self.store.message(self.conversation_id, "user", prompt)
         self.add_message("user", prompt)
         self.active_message = self.add_message("assistant", "")
+        self.study_followups.hide()
         self.partial = self.pending_tokens = ""
         mode = self.mode.currentText()
+        serial = self._job_serial
         messages = [{"role": row["role"], "content": row["content"]}
                     for row in self.store.messages(self.conversation_id) if row["status"] == "finished"]
         messages = messages[-20:]
@@ -1000,6 +1548,7 @@ class Window(QMainWindow):
                 return Agent(self.api, registry, self.worker.approve).run(self.config.model, messages, task, self.config.context)
             self.start_job(operation)
         else:
+            messages = build_chat_messages(messages, normalize_style(self.store.setting('explanation_style', 'guided')))
             def operation(task):
                 task.transition(State.WORKING, "Streaming local model response")
                 output = ""
@@ -1013,6 +1562,14 @@ class Window(QMainWindow):
                                   "tokens_per_second": chunk.get("eval_count", 0) / seconds if seconds else None}))
                 return output
             self.start_job(operation)
+        if self._job_serial == serial:
+            if self.live_response_id is not None:
+                self.persist_response('This request did not start. Please try again.', 'failed')
+                self.live_response_id = None
+                if self.active_message:
+                    self.active_message.update_text('This request did not start. Please check the selected tool and try again.')
+                    self.active_message.finish()
+                self.active_message = None
 
     def show_result(self, result) -> None:
         if isinstance(result, dict) and result.get("passed") is False:
@@ -1020,12 +1577,16 @@ class Window(QMainWindow):
             self.recipe_mode = False
         self.flush_tokens()
         text = result if isinstance(result, str) else json.dumps(result, indent=2)
+        self.study_followups.setVisible(self.mode.currentText() == 'Chat' and bool(text.strip()))
         if self.active_message:
             self.active_message.update_text(text)
             self.active_message.finish()
         elif text:
             self.add_message("assistant", text).finish()
-        if self.conversation_id:
+        if self.live_response_id is not None:
+            self.persist_response(text, 'finished')
+            self.live_response_id = None
+        elif self.conversation_id:
             self.store.message(self.conversation_id, "assistant", text)
         if isinstance(result, dict) and result.get("folder"):
             screenshot = Path(result["folder"]) / "preview.png"
@@ -1120,12 +1681,15 @@ class Window(QMainWindow):
             try:
                 names = [item["name"] for item in api.get("/api/tags")["models"]]
                 version = api.get("/api/version")["version"]
-                self.signals.models.emit(names, f"Ollama {version} · {len(names)} local models · loopback only")
+                self.signals.models_checked.emit(api, names, f"Ollama {version} · {len(names)} local models · loopback only")
             except Exception as exc:
-                self.signals.models.emit([], f"Ollama unavailable: {exc}. Start launch.bat or check Settings.")
+                self.signals.models_checked.emit(api, [], f"Ollama unavailable: {exc}. Open Settings and choose Retry local AI.")
         Thread(target=work, daemon=True).start()
 
     def show_models(self, names: list, status: str) -> None:
+        self._model_names = names
+        if names:
+            self._health_ready = True
         self.model_status.setText(f"Ready · {len(names)} local models" if names else "Local AI needs attention · open Settings")
         self.model_status.setToolTip(status)
         current = self.config.model
@@ -1275,6 +1839,22 @@ class Window(QMainWindow):
         QTimer.singleShot(150, self.request_visual)
 
     def closeEvent(self, event):
+        draft_saved = self.save_current_draft() if not self._discard_unsaved else True
+        if (self.background_enabled and self.tray is not None and not self.force_quit
+                and self.store.setting('background_enabled', True)):
+            self.hide()
+            event.ignore()
+            self.tray.showMessage('naadan.ai is still running', 'Phone access stays available. Use the tray menu to quit.',
+                                  QSystemTrayIcon.MessageIcon.Information, 3000)
+            return
+        if not self._discard_unsaved and (not draft_saved or not self.retry_unsaved_response()):
+            event.ignore()
+            self.statusBar().showMessage('A response has not been saved. Free disk space or copy the visible response before quitting.', 15000)
+            return
+        if self._phone_rebinding:
+            event.ignore()
+            self.statusBar().showMessage('Finishing phone reconnection. Quit will be available in a moment.')
+            return
         if self.worker and self.worker.isRunning():
             self.stop_task()
             event.ignore()
@@ -1291,13 +1871,26 @@ class Window(QMainWindow):
             self.statusBar().showMessage(str(exc))
             return
         self.closing = True
+        self.stream_timer.stop()
+        self.health_timer.stop()
+        self.backup_timer.stop()
+        self.phone_timer.stop()
+        self.draft_timer.stop()
+        if self.tray:
+            self.tray.hide()
         self.monitor_timer.stop()
         self.recipes.close()
         self.workflow.close_preview()
         self.plugins.close()
         self.api.client.close()
+        for thread in self._maintenance_threads:
+            thread.join(timeout=5)
         self.store.close()
         event.accept()
+        if self.background_enabled:
+            application = QApplication.instance()
+            if application is not None:
+                application.quit()
 
 
 def main() -> None:
@@ -1309,8 +1902,15 @@ def main() -> None:
     app.setOrganizationName(APP_NAME)
     app.setWindowIcon(QIcon(str(APP_ICON)))
     load_fonts()
-    window = Window()
-    window.show()
+    config = Config()
+    instance = SingleInstance(config.home)
+    if not instance.acquire():
+        return
+    window = Window(config, background=True)
+    instance.show_requested.connect(window.show_from_tray)
+    app.setQuitOnLastWindowClosed(window.tray is None)
+    if '--background' not in sys.argv or window.tray is None:
+        window.show()
     raise SystemExit(app.exec())
 
 

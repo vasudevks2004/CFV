@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import re
 import sys
@@ -17,16 +18,17 @@ from local_foundry.security import FolderPolicy, PolicyError
 
 def lint_commands(folder: Path) -> dict[str, list[str]]:
     node = shutil.which("node") or "node"
-    tooling = ROOT / "node_modules"
+    root = Path(os.environ.get('NAADAN_TOOL_HOME', str(ROOT)))
+    tooling = root / "node_modules"
     return {
-        "js_policy": [node, str(ROOT / "web-tools/source-guard.cjs"), str(folder / "app.js")],
+        "js_policy": [node, str(root / "web-tools/source-guard.cjs"), str(folder / "app.js")],
         "js_syntax": [node, "--check", str(folder / "app.js")],
         "js_types": [node, str(tooling / "typescript/bin/tsc"), "--noEmit", "--allowJs", "--checkJs",
-                     "--strict", "--lib", "es2022,dom", "--typeRoots", str(ROOT / "web-tools/empty-types"), str(folder / "app.js")],
+                     "--strict", "--lib", "es2022,dom", "--typeRoots", str(root / "web-tools/empty-types"), str(folder / "app.js")],
         "html_lint": [node, str(tooling / "html-validate/bin/html-validate.mjs"), "--config",
-                      str(ROOT / "web-tools/htmlvalidate.json"), str(folder / "index.html")],
+                      str(root / "web-tools/htmlvalidate.json"), str(folder / "index.html")],
         "css_lint": [node, str(tooling / "stylelint/bin/stylelint.mjs"), "--config",
-                     str(ROOT / "web-tools/stylelint.json"), str(folder / "style.css")],
+                     str(root / "web-tools/stylelint.json"), str(folder / "style.css")],
     }
 
 

@@ -172,6 +172,7 @@ public final class PairingStore {
     }
 
     public static void clear(Context context) {
+        OfflineStore.forget(context);
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit();
         context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE).edit().clear().putBoolean("paired", false).commit();
         context.getSharedPreferences("naadan_ui", Context.MODE_PRIVATE).edit().clear().apply();

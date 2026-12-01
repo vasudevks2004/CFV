@@ -72,7 +72,8 @@ def repair_network(root: Path, address: str, port: int, *, program: str | None =
     import win32con
     import win32event
     from win32com.shell import shell, shellcon
-    folder = root / "data/phone-network"
+    from local_foundry.config import Config
+    folder = Config().home / "phone-network"
     folder.mkdir(parents=True, exist_ok=True)
     output = folder / (str(uuid4()) + "-result.json")
     executable = shutil.which("pwsh.exe") or shutil.which("powershell.exe")

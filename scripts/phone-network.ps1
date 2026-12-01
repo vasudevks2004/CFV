@@ -12,6 +12,7 @@ $ip = Get-NetIPAddress -AddressFamily IPv4 -IPAddress $Address -ErrorAction Stop
 if (-not $ip) { throw 'Choose the Wi-Fi address of this laptop.' }
 $connectionProfile = Get-NetConnectionProfile -InterfaceIndex $ip.InterfaceIndex -ErrorAction SilentlyContinue | Select-Object -First 1
 $category = if ($connectionProfile) { [string]$connectionProfile.NetworkCategory } else { 'Unknown' }
+$interfaceAlias = [string]$ip.InterfaceAlias
 $isAdmin = ([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 $bytes = ([Net.IPAddress]::Parse($Address)).GetAddressBytes()
 for ($i=0; $i -lt 4; $i++) {
@@ -19,7 +20,8 @@ for ($i=0; $i -lt 4; $i++) {
     $bytes[$i] = $bytes[$i] -band ((255 -shl (8-$bits)) -band 255)
 }
 $subnet = ($bytes -join '.') + '/' + $ip.PrefixLength
-$hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($programPath.ToLowerInvariant()+$Address+$Port))
+$scope = @($programPath.ToLowerInvariant(),$interfaceAlias.ToLowerInvariant(),$subnet,[string]$Port) -join '|'
+$hash = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($scope))
 $ruleName = 'naadan-ai-phone-' + ([BitConverter]::ToString($hash).Replace('-','')).Substring(0,16).ToLowerInvariant()
 
 function Exclude-Port($ports) {
@@ -80,10 +82,12 @@ function Test-OwnedAllow($Rule) {
     $appFilter = $Rule | Get-NetFirewallApplicationFilter
     $portFilter = $Rule | Get-NetFirewallPortFilter
     $addressFilter = $Rule | Get-NetFirewallAddressFilter
+    $interfaceFilter = $Rule | Get-NetFirewallInterfaceFilter
     return ($appFilter.Program -ieq $programPath -and [string]$portFilter.Protocol -in @('TCP','6') -and
         @($portFilter.LocalPort).Count -eq 1 -and [string]$portFilter.LocalPort -eq [string]$Port -and
         @($portFilter.RemotePort).Count -eq 1 -and [string]$portFilter.RemotePort -eq 'Any' -and
-        (Test-OneAddress $addressFilter.LocalAddress $Address) -and
+        @($addressFilter.LocalAddress).Count -eq 1 -and [string]$addressFilter.LocalAddress -eq 'Any' -and
+        @($interfaceFilter.InterfaceAlias).Count -eq 1 -and [string]$interfaceFilter.InterfaceAlias -ieq $interfaceAlias -and
         (Test-OneAddress $addressFilter.RemoteAddress $subnet))
 }
 
@@ -94,11 +98,11 @@ function Get-AppBlocks {
         $application = $rule | Get-NetFirewallApplicationFilter
         if ($application.Program -ine $programPath) { return }
         $filter = $rule | Get-NetFirewallPortFilter
-        if ([string]$filter.Protocol -notin @('TCP','6')) { return }
+        if ([string]$filter.Protocol -notin @('TCP','6','Any','256')) { return }
         $original = @($filter.LocalPort)
         $remaining = @(Exclude-Port $original)
         if (($original -join ',') -eq ($remaining -join ',')) { return }
-        $found += [pscustomobject]@{Name=$rule.Name;Ports=$original;Remaining=$remaining;Profile=[string]$rule.Profile;Source=[string]$rule.PolicyStoreSourceType}
+        $found += [pscustomobject]@{Name=$rule.Name;Ports=$original;Remaining=$remaining;Protocol=[string]$filter.Protocol;Profile=[string]$rule.Profile;Source=[string]$rule.PolicyStoreSourceType}
     }
     return $found
 }
@@ -113,18 +117,18 @@ try {
     if ($Action -eq 'Repair') {
         if (-not $isAdmin) { throw 'Windows administrator approval is required to repair this app-specific firewall rule.' }
         if (-not (Test-Path -LiteralPath $programPath)) { throw 'The naadan.ai runtime could not be found.' }
-        if ($category -eq 'DomainAuthenticated') { throw 'This managed network needs its administrator to allow the phone connection.' }
+        if ($category -notin @('Private','Public') -or -not $interfaceAlias) { throw 'This network needs its administrator to allow the phone connection.' }
         foreach ($block in $blocks) {
-            if ($block.Source -ne 'Local' -or $block.Profile -notin @('Public','Private','Private, Public','Public, Private')) {
+            if ($block.Source -ne 'Local' -or $block.Protocol -notin @('TCP','6') -or $block.Profile -notin @('Public','Private','Private, Public','Public, Private')) {
                 throw 'A managed or broad firewall block requires administrator review; it was left unchanged.'
             }
         }
-        $backupFolder = Join-Path $projectRoot 'data\phone-network'
+        $backupFolder = if ($OutputPath) { [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($OutputPath)) } else { Join-Path $projectRoot 'data\phone-network' }
         New-Item -ItemType Directory -Path $backupFolder -Force | Out-Null
         $backup = Join-Path $backupFolder (([Guid]::NewGuid().ToString()) + '.json')
-        @{Program=$programPath;Address=$Address;Port=$Port;Subnet=$subnet;Blocks=$blocks;AllowRule=$ruleName} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $backup -Encoding utf8
+        @{Program=$programPath;Interface=$interfaceAlias;Address=$Address;Port=$Port;Subnet=$subnet;Blocks=$blocks;AllowRule=$ruleName} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $backup -Encoding utf8
         if (-not $allow) {
-            New-NetFirewallRule -Name $ruleName -DisplayName 'naadan.ai phone (local Wi-Fi only)' -Group 'naadan.ai' -Direction Inbound -Action Allow -Program $programPath -Protocol TCP -LocalPort $Port -LocalAddress $Address -RemoteAddress $subnet -Profile Private,Public | Out-Null
+            New-NetFirewallRule -Name $ruleName -DisplayName 'naadan.ai phone (local Wi-Fi only)' -Group 'naadan.ai' -Direction Inbound -Action Allow -Program $programPath -Protocol TCP -LocalPort $Port -LocalAddress Any -InterfaceAlias $interfaceAlias -RemoteAddress $subnet -Profile Private,Public | Out-Null
             $created = $true
         } else {
             # An existing task-owned rule is accepted only if its filters still match.
@@ -144,7 +148,7 @@ try {
     }
     $allowValid = Test-OwnedAllow $allow
     $allowEnabled = ($allowValid -and [string]$allow.Enabled -eq 'True')
-    $result = @{ok=$true;address=$Address;subnet=$subnet;profile=$category;port=$Port;administrator=$isAdmin;blocked=($blocks.Count -gt 0);allow_rule=$allowEnabled;allow_rule_valid=$allowValid;repair_needed=($blocks.Count -gt 0 -or -not $allowEnabled);changes=@($blocks | Select-Object Name,Ports,Remaining,Profile);backup=$backup}
+    $result = @{ok=$true;address=$Address;interface=$interfaceAlias;subnet=$subnet;profile=$category;port=$Port;administrator=$isAdmin;blocked=($blocks.Count -gt 0);allow_rule=$allowEnabled;allow_rule_valid=$allowValid;repair_needed=($blocks.Count -gt 0 -or -not $allowEnabled);changes=@($blocks | Select-Object Name,Ports,Remaining,Profile);backup=$backup}
 } catch {
     foreach ($block in $changed) {
         try { Get-NetFirewallRule -Name $block.Name | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -LocalPort $block.Ports | Out-Null; Enable-NetFirewallRule -Name $block.Name } catch { }

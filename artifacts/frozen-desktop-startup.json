@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "kind": "complete_frozen_app_startup",
+  "isolated_profile": true,
+  "https_status": {
+    "name": "naadan.ai",
+    "model": "qwen3.5:4b",
+    "connected": true,
+    "busy": false,
+    "runtime_ready": true,
+    "model_available": true,
+    "status_message": "Local AI ready"
+  },
+  "data_source": "C:\\Users\\vasud\\OneDrive\\Desktop\\CFV\\.runtime\\frozen-ui-review\\profile",
+  "production_data_touched": false
+}

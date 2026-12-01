@@ -26,15 +26,30 @@ def test_windows_identity_survives_new_helper_instances_without_plaintext_secret
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Current-user Windows DPAPI")
-def test_host_change_and_explicit_reset_rotate_identity(tmp_path):
+def test_host_change_retains_device_identity_and_explicit_reset_rotates_it(tmp_path):
     helper = PhoneIdentity(tmp_path)
     _, first_pin, first_token = helper.load_or_create("192.168.1.39")
     _, next_pin, next_token = helper.load_or_create("192.168.1.40")
-    assert first_pin != next_pin and first_token != next_token
+    assert first_pin == next_pin and first_token == next_token
+    assert PhoneIdentity(tmp_path).load_or_create("10.23.4.5")[1:] == (first_pin, first_token)
     helper.reset()
     assert list(tmp_path.iterdir()) == []
     _, reset_pin, reset_token = helper.load_or_create("192.168.1.40")
     assert reset_pin != next_pin and reset_token != next_token
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Current-user Windows DPAPI")
+def test_v1_protected_record_migrates_without_replacing_phone_trust(tmp_path):
+    from dataclasses import replace
+    helper = PhoneIdentity(tmp_path)
+    record = replace(helper._create("192.168.1.39"), version=1)
+    pin = helper._validate(record)
+    (tmp_path / 'identity.dpapi').write_bytes(helper._protect(helper._encode(record)))
+    assert PhoneIdentity(tmp_path).load_or_create('192.168.24.143')[1:] == (pin, record.token)
+    migrated = helper._decode(helper._unprotect((tmp_path / 'identity.dpapi').read_bytes()))
+    assert migrated.version == 2
+    assert migrated.host == '192.168.1.39'
+    assert helper._validate(migrated) == pin
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Current-user Windows DPAPI")

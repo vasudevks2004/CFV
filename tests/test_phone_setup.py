@@ -63,6 +63,24 @@ def test_blocked_connection_has_repair_and_requires_successful_recheck(setup, qt
     assert bridge.last_seen is None
 
 
+def test_changed_listener_requires_its_own_successful_check(setup, qtbot):
+    dialog, bridge = setup
+    dialog.start()
+    qtbot.waitUntil(lambda: not dialog.busy)
+    previous = bridge.info
+    assert dialog.copy.isEnabled()
+    bridge.stop()
+    current = bridge.start('127.0.0.1', 0)
+    assert current.url != previous.url
+    dialog.refresh()
+    assert not dialog.copy.isEnabled()
+    assert dialog.qr.pixmap().isNull()
+    dialog.start()
+    qtbot.waitUntil(lambda: not dialog.busy)
+    assert dialog.copy.isEnabled()
+    assert dialog.network['checked_url'] == current.url
+
+
 def test_denied_windows_repair_stays_actionable(setup, qtbot, monkeypatch):
     dialog, bridge = setup
     monkeypatch.setattr('local_foundry.phone_setup.inspect_network', lambda *args: {'ok': True, 'blocked': True})

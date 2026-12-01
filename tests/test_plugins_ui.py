@@ -22,7 +22,7 @@ def plugin_window(qtbot, tmp_path, monkeypatch):
         return httpx.Response(200, json=[{'name': 'fixture-repo', 'description': 'A repository'}])
 
     manager = PluginManager(transport=httpx.MockTransport(handler))
-    monkeypatch.setattr('local_foundry.app.PluginManager', lambda indicator: manager)
+    monkeypatch.setattr('local_foundry.app.PluginManager', lambda indicator, **kwargs: manager)
     monkeypatch.setattr(Window, 'refresh_models', lambda self: None)
     load_fonts()
     window = Window(Config(home=tmp_path / 'data', project_root=tmp_path / 'projects'))

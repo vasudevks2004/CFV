@@ -10,7 +10,7 @@ def endpoint() -> str:
     value = config.ollama_url
     path = config.home / 'foundry.sqlite3'
     if path.exists():
-        with sqlite3.connect(f'file:{path.as_posix()}?mode=ro', uri=True) as database:
+        with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True) as database:
             row = database.execute('SELECT value FROM settings WHERE key=?', ('ollama_url',)).fetchone()
             if row:
                 value = json.loads(row[0])

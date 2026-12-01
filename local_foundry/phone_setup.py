@@ -1,21 +1,18 @@
 """Guided phone pairing with actual network checks and recoverable trust."""
 from datetime import datetime
 from io import BytesIO
-import ipaddress
 from pathlib import Path
-import ssl
 from threading import Thread
 import time
 
-import httpx
 from PySide6.QtCore import QObject, Qt, Signal, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QPainter, QPixmap
-from PySide6.QtNetwork import QNetworkInterface
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout,
     QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 
 from local_foundry.mobile_bridge import MobileBridge
+from local_foundry.phone_discovery import lan_addresses, pinned_status
 from local_foundry.phone_network import inspect_network, repair_network
 
 
@@ -57,7 +54,7 @@ class MobileSetup(QDialog):
         layout.addWidget(caption("Chat on your phone. Let your laptop do the thinking.", "welcomeSubtitle"))
         self.status = caption("Preparing your connection…", "success")
         layout.addWidget(self.status)
-        self.details = caption("Keep both devices on the same Wi-Fi and leave naadan.ai open on your laptop.")
+        self.details = caption("Keep both devices on the same Wi-Fi. Phone access can continue while naadan.ai is in the tray.")
         layout.addWidget(self.details)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -113,25 +110,8 @@ class MobileSetup(QDialog):
         advanced_toggle.toggled.connect(advanced.setVisible)
         form = QFormLayout(advanced)
         self.host = QComboBox()
-        choices = []
-        for interface in QNetworkInterface.allInterfaces():
-            if not interface.flags() & QNetworkInterface.InterfaceFlag.IsUp:
-                continue
-            name = interface.humanReadableName()
-            wifi = any(word in name.lower() for word in ("wi-fi", "wifi", "wireless", "wlan"))
-            virtual = any(word in name.lower() for word in ("vethernet", "virtual", "wsl", "docker", "vpn"))
-            for entry in interface.addressEntries():
-                try:
-                    value = ipaddress.IPv4Address(entry.ip().toString())
-                    if value.is_private and not (value.is_loopback or value.is_link_local or value.is_multicast or value.is_unspecified):
-                        choices.append((not wifi, virtual, name, str(value)))
-                except ipaddress.AddressValueError:
-                    continue
-        seen = set()
-        for _, _, name, address in sorted(choices):
-            if address not in seen:
-                self.host.addItem(f"{name} · {address}", address)
-                seen.add(address)
+        for choice in lan_addresses():
+            self.host.addItem(f"{choice.interface} · {choice.address}", choice.address)
         self.host.addItem("USB / laptop-only testing", "127.0.0.1")
         form.addRow("Laptop connection", self.host)
         self.port = QSpinBox()
@@ -182,6 +162,14 @@ class MobileSetup(QDialog):
         if self.busy:
             return
         if not self.bridge.running:
+            selected = self.host.currentData()
+            self.host.clear()
+            for choice in lan_addresses():
+                self.host.addItem(f"{choice.interface} · {choice.address}", choice.address)
+            self.host.addItem("USB / laptop-only testing", "127.0.0.1")
+            selected_index = self.host.findData(selected)
+            if selected_index >= 0:
+                self.host.setCurrentIndex(selected_index)
             try:
                 self.bridge.start(self.host.currentData(), self.port.value())
             except (OSError, RuntimeError, ValueError) as exc:
@@ -198,12 +186,10 @@ class MobileSetup(QDialog):
             import base64
             import json
             token = json.loads(base64.urlsafe_b64decode(info.pairing_code.split(":", 1)[1] + "=="))["token"]
-            with httpx.Client(verify=ssl.create_default_context(cafile=str(self.bridge.config.home / "mobile/cert.pem")),
-                    trust_env=False, timeout=5) as client:
-                response = client.get(info.url + "/v1/status", headers={"Authorization": "Bearer " + token})
-                response.raise_for_status()
+            pinned_status(info.url, token, info.fingerprint, self.bridge.config.home / "mobile/cert.pem")
             result = inspect_network(self.root, address, port)
             result["service_ok"] = True
+            result["checked_url"] = info.url
             return result
         self._work("inspect", check)
 
@@ -232,7 +218,8 @@ class MobileSetup(QDialog):
         info = self.bridge.info
         blocked = self.network.get("blocked", False)
         needs_repair = blocked or self.network.get("repair_needed", False)
-        verified = bool(info and self.network.get("ok") and self.network.get("service_ok") and not needs_repair)
+        verified = bool(info and self.network.get("checked_url") == info.url and self.network.get("ok")
+                        and self.network.get("service_ok") and not needs_repair)
         self.progress.setVisible(self.busy)
         self.enable.setVisible(not running)
         self.enable.setEnabled(not self.busy)

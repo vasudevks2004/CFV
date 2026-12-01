@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import os
 import importlib.util
 import sys
 import time
@@ -20,9 +21,10 @@ def generate(api: Ollama, policy: FolderPolicy, prompt: str, output: Path, cance
     target = policy.path(output)
     if target.exists():
         raise FileExistsError("Choose a new image filename")
-    if importlib.util.find_spec("torch") is None or importlib.util.find_spec("diffusers") is None:
+    external = bool(getattr(sys, 'frozen', False) and os.environ.get('NAADAN_TOOL_PYTHON'))
+    if not external and (importlib.util.find_spec("torch") is None or importlib.util.find_spec("diffusers") is None):
         raise RuntimeError("Image dependencies are missing. Run scripts/setup-images.ps1 first.")
-    cache = ROOT / "models" / model
+    cache = Path(os.environ.get('NAADAN_MODEL_HOME', str(ROOT / 'models'))) / model
     if not (cache / "model_index.json").is_file():
         raise FileNotFoundError(f"Image weights are not downloaded: {cache}")
     target.parent.mkdir(parents=True, exist_ok=True)

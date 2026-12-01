@@ -5,7 +5,7 @@ import json
 from PySide6.QtCore import Qt, Signal, QUrl, QSize
 from PySide6.QtGui import QDesktopServices, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QCheckBox,
     QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
@@ -165,6 +165,9 @@ class PluginPage(QWidget):
         self.token.setAccessibleName("Plugin access token")
         self.token.returnPressed.connect(self.connect_selected)
         credentials_layout.addWidget(self.token)
+        self.remember_connection = QCheckBox('Remember this connection securely on this Windows account')
+        self.remember_connection.setEnabled(self.manager.vault is not None)
+        credentials_layout.addWidget(self.remember_connection)
         card.addWidget(self.credentials)
         self.account = _label("", "pluginSubtitle")
         card.addWidget(self.account)
@@ -173,6 +176,8 @@ class PluginPage(QWidget):
         self.connect_button = _button("Connect && verify", self.connect_selected, "primary")
         self.disconnect_button = _button("Disconnect", self.disconnect_selected, "ghost")
         controls.addWidget(self.connect_button)
+        self.reconnect_button = _button('Reconnect saved account', self.reconnect_selected)
+        controls.addWidget(self.reconnect_button)
         controls.addWidget(self.disconnect_button)
         controls.addStretch()
         card.addLayout(controls)
@@ -206,7 +211,7 @@ class PluginPage(QWidget):
         self.detail_scroll.setWidget(detail_shell)
         body.addWidget(self.detail_scroll, 1)
         layout.addLayout(body, 1)
-        layout.addWidget(_label("Connections last for this session. Tokens stay in memory. Loaded data enters chat only when you add it.",
+        layout.addWidget(_label("Saving a connection is optional and protected by your Windows account. Nothing is fetched until you connect or load data.",
                                 "composerHint"))
 
     def refresh_connections(self, *args) -> None:
@@ -278,6 +283,7 @@ class PluginPage(QWidget):
         self.account.setVisible(connected)
         self.account.setText(f"Connected as {connection.account}" if connection else "")
         self.connect_button.setVisible(not connected)
+        self.reconnect_button.setVisible(not connected and self.manager.saved(spec.id))
         self.disconnect_button.setVisible(connected)
         self.load_button.setVisible(connected)
         self.load_button.setText(spec.read_label)
@@ -292,7 +298,7 @@ class PluginPage(QWidget):
         self.catalog.setEnabled(not self._busy)
         self.search.setEnabled(not self._busy)
         self.credentials.setEnabled(available)
-        for widget in (self.connect_button, self.disconnect_button, self.load_button, self.use_button):
+        for widget in (self.connect_button, self.reconnect_button, self.disconnect_button, self.load_button, self.use_button):
             widget.setEnabled(available)
         self.disconnect_button.setEnabled(available and connected)
         self.load_button.setEnabled(available and connected)
@@ -309,7 +315,7 @@ class PluginPage(QWidget):
         if self._pending_action is not None:
             provider, action = self._pending_action
             if action == "connect":
-                self.manager.disconnect(provider)
+                self.manager.disconnect(provider, forget=False)
             self.status.setText(error)
             self.status.setProperty("error", True)
             self._loaded.pop(self._selected, None)
@@ -334,6 +340,13 @@ class PluginPage(QWidget):
             return self.manager.connect(spec.id, token, endpoint=endpoint, api_key=api_key, cancel=task.cancel)
 
         def connected(connection: Connection) -> None:
+            if self.remember_connection.isChecked():
+                try:
+                    self.manager.remember(spec.id)
+                except Exception:
+                    self.status.setText('Connected for this session. Windows could not save it securely.')
+                    self.refresh_connections()
+                    return
             self.token.clear()
             self.api_key.clear()
             self.endpoint.clear()
@@ -343,6 +356,20 @@ class PluginPage(QWidget):
         if not self.run_job(operation, connected):
             self._pending_action = None
             self.status.setText("Finish the current task before connecting an app.")
+
+    def reconnect_selected(self) -> None:
+        spec = self._spec()
+        if spec is None or self._busy:
+            return
+        self._pending_action = (spec.id, 'connect')
+        self.status.setText('Verifying the saved connection…')
+        def operation(task):
+            task.transition(State.WORKING, 'Verifying saved app connection')
+            return self.manager.reconnect(spec.id, task.cancel)
+        def connected(connection):
+            self.status.setText('Saved connection verified. Choose what to load.')
+            self.refresh_connections()
+        self.run_job(operation, connected)
 
     def disconnect_selected(self) -> None:
         if not self._selected or self._busy:

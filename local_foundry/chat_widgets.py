@@ -29,7 +29,7 @@ def highlighted(source: str, language: str, attrs: str = "") -> str:
             f"{content}</pre></td></tr></table>")
 
 
-MARKDOWN = MarkdownIt("commonmark", {"html": False})
+MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable('table')
 
 
 def _render_fence(renderer, tokens, index, options, env) -> str:

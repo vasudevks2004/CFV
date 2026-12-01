@@ -13,6 +13,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -53,6 +55,16 @@ public final class MainActivity extends Activity {
     private long pollSerial;
     private ScheduledFuture<?> polling;
     private ScheduledFuture<?> heartbeat;
+    private final Handler saves = new Handler(Looper.getMainLooper());
+    private final Runnable saveDraftLater = this::saveDraft;
+    private OfflineStore offline;
+    private boolean cacheReadOnly, savingProblem;
+    private long checkpointAt;
+    private long draftConversation;
+    private int pollFailures;
+    private boolean searching, checkingConnection;
+    private long nextAutoSearch;
+    private long conversationLoadSerial;
     private PairingStore.Pairing pairing;
     private BridgeClient client;
     private FrameLayout content;
@@ -69,6 +81,7 @@ public final class MainActivity extends Activity {
     private JSONObject pendingSubmission;
     private boolean working, submitting, retryNeeded;
     private boolean laptopReachable;
+    private boolean engineReady = true;
     private String mode = "chat";
     private JSONArray workSteps = new JSONArray();
     private int bg, panel, raised, ink, muted, line, accent, onAccent;
@@ -83,7 +96,13 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         mode = getSharedPreferences("naadan_ui", MODE_PRIVATE).getString("mode", "chat");
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (state != null) draft = state.getString("draft", "");
+        try {
+            offline = new OfflineStore(this);
+            JSONObject savedDraft = offline.draft(); draft = savedDraft.optString("text", "");
+            draftConversation = savedDraft.optLong("conversation_id", 0);
+            mode = savedDraft.optString("mode", mode);
+        } catch (IOException error) { savingProblem = true; status = error.getMessage(); }
+        if (state != null) draft = state.getString("draft", draft);
         pairing = PairingStore.load(this);
         if (pairing != null) {
             try { client = new BridgeClient(pairing); status = "Checking laptop…"; }
@@ -93,20 +112,22 @@ public final class MainActivity extends Activity {
         pendingSubmission = PairingStore.loadPendingRequest(this);
         activeJob = getSharedPreferences("naadan_ui", MODE_PRIVATE).getString("job", null);
         conversationId = getSharedPreferences("naadan_ui", MODE_PRIVATE).getLong("conversation", 0);
+        if (activeJob == null && pendingSubmission == null && !draft.isEmpty()) conversationId = draftConversation;
+        restoreCurrent();
         buildShell();
         if (pairing == null) showConnect(null);
         else if (pendingSubmission != null) {
             conversationId = pendingSubmission.optLong("conversation_id", 0);
-            messages.add(new Message("user", pendingSubmission.optString("prompt")));
-            activeAnswer = new Message("assistant", "Reconnecting to your request…");
-            messages.add(activeAnswer);
+            if (messages.isEmpty()) messages.add(new Message("user", pendingSubmission.optString("prompt")));
+            if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role)) activeAnswer = messages.get(messages.size() - 1);
+            else { activeAnswer = new Message("assistant", "Delivery is unconfirmed. Tap retry to check the same request."); messages.add(activeAnswer); }
             working = true;
             retryNeeded = true;
             showChat();
         } else if (activeJob != null) {
             working = true;
-            activeAnswer = new Message("assistant", "Resuming your response…");
-            messages.add(activeAnswer);
+            if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role)) activeAnswer = messages.get(messages.size() - 1);
+            else { activeAnswer = new Message("assistant", "Checking saved task progress…"); messages.add(activeAnswer); }
             showChat();
         } else showChat();
         handleIntent(getIntent());
@@ -123,6 +144,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         visible = false;
+        saves.removeCallbacks(saveDraftLater); saveDraft(); checkpoint(true);
         if (polling != null) polling.cancel(false);
         if (heartbeat != null) heartbeat.cancel(false);
         super.onStop();
@@ -130,6 +152,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         destroyed = true; visible = false; pollSerial++;
+        saves.removeCallbacksAndMessages(null);
         if (polling != null) polling.cancel(true);
         if (client != null) client.close();
         network.shutdownNow();
@@ -200,6 +223,55 @@ public final class MainActivity extends Activity {
     private void notice(String value) { Toast.makeText(this, value, Toast.LENGTH_LONG).show(); }
     private void ui(Runnable action) { if (!destroyed) runOnUiThread(() -> { if (!destroyed) action.run(); }); }
 
+    private void savingFailed(IOException error) {
+        if (!savingProblem) notice(error.getMessage());
+        savingProblem = true;
+        if (chatStatus != null && "chat".equals(page)) chatStatus.setText("Phone saving needs attention. Keep the app installed and try again.");
+    }
+
+    private void saveDraft() {
+        if (offline == null) return;
+        try { offline.saveDraft(draft, conversationId, mode); }
+        catch (IOException error) { savingFailed(error); }
+    }
+
+    private void restoreCurrent() {
+        if (offline == null) return;
+        JSONObject saved = offline.current();
+        if (saved.optLong("id", -1) != conversationId) {
+            saved = offline.conversation(conversationId); if (saved == null) return;
+        }
+        JSONArray rows = saved.optJSONArray("messages");
+        if (rows != null) for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row != null) messages.add(new Message(row.optString("role"), row.optString("content")));
+        }
+        mode = saved.optString("mode", mode);
+        JSONArray steps = saved.optJSONArray("steps"); if (steps != null) workSteps = steps;
+        cacheReadOnly = activeJob == null && pendingSubmission == null;
+    }
+
+    private JSONObject snapshot() throws Exception {
+        JSONObject saved = new JSONObject().put("id", conversationId).put("mode", mode).put("steps", workSteps);
+        JSONArray rows = new JSONArray(); int remaining = 120000;
+        for (int i = Math.max(0, messages.size() - 50); i < messages.size() && remaining > 0; i++) {
+            Message message = messages.get(i); String value = message.text.substring(0, Math.min(message.text.length(), remaining));
+            rows.put(new JSONObject().put("role", message.role).put("content", value)); remaining -= value.length();
+        }
+        return saved.put("messages", rows);
+    }
+
+    private void checkpoint(boolean force) {
+        if (offline == null || (!force && System.currentTimeMillis() - checkpointAt < 2500)) return;
+        try {
+            JSONObject saved = snapshot(); offline.saveCurrent(saved);
+            getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putLong("conversation", conversationId).apply();
+            if (!working && conversationId != 0) offline.saveConversation(saved);
+            checkpointAt = System.currentTimeMillis();
+        } catch (IOException error) { savingFailed(error); }
+        catch (Exception error) { savingFailed(new IOException("The phone could not save this conversation view.")); }
+    }
+
     private void buildShell() {
         boolean systemDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         boolean dark = getSharedPreferences("naadan_ui", MODE_PRIVATE).getBoolean("dark", systemDark);
@@ -242,11 +314,12 @@ public final class MainActivity extends Activity {
 
     private void renderConnectionChip() {
         if (connectionStatus == null) return;
-        connectionStatus.setText(pairing == null ? "Connect laptop" : laptopReachable ? "Connected" : status.startsWith("Checking") ? "Checking…" : "Check connection");
+        connectionStatus.setText(pairing == null ? "Connect laptop" : searching ? "Finding laptop…" : laptopReachable ? engineReady ? "Connected" : "AI unavailable" : status.startsWith("Checking") ? "Checking…" : "Check connection");
         connectionStatus.setContentDescription("Laptop connection: " + status);
     }
 
     private void showChat() {
+        conversationLoadSerial++;
         page = "chat"; content.removeAllViews(); updateNavigation();
         LinearLayout layout = vertical(); layout.setPadding(dp(16), dp(4), dp(16), dp(8));
         LinearLayout modes = horizontal(); modes.setBackground(shape(panel, 24, false));
@@ -262,6 +335,7 @@ public final class MainActivity extends Activity {
         TextView heading = text(conversationId == 0 ? "New conversation" : "Conversation", 12, muted);
         toolbar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         toolbar.addView(quietButton("New chat", view -> newChat())); layout.addView(toolbar);
+        if (offline != null && offline.outbox().length() > 0) toolbar.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> showOutbox()));
         if (conversationId != 0) toolbar.addView(quietButton("Delete", view -> confirmDelete(conversationId)));
         chatScroll = new ScrollView(this); chatScroll.setFillViewport(true); chatScroll.setClipToPadding(false);
         messageList = vertical(); messageList.setPadding(0, dp(16), 0, dp(18)); chatScroll.addView(messageList);
@@ -285,7 +359,9 @@ public final class MainActivity extends Activity {
         composer.setText(draft); composer.setContentDescription("Message to naadan.ai");
         composer.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) { draft = s.toString(); }
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                draft = s.toString(); saves.removeCallbacks(saveDraftLater); saves.postDelayed(saveDraftLater, 350);
+            }
             public void afterTextChanged(Editable value) {}
         });
         composer.setOnEditorActionListener((view, action, event) -> { if (action == EditorInfo.IME_ACTION_SEND) { send(); return true; } return false; });
@@ -299,11 +375,16 @@ public final class MainActivity extends Activity {
                 "work".equals(mode) ? "Plan, draft and save · " + model : model + " · On your laptop", 11, muted);
         chatStatus.setMaxLines(2); chatStatus.setEllipsize(TextUtils.TruncateAt.END);
         chatStatus.setPadding(dp(3), dp(8), dp(3), 0); chatStatus.setOnClickListener(view -> { if (!laptopReachable) showConnect(null); }); layout.addView(chatStatus);
+        if (cacheReadOnly) chatStatus.setText("Cached on this phone · edits and deletion need your laptop");
+        if (laptopReachable && !engineReady) chatStatus.setText("Laptop connected · local AI unavailable. Check AI status on laptop.");
+        if (savingProblem) chatStatus.setText("Phone saving needs attention. Keep the app installed and try again.");
         content.addView(layout, new FrameLayout.LayoutParams(-1, -1)); updateControls();
     }
 
     private void drawMessages() {
         if (!"chat".equals(page) || messageList == null) return;
+        final int previousScroll = chatScroll == null ? 0 : chatScroll.getScrollY();
+        final boolean followLatest = chatScroll == null || messageList.getHeight() - chatScroll.getHeight() - previousScroll < dp(80);
         messageList.removeAllViews();
         if ("work".equals(mode) && workSteps.length() > 0) {
             LinearLayout plan = vertical(); plan.setPadding(dp(14), dp(12), dp(14), dp(12)); plan.setBackground(shape(panel, 14, true));
@@ -321,13 +402,34 @@ public final class MainActivity extends Activity {
             if ("user".equals(message.role)) item.setBackground(shape(raised, 15, false));
             TextView role = text("user".equals(message.role) ? "You" : "notice".equals(message.role) ? "Connection" : "naadan.ai", 12, muted);
             item.addView(role); gap(item, 7);
-            TextView body = text("", 16, ink); body.setLineSpacing(dp(4), 1f); body.setTextIsSelectable(true);
-            body.setText(markdown(message.text));
-            body.setOnLongClickListener(view -> { copy(message.text); notice("Message copied"); return true; });
-            item.addView(body);
+            if ("assistant".equals(message.role)) item.addView(new RichMessageView(this, message.text, ink, muted, raised, line));
+            else {
+                TextView body = text("", 16, ink); body.setLineSpacing(dp(4), 1f); body.setTextIsSelectable(true);
+                body.setText(markdown(message.text));
+                body.setOnLongClickListener(view -> { copy(message.text); notice("Message copied"); return true; });
+                item.addView(body);
+            }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.setMargins(0, 0, 0, dp(14)); messageList.addView(item, params);
         }
-        if (chatScroll != null) chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
+        if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
+            android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+            LinearLayout choices = new LinearLayout(this);
+            String[] labels = {"Explain simply", "Show example", "Quiz me"};
+            String[] prompts = {"Explain the last concept more simply with one everyday example.",
+                "Show a small complete example of the last concept and explain every line and why it is needed.",
+                "Quiz me on the last concept, one question at a time. Wait for my answer before revealing the solution."};
+            for (int index = 0; index < labels.length; index++) {
+                final String prompt = prompts[index];
+                choices.addView(quietButton(labels[index], view -> {
+                    if (composer != null && composer.getText().toString().trim().isEmpty()) { composer.setText(prompt); composer.requestFocus(); }
+                    else notice("Your current draft is safe. Send or clear it before choosing a follow-up.");
+                }));
+            }
+            scroll.addView(choices); messageList.addView(scroll);
+        }
+        if (chatScroll != null) chatScroll.post(() -> {
+            if (followLatest) chatScroll.fullScroll(View.FOCUS_DOWN); else chatScroll.scrollTo(0, previousScroll);
+        });
     }
 
     private CharSequence markdown(String input) {
@@ -360,7 +462,8 @@ public final class MainActivity extends Activity {
 
     private void newChat() {
         if (working || pendingSubmission != null) { notice("Finish or stop this response before starting a new chat."); showChat(); return; }
-        conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; workSteps = new JSONArray();
+        if (!draft.trim().isEmpty()) { protectDraft(() -> newChat()); return; }
+        checkpoint(true); conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
         getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("conversation").apply(); showChat();
     }
 
@@ -368,11 +471,19 @@ public final class MainActivity extends Activity {
         if (working || pendingSubmission != null) { notice("Finish or stop the current task before switching modes."); return; }
         mode = value;
         getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putString("mode", mode).apply();
+        saveDraft();
         showChat();
     }
 
     private void confirmDelete(long id) {
         if (working || pendingSubmission != null) { notice("Finish or stop the current task before deleting a chat."); return; }
+        if (!laptopReachable || cacheReadOnly) { notice("Open this conversation from the connected laptop before deleting it."); return; }
+        if (offline != null) {
+            JSONArray queue = offline.outbox();
+            for (int i = 0; i < queue.length(); i++) if (queue.optJSONObject(i) != null && queue.optJSONObject(i).optLong("conversation_id", 0) == id) {
+                notice("Send or discard this chat's queued messages in Outbox before deleting it."); return;
+            }
+        }
         new AlertDialog.Builder(this).setTitle("Delete conversation?")
             .setMessage("Delete this conversation and all its messages? This cannot be undone.")
             .setNegativeButton("Keep chat", null).setPositiveButton("Delete", (dialog, which) -> {
@@ -380,10 +491,12 @@ public final class MainActivity extends Activity {
                 BridgeClient current = client;
                 network.execute(() -> {
                     try { current.request("DELETE", "/v1/conversations/" + id, null); ui(() -> {
+                        if (current != client) return;
+                        if (offline != null) try { offline.removeConversation(id); } catch (IOException error) { savingFailed(error); }
                         if (conversationId == id) { conversationId = 0; messages.clear(); activeAnswer = null; workSteps = new JSONArray();
                             getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("conversation").apply(); }
                         showHistory(); notice("Conversation deleted");
-                    }); } catch (IOException error) { ui(() -> notice(error.getMessage())); }
+                    }); } catch (IOException error) { ui(() -> { if (current == client) notice(error.getMessage()); }); }
                 });
             }).show();
     }
@@ -395,12 +508,14 @@ public final class MainActivity extends Activity {
         sendButton.setText(retry ? "↻" : "↑"); sendButton.setContentDescription(retry ? "Retry the pending message" : "Send message");
         sendButton.setEnabled(client != null && (!working || retry) && !submitting); sendButton.setAlpha(sendButton.isEnabled() ? 1f : .4f);
         sendButton.setVisibility(!working || retry ? View.VISIBLE : View.GONE);
-        stopButton.setVisibility(working ? View.VISIBLE : View.GONE); stopButton.setEnabled(activeJob != null && !submitting);
+        stopButton.setText(activeJob == null && pendingSubmission != null ? "Cancel retry" : "Stop");
+        stopButton.setVisibility(working ? View.VISIBLE : View.GONE); stopButton.setEnabled((activeJob != null || pendingSubmission != null) && !submitting);
     }
 
     private void send() {
         if (client == null) { showConnect(null); return; }
         if (submitting || (working && pendingSubmission == null)) return;
+        if (pendingSubmission == null && (!laptopReachable || !engineReady)) { offerQueue(); return; }
         try {
             if (pendingSubmission == null) {
                 String prompt = draft.trim(); if (prompt.isEmpty()) return;
@@ -409,41 +524,51 @@ public final class MainActivity extends Activity {
                 if (conversationId != 0) request.put("conversation_id", conversationId);
                 PairingStore.savePendingRequest(this, request);
                 pendingSubmission = request; messages.add(new Message("user", prompt));
-                activeAnswer = new Message("assistant", "Thinking…"); messages.add(activeAnswer);
+                activeAnswer = new Message("assistant", "Sending request…"); messages.add(activeAnswer);
                 draft = ""; if (composer != null) composer.setText("");
+                saveDraft(); checkpoint(true);
             }
             working = true; submitting = true; retryNeeded = false; drawMessages(); updateControls();
             JSONObject request = pendingSubmission; BridgeClient current = client;
             network.execute(() -> {
                 try { JSONObject result = current.request("POST", "/v1/chat", request); ui(() -> {
-                    submitting = false; pendingSubmission = null; PairingStore.clearPendingRequest(this);
-                    acceptJob(result); if (working) schedulePoll(0);
+                    submitting = false;
+                    if (acceptJob(result)) { pendingSubmission = null; PairingStore.clearPendingRequest(this); }
+                    if (working) schedulePoll(0);
                 }); }
                 catch (IOException error) { ui(() -> {
                     submitting = false;
                     if (error instanceof BridgeClient.ApiException) {
+                        draft = pendingSubmission.optString("prompt", ""); saveDraft(); if (composer != null) composer.setText(draft);
                         working = false; PairingStore.clearPendingRequest(this); pendingSubmission = null;
                         activeAnswer.text = error.getMessage();
                     } else { retryNeeded = true; activeAnswer.text = "Connection interrupted. Tap retry to safely check this same request."; }
                     setStatus(error.getMessage(), false); drawMessages(); updateControls();
+                    checkpoint(true);
                 }); }
             });
         } catch (Exception error) { notice(error.getMessage() == null ? "This message could not be prepared." : error.getMessage()); }
     }
 
-    private void acceptJob(JSONObject result) {
+    private boolean acceptJob(JSONObject result) {
         mode = result.optString("mode", mode);
         workSteps = result.optJSONArray("steps"); if (workSteps == null) workSteps = new JSONArray();
         activeJob = result.optString("id", ""); conversationId = result.optLong("conversation_id", conversationId);
         String state = result.optString("state", "failed"), value = result.optString("text", "");
         working = "working".equals(state) || "idle".equals(state) || "waiting".equals(state);
         if (activeAnswer == null) { activeAnswer = new Message("assistant", ""); messages.add(activeAnswer); }
-        activeAnswer.text = value.isEmpty() && working ? "Thinking…" : value;
+        activeAnswer.text = value.isEmpty() && working ? "Request received · waiting for output…" : value;
         if (!working && result.has("error")) activeAnswer.text += "\n\n" + result.optString("error");
         if (!working && "stopped".equals(state) && !result.has("error")) activeAnswer.text += "\n\n[Stopped]";
-        if (working) getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putString("job", activeJob).putLong("conversation", conversationId).apply();
-        else { activeJob = null; pollSerial++; getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("job").putLong("conversation", conversationId).apply(); }
-        setStatus(working ? "Working on your laptop…" : "Ready · " + model, true); drawMessages(); updateControls();
+        if (!working && "interrupted".equals(state) && !result.has("error")) activeAnswer.text += "\n\n[Interrupted on laptop. Saved output was recovered; use a new message to continue.]";
+        boolean tracked;
+        if (working) tracked = getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putString("job", activeJob).putLong("conversation", conversationId).commit();
+        else { activeJob = null; pollSerial++; tracked = getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("job").putLong("conversation", conversationId).commit(); }
+        pollFailures = 0; cacheReadOnly = false;
+        setStatus(working ? (value.isEmpty() ? "Request received · waiting for output…" : "Generating on your laptop…") : "finished".equals(state) ? "Response saved on your laptop" : "Task " + state, true);
+        drawMessages(); updateControls(); checkpoint(!working);
+        if (!tracked) savingFailed(new IOException("The phone could not save task tracking. Its pending request was kept for safe recovery."));
+        return tracked;
     }
 
     private void schedulePoll(long delay) {
@@ -462,12 +587,24 @@ public final class MainActivity extends Activity {
                     if (activeAnswer != null) activeAnswer.text += "\n\nThe previous task ended. Check History for its saved messages.";
                 }
                 setStatus(error.getMessage(), false); drawMessages(); updateControls();
-                if (working && activeJob != null && visible) schedulePoll(3000);
+                checkpoint(true);
+                if (!(error instanceof BridgeClient.ApiException)) findLaptop(false);
+                if (working && activeJob != null && visible) schedulePoll(Math.min(20000, 1500L << Math.min(++pollFailures, 4)));
             }); }
         }, delay, TimeUnit.MILLISECONDS);
     }
 
     private void stop() {
+        if (activeJob == null && pendingSubmission != null && !submitting) {
+            new AlertDialog.Builder(this).setTitle("Stop retrying this message?")
+                .setMessage("Delivery has not been confirmed. This removes the phone's retry, but a task already accepted by your laptop may still be running. Check History before sending it again.")
+                .setNegativeButton("Keep retry", null).setPositiveButton("Stop retry", (dialog, which) -> {
+                    PairingStore.clearPendingRequest(this); pendingSubmission = null; working = false; retryNeeded = false;
+                    if (activeAnswer != null) activeAnswer.text = "Local retry cancelled. Check laptop History for any accepted task.";
+                    drawMessages(); updateControls(); checkpoint(true);
+                }).show();
+            return;
+        }
         if (activeJob == null || submitting || client == null) return;
         submitting = true; updateControls(); String job = activeJob; BridgeClient current = client;
         network.execute(() -> {
@@ -478,52 +615,137 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void offerQueue() {
+        String prompt = draft.trim(); if (prompt.isEmpty()) return;
+        if (offline == null) { notice("Phone storage is unavailable. Your message has not been sent."); return; }
+        if (prompt.length() > 12000) { notice("Please shorten this message to 12,000 characters or fewer."); return; }
+        new AlertDialog.Builder(this).setTitle("Save in outbox?")
+            .setMessage((laptopReachable && !engineReady ? "The laptop is connected, but local AI is unavailable." : "Your laptop is unavailable.") + " Save this message securely on your phone? It will only send when you open Outbox and choose Send.")
+            .setNegativeButton("Keep editing", null).setPositiveButton("Save on phone", (dialog, which) -> {
+                try {
+                    JSONObject request = new JSONObject().put("prompt", prompt).put("request_id", UUID.randomUUID().toString()).put("mode", mode);
+                    if (conversationId != 0) request.put("conversation_id", conversationId);
+                    offline.queue(request); draft = ""; saveDraft(); showChat(); notice("Saved on phone. Open Outbox to send or discard it.");
+                } catch (Exception error) { notice(error.getMessage()); }
+            }).show();
+    }
+
+    private void protectDraft(Runnable continueAction) {
+        AlertDialog.Builder prompt = new AlertDialog.Builder(this).setTitle("Keep your unsent draft?")
+            .setMessage("You have an unsent draft in this conversation.")
+            .setNegativeButton("Keep editing", null)
+            .setPositiveButton("Discard draft", (dialog, which) -> { draft = ""; saveDraft(); continueAction.run(); });
+        if (offline != null && pairing != null) prompt.setNeutralButton("Save in outbox", (dialog, which) -> {
+            try {
+                JSONObject request = new JSONObject().put("prompt", draft.trim()).put("mode", mode).put("request_id", UUID.randomUUID().toString());
+                if (conversationId != 0) request.put("conversation_id", conversationId);
+                offline.queue(request); draft = ""; saveDraft(); continueAction.run();
+            } catch (Exception error) { notice(error.getMessage()); }
+        });
+        prompt.show();
+    }
+
+    private void showOutbox() {
+        if (offline == null) return;
+        JSONArray queue = offline.outbox();
+        if (queue.length() == 0) { notice("Your outbox is empty."); return; }
+        String[] labels = new String[queue.length()];
+        for (int i = 0; i < queue.length(); i++) {
+            String prompt = queue.optJSONObject(i).optString("prompt").replace('\n', ' ');
+            labels[i] = "Waiting · " + prompt.substring(0, Math.min(65, prompt.length()));
+        }
+        new AlertDialog.Builder(this).setTitle("Outbox · saved on phone").setItems(labels, (list, index) -> {
+            JSONObject request = queue.optJSONObject(index); if (request == null) return;
+            new AlertDialog.Builder(this).setTitle("Queued message").setMessage(request.optString("prompt"))
+                .setNegativeButton("Keep queued", null).setNeutralButton("Discard", (dialog, which) -> {
+                    try { offline.removeQueued(request.optString("request_id")); showChat(); notice("Queued message discarded. It was never sent."); }
+                    catch (IOException error) { savingFailed(error); }
+                }).setPositiveButton("Send now", (dialog, which) -> sendQueued(request)).show();
+        }).setNegativeButton("Close", null).show();
+    }
+
+    private void sendQueued(JSONObject request) {
+        if (working || pendingSubmission != null) { notice("Finish or stop the current task first."); return; }
+        if (!draft.trim().isEmpty()) { notice("Keep editing or save your current draft in Outbox before sending another queued message."); return; }
+        if (client == null || !laptopReachable) { notice("Waiting for your laptop. Check Connect, then choose Send now again."); return; }
+        if (!engineReady) { notice("Your laptop is connected, but local AI needs attention. Check AI status on the laptop, then choose Send now again."); return; }
+        try {
+            PairingStore.savePendingRequest(this, request);
+            offline.removeQueued(request.optString("request_id"));
+            checkpoint(true); pendingSubmission = request; conversationId = request.optLong("conversation_id", 0);
+            mode = request.optString("mode", "chat"); messages.clear(); workSteps = new JSONArray();
+            messages.add(new Message("user", request.optString("prompt")));
+            activeAnswer = new Message("assistant", "Sending saved message…"); messages.add(activeAnswer);
+            retryNeeded = true; working = true; showChat(); checkpoint(true); send();
+        } catch (IOException error) { savingFailed(error); }
+    }
+
     private void showHistory() {
+        conversationLoadSerial++;
         page = "history"; content.removeAllViews(); updateNavigation();
         ScrollView scroll = new ScrollView(this); LinearLayout list = vertical(); list.setPadding(dp(20), dp(20), dp(20), dp(20)); scroll.addView(list);
         TextView title = text("Recent chats", 26, ink); title.setTypeface(null, Typeface.BOLD); list.addView(title); gap(list, 12);
-        TextView note = text(client == null ? "Connect your laptop to load its chat history." : "Loading from your laptop…", 14, muted); list.addView(note);
+        TextView note = text("Cached titles on this phone · checking laptop…", 14, muted); list.addView(note);
+        if (offline != null && offline.outbox().length() > 0) list.addView(button("Outbox (" + offline.outbox().length() + ")", false, view -> showOutbox()));
+        LinearLayout rows = vertical(); list.addView(rows);
+        renderHistoryRows(rows, offline == null ? new JSONArray() : offline.history(), true);
         content.addView(scroll);
-        if (client == null) { gap(list, 20); list.addView(button("Connect laptop", true, view -> showConnect(null))); return; }
+        if (client == null) { note.setText("Cached on phone · connect your laptop to refresh"); gap(list, 20); list.addView(button("Connect laptop", true, view -> showConnect(null))); return; }
         BridgeClient current = client;
         network.execute(() -> {
             try { JSONObject result = current.request("GET", "/v1/conversations", null); ui(() -> {
-                if (!"history".equals(page)) return;
+                if (current != client || !"history".equals(page)) return;
                 JSONArray conversations = result.optJSONArray("conversations");
                 note.setText(conversations == null || conversations.length() == 0 ? "Your saved chats will appear here." : "Saved on your laptop");
-                if (conversations != null) for (int i = 0; i < conversations.length(); i++) {
-                    JSONObject conversation = conversations.optJSONObject(i); if (conversation == null) continue;
-                    long id = conversation.optLong("id"); gap(list, 10);
-                    Button item = quietButton(conversation.optString("title", "Conversation"), view -> openConversation(id));
-                    item.setTextColor(ink); item.setMaxLines(2); item.setEllipsize(TextUtils.TruncateAt.END);
-                    item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    LinearLayout row = horizontal(); row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-                    Button delete = quietButton("Delete", view -> confirmDelete(id));
-                    delete.setContentDescription("Delete " + conversation.optString("title", "conversation"));
-                    LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(-2, dp(48)); deleteParams.setMargins(dp(8), 0, 0, 0);
-                    row.addView(delete, deleteParams); list.addView(row);
-                }
-            }); } catch (IOException error) { ui(() -> { if ("history".equals(page)) note.setText(error.getMessage()); setStatus(error.getMessage(), false); }); }
+                if (conversations != null && offline != null) try { offline.saveHistory(conversations); } catch (IOException error) { savingFailed(error); }
+                setStatus(engineReady ? "Laptop history refreshed" : "History refreshed · local AI unavailable", true); renderHistoryRows(rows, conversations == null ? new JSONArray() : conversations, false);
+            }); } catch (IOException error) { ui(() -> { if (current != client) return; if ("history".equals(page)) note.setText("Offline · cached titles shown. Recent cached chats are available on this phone."); setStatus(error.getMessage(), false); }); }
         });
+    }
+
+    private void renderHistoryRows(LinearLayout rows, JSONArray conversations, boolean cached) {
+        rows.removeAllViews();
+        for (int i = 0; i < conversations.length(); i++) {
+            JSONObject conversation = conversations.optJSONObject(i); if (conversation == null) continue;
+            long id = conversation.optLong("id"); gap(rows, 10);
+            Button item = quietButton(conversation.optString("title", "Conversation"), view -> openConversation(id));
+            item.setTextColor(ink); item.setMaxLines(2); item.setEllipsize(TextUtils.TruncateAt.END); item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            LinearLayout row = horizontal(); row.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+            if (!cached) {
+                Button delete = quietButton("Delete", view -> { cacheReadOnly = false; confirmDelete(id); });
+                delete.setContentDescription("Delete " + conversation.optString("title", "conversation"));
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(48)); params.setMargins(dp(8), 0, 0, 0); row.addView(delete, params);
+            }
+            rows.addView(row);
+        }
     }
 
     private void openConversation(long id) {
         if (working) { notice("Finish or stop the current response before opening another chat."); return; }
-        if (client == null) return; BridgeClient current = client;
+        if (conversationId != id && !draft.trim().isEmpty()) { protectDraft(() -> openConversation(id)); return; }
+        boolean cached = offline != null && offline.conversation(id) != null;
+        if (cached) loadConversation(offline.conversation(id), true);
+        if (client == null) { notice(cached ? "Showing the copy saved on this phone." : "This chat is not cached yet. Connect to your laptop to open it."); return; } BridgeClient current = client;
+        final long loadSerial = ++conversationLoadSerial;
         network.execute(() -> {
             try { JSONObject result = current.request("GET", "/v1/conversations/" + id, null); ui(() -> {
-                if (working) return;
-                conversationId = id; messages.clear(); JSONArray rows = result.optJSONArray("messages");
-                if (rows != null) for (int i = 0; i < rows.length(); i++) {
-                    JSONObject row = rows.optJSONObject(i); if (row == null) continue;
-                    String value = row.optString("content"); String state = row.optString("status", "finished");
-                    if (!"finished".equals(state)) value += "\n\n[" + state + "]";
-                    messages.add(new Message(row.optString("role"), value));
-                }
-                if (result.optBoolean("truncated")) messages.add(0, new Message("notice", "Showing the most recent part of this conversation."));
-                activeAnswer = null; showChat();
-            }); } catch (IOException error) { ui(() -> notice(error.getMessage())); }
+                if (working || current != client || loadSerial != conversationLoadSerial) return;
+                if (offline != null) try { offline.saveConversation(result); } catch (IOException error) { savingFailed(error); }
+                loadConversation(result, false); setStatus("Conversation loaded from laptop", true);
+            }); } catch (IOException error) { ui(() -> { if (current != client || loadSerial != conversationLoadSerial) return; setStatus(error.getMessage(), false); notice(offline != null && offline.conversation(id) != null ? "Offline · showing your cached conversation." : "This chat has not been saved on this phone yet. Connect to your laptop to open it."); }); }
         });
+    }
+
+    private void loadConversation(JSONObject result, boolean cached) {
+        checkpoint(true); conversationId = result.optLong("id"); messages.clear(); JSONArray rows = result.optJSONArray("messages");
+        if (rows != null) for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i); if (row == null) continue;
+            String value = row.optString("content"), state = row.optString("status", "finished");
+            if (!"finished".equals(state)) value += "\n\n[" + state + "]";
+            messages.add(new Message(row.optString("role"), value));
+        }
+        if (result.optBoolean("truncated")) messages.add(0, new Message("notice", "Showing the most recent part of this conversation."));
+        activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = cached; showChat(); checkpoint(true);
     }
 
     private LinearLayout card() {
@@ -550,6 +772,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showConnect(String initialCode) {
+        conversationLoadSerial++;
         page = "connect"; content.removeAllViews(); updateNavigation();
         ScrollView scroll = new ScrollView(this); scroll.setClipToPadding(false);
         LinearLayout layout = vertical(); layout.setPadding(dp(20), dp(18), dp(20), dp(24)); scroll.addView(layout);
@@ -560,7 +783,7 @@ public final class MainActivity extends Activity {
             String address; try { address = new URI(pairing.url).getHost(); } catch (Exception error) { address = "your laptop"; }
             TextView saved = text(laptopReachable ? "Laptop connected" : "A laptop is saved", 16, ink); saved.setTypeface(null, Typeface.BOLD); paired.addView(saved); gap(paired, 6);
             paired.addView(text(address, 13, muted)); gap(paired, 8);
-            TextView connectionResult = text(laptopReachable ? "Ready for Chat and Work." : connectionAdvice(new IOException(status)), 13, muted);
+            TextView connectionResult = text(laptopReachable ? engineReady ? "Ready for Chat and Work." : "Local AI needs attention on your laptop. Saved history remains available." : connectionAdvice(new IOException(status)), 13, muted);
             paired.addView(connectionResult); gap(paired, 10);
             Button retry = button("Try again", false, view -> {
                 if (client == null) return;
@@ -568,20 +791,24 @@ public final class MainActivity extends Activity {
                 network.execute(() -> {
                     try { JSONObject info = current.request("GET", "/v1/status", null); ui(() -> {
                         if (current != client) return;
-                        view.setEnabled(true); model = info.optString("model", model); setStatus("Ready · " + model, true);
-                        connectionResult.setText("Connected. You can return to Chat.");
+                        view.setEnabled(true); setStatus(runtimeStatus(info), true);
+                        connectionResult.setText(engineReady ? "Connected. You can return to Chat." : "Laptop connected · local AI unavailable. Check AI status on your laptop.");
                     }); } catch (IOException error) { ui(() -> {
                         if (current != client) return;
                         view.setEnabled(true); setStatus(error.getMessage(), false); connectionResult.setText(connectionAdvice(error));
                     }); }
                 });
             }); paired.addView(retry);
+            paired.addView(button("Find laptop on Wi-Fi", false, view -> findLaptop(true)));
+            paired.addView(text("Finds your saved laptop on the current Wi-Fi and verifies its existing identity. No messages are sent automatically.", 12, muted));
             paired.addView(quietButton("Forget this laptop", view -> {
                 if (working) { notice("Stop the current response before forgetting this laptop."); return; }
-                new AlertDialog.Builder(this).setTitle("Forget this laptop?").setMessage("Your saved chats will stay on the laptop. You can pair again whenever you like.")
+                new AlertDialog.Builder(this).setTitle("Forget this laptop?").setMessage("This removes its phone cache, drafts and queued messages. Your saved chats stay on the laptop.")
                     .setNegativeButton("Keep laptop", null).setPositiveButton("Forget", (dialog, which) -> {
                         if (client != null) client.close(); client = null; pairing = null; pendingSubmission = null; activeJob = null;
                         PairingStore.clear(this); NaadanWidgetProvider.updateAll(this); status = "Connect your laptop"; model = "Local AI on your laptop";
+                        try { offline = new OfflineStore(this); savingProblem = false; } catch (IOException error) { offline = null; savingProblem = true; }
+                        draft = ""; messages.clear(); conversationId = 0; cacheReadOnly = false;
                         laptopReachable = false; renderConnectionChip(); showConnect(null);
                     }).show();
             }));
@@ -607,17 +834,30 @@ public final class MainActivity extends Activity {
             if (working) { notice("Finish or stop the current response before changing laptops."); return; }
             try {
                 PairingStore.Pairing candidate = PairingStore.parse(code.getText().toString()); BridgeClient next = new BridgeClient(candidate);
+                PairingStore.Pairing startedWith = pairing;
                 resultLabel.setText("Connecting securely to your laptop…"); resultLabel.setTextColor(muted); view.setEnabled(false);
-                network.execute(() -> {
-                    try { JSONObject info = next.request("GET", "/v1/status", null); PairingStore.save(this, candidate); ui(() -> {
+                boolean changedLaptop = pairing != null && !pairing.fingerprint.equals(candidate.fingerprint);
+                Runnable connectNow = () -> network.execute(() -> {
+                    try { JSONObject info = next.request("GET", "/v1/status", null); ui(() -> {
+                        if (pairing != startedWith) { next.close(); view.setEnabled(true); return; }
+                        try { PairingStore.save(this, candidate); }
+                        catch (IOException error) { next.close(); view.setEnabled(true); resultLabel.setText(error.getMessage()); return; }
+                        if (changedLaptop && offline != null) offline.clear();
                         if (client != null) client.close(); pairing = candidate; client = next; code.setText("");
                         pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
-                        model = info.optString("model", "Local model"); setStatus("Ready · " + model, true); showChat();
+                        if (changedLaptop) draft = "";
+                        activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
+                        setStatus(runtimeStatus(info), true); showChat();
                     }); } catch (IOException error) { next.close(); ui(() -> {
                         view.setEnabled(true); ((Button) view).setText("Try again"); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
                         scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, resultLabel.getTop() - dp(200))));
                     }); }
                 });
+                if (changedLaptop) new AlertDialog.Builder(this).setTitle("Change paired laptop?")
+                    .setMessage("This removes the previous laptop's phone cache, drafts and outbox. Its saved chats stay on that laptop.")
+                    .setNegativeButton("Keep current", (dialog, which) -> { next.close(); view.setEnabled(true); })
+                    .setPositiveButton("Change laptop", (dialog, which) -> connectNow.run()).show();
+                else connectNow.run();
             } catch (IOException error) { resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink); }
         }); layout.addView(connect, new LinearLayout.LayoutParams(-1, dp(48))); gap(layout, 12); layout.addView(resultLabel); gap(layout, 28);
         TextView widgetTitle = text("Add to your home screen", 20, ink); widgetTitle.setTypeface(null, Typeface.BOLD); layout.addView(widgetTitle); gap(layout, 8);
@@ -638,23 +878,70 @@ public final class MainActivity extends Activity {
 
     private void checkConnection(boolean report) {
         if (client == null) { if (report) showConnect(null); return; }
+        if (checkingConnection || searching) return;
+        checkingConnection = true;
         BridgeClient current = client;
         network.execute(() -> {
             try { JSONObject info = current.request("GET", "/v1/status", null); ui(() -> {
-                if (current != client) return; model = info.optString("model", model);
-                setStatus(info.optBoolean("busy") ? "Laptop is working · " + model : "Ready · " + model, true);
+                checkingConnection = false;
+                if (current != client) return;
+                setStatus(runtimeStatus(info), true);
                 if (report) notice("Laptop connection verified");
                 if (activeJob != null) schedulePoll(0);
-            }); } catch (IOException error) { ui(() -> { if (current == client) { setStatus(error.getMessage(), false); if (report) notice(error.getMessage()); } }); }
+            }); } catch (IOException error) { ui(() -> {
+                checkingConnection = false;
+                if (current == client) { setStatus(error.getMessage(), false); if (report) notice(error.getMessage()); if (!(error instanceof BridgeClient.ApiException)) findLaptop(false); }
+            }); }
+        });
+    }
+
+    private void findLaptop(boolean extended) {
+        if (pairing == null || searching || !visible || destroyed) return;
+        if (!extended && System.currentTimeMillis() < nextAutoSearch) return;
+        nextAutoSearch = System.currentTimeMillis() + 60000;
+        searching = true; setStatus("Finding your trusted laptop on Wi-Fi…", false);
+        PairingStore.Pairing previous = pairing;
+        network.execute(() -> {
+            try {
+                LaptopDiscovery.Found found = LaptopDiscovery.find(this, previous, extended, () -> visible && !destroyed);
+                if (found == null) { ui(() -> {
+                    searching = false;
+                    if (pairing != previous) return;
+                    setStatus("Laptop unavailable. Keep it awake; run Connect phone on the laptop if Windows needs attention.", false);
+                    if (extended) notice("Your trusted laptop was not found in this bounded Wi-Fi search. Try the laptop's connection check or copy a fresh code.");
+                }); return; }
+                BridgeClient next = new BridgeClient(found.pairing, found.network, 4000, 8000);
+                ui(() -> {
+                    searching = false;
+                    if (pairing != previous || !visible) { next.close(); return; }
+                    try { PairingStore.save(this, found.pairing); }
+                    catch (IOException error) { next.close(); setStatus(error.getMessage(), false); return; }
+                    if (client != null) client.close(); pairing = found.pairing; client = next;
+                    setStatus(runtimeStatus(found.status), true);
+                    if (activeJob != null) schedulePoll(0);
+                    if ("connect".equals(page)) showConnect(null);
+                });
+            } catch (IOException error) { ui(() -> { searching = false; if (pairing == previous) { setStatus(error.getMessage(), false); if (extended) notice(error.getMessage()); } }); }
         });
     }
 
     private void setStatus(String value, boolean reachable) {
         status = value == null ? "Check your laptop connection" : value;
         laptopReachable = reachable; renderConnectionChip();
-        if (chatStatus != null && "chat".equals(page)) chatStatus.setText(reachable ? ("work".equals(mode) ? "Plan, draft and save · " : "") + model + " · On your laptop" : status);
+        if (chatStatus != null && "chat".equals(page)) chatStatus.setText(savingProblem ? "Phone saving needs attention. Keep the app installed and try again." : cacheReadOnly ? "Cached on phone · check laptop to refresh" : status);
         PairingStore.cacheStatus(this, reachable ? "Laptop reachable" : "Laptop unavailable", model);
         NaadanWidgetProvider.updateAll(this);
+    }
+
+    private String runtimeStatus(JSONObject info) {
+        model = info.optString("model", model);
+        engineReady = engineAvailable(info);
+        return engineReady ? info.optBoolean("busy") ? "Laptop is working · " + model : "Ready · " + model
+                : "Laptop connected · local AI unavailable. " + info.optString("status_message", "Check AI status on your laptop.");
+    }
+
+    static boolean engineAvailable(JSONObject info) {
+        return info.optBoolean("runtime_ready", true) && info.optBoolean("model_available", true);
     }
 
     private void copy(String value) {

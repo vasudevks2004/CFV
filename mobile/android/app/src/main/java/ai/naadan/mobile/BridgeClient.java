@@ -1,6 +1,7 @@
 package ai.naadan.mobile;
 
 import org.json.JSONObject;
+import android.net.Network;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,11 +30,18 @@ public final class BridgeClient implements AutoCloseable {
     private final PairingStore.Pairing pairing;
     private final SSLSocketFactory sockets;
     private final String host;
+    private final Network network;
+    private final int connectTimeout, readTimeout;
     private final Set<HttpsURLConnection> active = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
     public BridgeClient(PairingStore.Pairing pairing) throws IOException {
+        this(pairing, null, 4000, 8000);
+    }
+
+    BridgeClient(PairingStore.Pairing pairing, Network network, int connectTimeout, int readTimeout) throws IOException {
         this.pairing = pairing;
+        this.network = network; this.connectTimeout = connectTimeout; this.readTimeout = readTimeout;
         try {
             host = new URI(pairing.url).getHost();
             final byte[] expected = hex(pairing.fingerprint);
@@ -76,14 +84,15 @@ public final class BridgeClient implements AutoCloseable {
         }
         HttpsURLConnection connection = null;
         try {
-            connection = (HttpsURLConnection) new URL(pairing.url + path).openConnection(java.net.Proxy.NO_PROXY);
+            URL url = new URL(pairing.url + path);
+            connection = (HttpsURLConnection) (network == null ? url.openConnection(java.net.Proxy.NO_PROXY) : network.openConnection(url, java.net.Proxy.NO_PROXY));
             active.add(connection);
             if (closed) throw new IOException("The laptop connection is closed.");
             connection.setSSLSocketFactory(sockets);
             connection.setHostnameVerifier((name, session) -> host.equals(name));
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(4000);
-            connection.setReadTimeout(8000);
+            connection.setConnectTimeout(connectTimeout);
+            connection.setReadTimeout(readTimeout);
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");

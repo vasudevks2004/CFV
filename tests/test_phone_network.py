@@ -45,6 +45,9 @@ def test_firewall_addresses_must_match_exact_scope(actual, expected, valid):
     ({'port': {'LocalPort': ['8765', '8766']}}, False),
     ({'port': {'RemotePort': '443'}}, False),
     ({'app': {'Program': 'C:/other.exe'}}, False),
+    ({'interface': {'InterfaceAlias': 'Any'}}, False),
+    ({'interface': {'InterfaceAlias': ['Wi-Fi', 'Ethernet']}}, False),
+    ({'address': {'LocalAddress': '192.168.24.143'}}, False),
     ({'address': {'RemoteAddress': ['192.168.24.0/24', '10.0.0.0/8']}}, False),
 ])
 def test_existing_allow_rule_must_match_all_owned_filters(change, valid):
@@ -53,17 +56,19 @@ def test_existing_allow_rule_must_match_all_owned_filters(change, valid):
                  'Group': 'naadan.ai', 'Profile': 'Private, Public'},
         'app': {'Program': 'C:/naadan/pythonw.exe'},
         'port': {'Protocol': 'TCP', 'LocalPort': '8765', 'RemotePort': 'Any'},
-        'address': {'LocalAddress': '192.168.24.143', 'RemoteAddress': '192.168.24.0/255.255.255.0'},
+        'address': {'LocalAddress': 'Any', 'RemoteAddress': '192.168.24.0/255.255.255.0'},
+        'interface': {'InterfaceAlias': 'Wi-Fi'},
     }
     for section, updates in change.items():
         values[section].update(updates)
     encoded = base64.b64encode(json.dumps(values).encode()).decode()
     command = f"$data=ConvertFrom-Json ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')));\n"
     command += """
-$programPath='C:/naadan/pythonw.exe'; $Address='192.168.24.143'; $subnet='192.168.24.0/24'; $Port=8765
+$programPath='C:/naadan/pythonw.exe'; $Address='192.168.24.143'; $subnet='192.168.24.0/24'; $Port=8765; $interfaceAlias='Wi-Fi'
 function Get-NetFirewallApplicationFilter { param([Parameter(ValueFromPipeline)]$Rule) process { $data.app } }
 function Get-NetFirewallPortFilter { param([Parameter(ValueFromPipeline)]$Rule) process { $data.port } }
 function Get-NetFirewallAddressFilter { param([Parameter(ValueFromPipeline)]$Rule) process { $data.address } }
+function Get-NetFirewallInterfaceFilter { param([Parameter(ValueFromPipeline)]$Rule) process { $data.interface } }
 ConvertTo-Json (Test-OwnedAllow $data.rule) -Compress
 """
     assert powershell_functions(['Convert-IPv4Filter', 'Test-OneAddress', 'Test-OwnedAllow'], command) is valid

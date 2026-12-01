@@ -29,7 +29,7 @@ class Ollama:
                 or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.port is None):
             raise ValueError("Only the numeric loopback Ollama endpoint is permitted")
         self.url = url.rstrip("/")
-        self.client = httpx.Client(base_url=self.url, trust_env=False, timeout=httpx.Timeout(300, connect=3))
+        self.client = httpx.Client(base_url=self.url, trust_env=False, timeout=httpx.Timeout(120, connect=3))
         self.gpu_lock = Lock()
 
     def get(self, endpoint: str) -> dict:
@@ -85,6 +85,7 @@ class Ollama:
     def stream(self, model: str, messages: list[dict], cancel: Cancellation,
                context: int = 4096, schema: dict | None = None) -> Iterator[dict]:
         with self.lease(model, cancel):
+            deadline = time.monotonic() + 600
             payload: dict[str, Any] = {"model": model, "messages": messages, "stream": True,
                                       "options": {"num_ctx": context, "num_predict": 4096, "temperature": 0},
                                       "keep_alive": "5m"}
@@ -101,6 +102,8 @@ class Ollama:
                 try:
                     for line in response.iter_lines():
                         cancel.check()
+                        if time.monotonic() > deadline:
+                            raise RuntimeError('This response reached the ten-minute limit. Your partial response is saved; try a smaller request.')
                         if line:
                             yield json.loads(line)
                 finally:

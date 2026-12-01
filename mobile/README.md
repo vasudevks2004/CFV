@@ -1,10 +1,10 @@
 # naadan.ai for Android
 
-The Android companion provides Chat, Work, conversation history, confirmed chat deletion and two native home-screen widgets. Your laptop runs the local model and stores the conversation history. Keep the laptop awake with naadan.ai open, and connect both devices to the same Wi-Fi.
+The Android companion provides Chat, Work, cached conversation history, confirmed chat deletion and two native home-screen widgets. Your laptop runs the local model. Keep it awake with naadan.ai running (the tray is enough), and connect both devices to the same Wi-Fi.
 
 ## Update, connect and pair
 
-The update is configured as **1.1.0, version code 2**, using the existing local release signing identity. Install the newly built `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. The current build, signature and connection-repair verification status is recorded in `artifacts/PHONE-CONNECTION-FIX.md`.
+The update is **1.2.0, version code 3**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
 
 1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
 2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
@@ -12,9 +12,15 @@ The update is configured as **1.1.0, version code 2**, using the existing local 
 4. When the guide is ready, scan its QR with your phone camera. Alternatively, choose **Copy connection code**, paste it into the phone app's **Connect** screen and tap **Connect & verify**.
 5. The laptop guide reports a last-checked time after an authenticated phone request reaches it. A successful laptop self-check alone does not prove that your phone can reach it over Wi-Fi.
 
-On Windows, pairing now survives ordinary app/laptop restarts when you use the same Windows account, address and port. Once enabled, phone access restarts automatically when you reopen naadan.ai; an already paired phone can reconnect without a new code. **Pause phone access** stops the service and prevents automatic activation while retaining its protected pairing identity. Choose **Connect phone → Prepare connection** to enable it again.
+Pairing survives ordinary restarts and changing laptop addresses on the same Windows account. Once enabled, phone access restarts with naadan.ai. Foreground phone discovery checks the saved port only and verifies the exact trusted TLS pin before sending a token or saving a new address. **Find trusted laptop** performs a bounded wider search. A different Wi-Fi subnet can require a new scoped Windows rule. **Pause phone access** retains trust and prevents automatic activation; choose **Connect phone → Prepare connection** to enable it again.
 
-Use **Advanced connection options → Forget paired phones…** when you deliberately want a new pairing identity. Your phone then needs the new code. A router-assigned IP change also creates a new laptop identity; a port change requires a new connection URL. If Windows cannot unlock the protected identity, or its certificate expires, follow the guide's reset instruction and pair again.
+Use **Advanced connection options → Forget paired phones…** to deliberately replace the pairing identity. A port change requires an updated connection URL. If Windows cannot unlock the protected identity, or its certificate expires, follow the reset instruction and pair again. Discovery does not bypass identity checks.
+
+## Offline drafts and learning
+
+Drafts, cached chats and the explicit Outbox are protected with Android Keystore and written atomically. Queued messages remain local until you choose **Send**; reopening the app does not silently send an old queue. Cached history stays readable without the laptop. Accepted requests retain their identifiers across interruption, so a retry can recover the existing result.
+
+Concept questions inherit the laptop's **Step by step** teaching preference: definitions, examples, comparison tables, code explanations and review practice. Code has its own copy action, tables scroll horizontally, and **Explain simply**, **Show example** and **Quiz me** prepare follow-up drafts without sending them. The small local model can still make technical mistakes; formatting checks are not proof of factual accuracy.
 
 For USB installation with Android debugging already authorized:
 
@@ -49,7 +55,7 @@ The listener binds only to the chosen private/loopback IPv4 address. It has no a
 
 If the phone says it cannot reach the laptop, open **Connect phone** on the laptop first and use its checks. The guide separates service availability from Windows network access and offers the scoped repair when needed. Its advanced options let you choose another laptop interface or port. The laptop-only address `127.0.0.1` is intended for USB forwarding/testing rather than Wi-Fi pairing.
 
-The Windows repair targets the naadan.ai runtime, selected local IPv4 address, phone TCP port and current Wi-Fi subnet. It adds a matching allow rule and excludes that port from a matching local runtime-specific TCP block while preserving the remaining blocked ports. It keeps the network's existing Public/Private category and does not disable Windows Firewall. Managed/domain policies are left for their administrator. A backup of intended rule changes is saved under `data/phone-network/`; the helper attempts to roll back its changes if repair fails.
+The Windows repair targets the exact naadan.ai runtime, phone TCP port, selected Wi-Fi interface and current remote Wi-Fi subnet. The rule accepts local addresses only on that interface, allowing ordinary same-subnet laptop address changes. It adds a matching allow rule and excludes that port from a matching local runtime-specific TCP block while preserving the remaining blocked ports. It keeps the network's existing Public/Private category and does not disable Windows Firewall. Managed/domain policies are left for their administrator. A backup of intended rule changes is saved under `phone-network/` in the app's local data folder (`C:\Users\vasud\AppData\Local\naadan.ai` on this laptop); the helper attempts to roll back its changes if repair fails.
 
 If Windows checks pass but the phone still cannot connect, check that the laptop is awake and both devices use the same Wi-Fi rather than mobile data or different guest networks. Guest-network client isolation can prevent device-to-device traffic. If the error instead says the laptop identity changed, use a fresh code from this laptop rather than bypassing certificate verification.
 

@@ -1,0 +1,59 @@
+{
+  "kind": "real_local_model_teaching_smoke",
+  "model": "qwen3.5:4b",
+  "style": "guided",
+  "runtime": {
+    "version": "0.32.14"
+  },
+  "rows": [
+    {
+      "case": "comparison",
+      "prompt": "Explain Django render() vs redirect() to me as a beginner preparing for a review. Use the smallest non-authentication example.",
+      "output": "### Plain-language meaning\n\n- **`render()`** shows a template (HTML) directly in the browser. It's like saying \"display this page now.\"\n- **`redirect()`** tells Django to go to another URL instead of showing the current page. It's like saying \"go to that link next.\"\n\nYou use `render()` when you want to show content immediately, and `redirect()` when you want to move the user elsewhere (e.g., after login or form submission).\n\n---\n\n### Small example: Login view\n\n**File:** `views.py`  \n**Project:** `myproject` (no authentication logic needed for this demo)\n\n```python\nfrom django.shortcuts import render, redirect\n\ndef login_view(request):\n    # If the user is already logged in, send them to the dashboard\n    if request.user.is_authenticated:\n        return redirect('dashboard')  # Go to /dashboard/\n\n    # Otherwise, show the login form\n    return render(request, 'login.html')  # Show the template at /login/\n```\n\n**File:** `urls.py`  \n**Project:** `myproject`\n\n```python\nfrom django.urls import path\nfrom . import views\n\nurlpatterns = [\n    path('login/', views.login_view, name='login'),\n    path('dashboard/', views.dashboard_view, name='dashboard'),  # Dummy view for redirect target\n]\n```\n\n**File:** `views.py` (continued)  \n**Project:** `myproject`\n\n```python\ndef dashboard_view(request):\n    return render(request, 'dashboard.html')  # Show the dashboard page\n```\n\n---\n\n### Comparison table\n\n| Feature          | `render()`                          | `redirect()`                        |\n|------------------|-------------------------------------|-------------------------------------|\n| **What it does** | Displays a template in the browser  | Sends the user to another URL       |\n| **Browser action**| Shows current page content          | Loads a new page (new HTTP request) |\n| **When to use**  | You want to show data now           | You need to move the user elsewhere |\n\n---\n\n### Why this matters for your review\n\n- `render()` is used when you're building or displaying content.\n- `redirect()` is used when you want to change where the user goes after an action (like submitting a form).\n\n---\n\n### Review answer\n\nUse `render()` to show a page, and `redirect()` to send the user to another page.\n\n### Practice task\n\nImagine a \"submit\" button in a form that should only work if the user is logged in. If they're not logged in, redirect them to login; otherwise, process the form and show a success message using `render()`. Write the logic for this view.",
+      "checks": {
+        "nonempty_lesson": true,
+        "fenced_code_example": true,
+        "review_answer": true,
+        "practice_or_check": true,
+        "comparison_table": true,
+        "no_hardcoded_demo_password": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 19.187999999994645,
+      "first_token_seconds": 9.531999999991967
+    },
+    {
+      "case": "practical",
+      "prompt": "Teach me how a Python function with a parameter and a return value works. Use a small example I can practice and explain every line.",
+      "output": "### What is a Function?\nThink of a function as a **recipe**. You give it specific ingredients (parameters), it follows the steps, and then gives you a finished dish (return value). In Python, functions are reusable blocks of code that perform a specific task.\n\n### How Parameters and Return Values Work\n*   **Parameters**: These are placeholders for data you pass *into* the function. It's like the ingredients list on a recipe card.\n*   **Return Value**: This is the result the function sends back to you after it finishes its job. It's like the finished cake ready to eat.\n\n---\n\n### Small Practice Example: Calculating Area\nLet's create a simple function that calculates the area of a rectangle. We will pass the length and width as parameters, and it will return the calculated area.\n\n**File Name:** `rectangle_area.py`\n\n```python\n# 1. Define the function named 'calculate_area'\ndef calculate_area(length, width):\n    # 2. Calculate the result by multiplying length and width\n    area = length * width\n    \n    # 3. Send the result back to the caller using 'return'\n    return area\n\n# 4. Call the function with specific numbers (5 and 10)\nresult = calculate_area(5, 10)\n\n# 5. Print the result to see what was returned\nprint(result)\n```\n\n#### Line-by-Line Explanation\n\n| Line | What it does | Why it is needed |\n| :--- | :--- | :--- |\n| `def calculate_area(length, width):` | Starts a new function definition. It names the function and lists two inputs: `length` and `width`. | This tells Python: \"Create a block of code called `calculate_area` that expects two numbers.\" |\n| `area = length * width` | Multiplies the two input numbers and stores the result in a variable named `area`. | This is the core logic (the math) performed inside the function. |\n| `return area` | Sends the value stored in `area` back to the code that called this function. | Without this, the calculation happens but nothing comes out for you to use. |\n| `result = calculate_area(5, 10)` | Runs the function with inputs 5 and 10, storing the output in a variable named `result`. | This is how we \"use\" the function from outside; we pass data in and capture data out. |\n| `print(result)` | Displays the value of `result` on the screen. | This confirms that the function worked correctly. |\n\n**Expected Output:**\n```text\n50\n```\n*(The function multiplied 5 by 10, returned 50, and we printed it.)*\n\n---\n\n### Review Answer\nA Python function takes input data (parameters), performs a calculation or task, and sends the final result back to the user using the `return` statement.\n\n### Practice Task\nTry writing your own function called `double_number`. It should take one number as a parameter, multiply it by 2, return the new number, and then print the result when you call it with the value 7.",
+      "checks": {
+        "nonempty_lesson": true,
+        "fenced_code_example": true,
+        "review_answer": true,
+        "practice_or_check": true,
+        "line_explanations": true,
+        "expected_output_or_check": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 13.797000000005937,
+      "first_token_seconds": 0.8280000000086147
+    },
+    {
+      "case": "brief_control",
+      "prompt": "What is 19 + 23? Reply with only the number.",
+      "output": "42",
+      "checks": {
+        "respects_only_number": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 0.8589999999967404,
+      "first_token_seconds": 0.8119999999908032
+    }
+  ],
+  "structural_passed": true,
+  "full_factual_accuracy_evaluated": false,
+  "generated_code_executed": false
+}

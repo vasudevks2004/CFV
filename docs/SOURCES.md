@@ -29,5 +29,9 @@ Checked during implementation; exact installed dependencies are recorded in lock
 - Windows firewall rule priority and explicit blocks: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-windows-firewall-with-advanced-security-guidance
 - Scoped firewall rule changes: https://learn.microsoft.com/en-us/powershell/module/netsecurity/set-netfirewallrule
 - Current-user Windows DPAPI protection: https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
+- Qt tray integration: https://doc.qt.io/qtforpython-6/PySide6/QtWidgets/QSystemTrayIcon.html
+- SQLite consistent online backups: https://sqlite.org/backup.html
+- Android offline queues and recovery: https://developer.android.com/topic/architecture/data-layer/offline-first
+- PyInstaller self-contained distribution: https://www.pyinstaller.org/en/stable/operating-mode.html
 
 Online documentation verification is part of initial development. The resulting application does not load documentation, fonts, scripts or models from the internet automatically.

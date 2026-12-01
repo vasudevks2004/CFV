@@ -98,7 +98,9 @@ def _check_runtime(root: Path, output) -> None:
 
 
 def main() -> int:
-    log_path = ROOT / "data" / "naadan-desktop.log"
+    from local_foundry.app_paths import data_home
+    from local_foundry.data_recovery import RecoveryCancelled
+    log_path = data_home() / "naadan-desktop.log"
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         output = log_path.open("a", encoding="utf-8", buffering=1)
@@ -125,13 +127,16 @@ def main() -> int:
             os.environ.update(OFFLINE_ENVIRONMENT)
             if sys.platform == "win32":
                 ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("naadan.ai.Desktop")
-            _check_runtime(ROOT, output)
+            # The shell must remain usable when the model engine is down.
+            # RuntimeHealth starts/rechecks Ollama after the window has opened.
             from local_foundry.app import main as run_app
             try:
                 run_app()
             except SystemExit as exc:
                 if exc.code not in (None, 0):
                     raise RuntimeError(f"The application exited with code {exc.code}.") from exc
+            return 0
+        except RecoveryCancelled:
             return 0
         except Exception as exc:
             traceback.print_exc(file=output)

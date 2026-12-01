@@ -15,6 +15,7 @@ import httpx
 
 from local_foundry.events import Cancellation, Cancelled
 from local_foundry.security import PolicyError
+from local_foundry.credential_vault import CredentialVault
 
 
 @dataclass(frozen=True)
@@ -84,13 +85,40 @@ class PluginAccessError(PluginError):
 
 class PluginManager:
     def __init__(self, indicator: Callable[[str], None] | None = None, *,
-                 transport: httpx.BaseTransport | None = None) -> None:
+                 transport: httpx.BaseTransport | None = None, vault: CredentialVault | None = None) -> None:
         self.indicator = indicator or (lambda text: None)
         self._transport = transport
         self._connections: dict[str, Connection] = {}
         self._credentials: dict[str, _Credentials] = {}
         self._generation: dict[str, int] = {}
         self._lock = RLock()
+        self.vault = vault
+
+    def saved(self, provider: str) -> bool:
+        self._spec(provider)
+        return bool(self.vault and self.vault.available(provider))
+
+    def remember(self, provider: str) -> None:
+        with self._lock:
+            credentials = self._credentials.get(provider)
+            if not self.vault or credentials is None:
+                raise PluginError('Connect and verify this account before saving it.')
+            try:
+                self.vault.save(provider, {'token': credentials.token, 'endpoint': credentials.endpoint,
+                                           'api_key': credentials.api_key})
+            except (OSError, ValueError):
+                raise PluginError('Windows could not protect this saved connection. The current session still works.') from None
+
+    def reconnect(self, provider: str, cancel: Cancellation | None = None) -> Connection:
+        if not self.vault:
+            raise PluginError('This connection has not been saved.')
+        try:
+            values = self.vault.load(provider)
+        except (OSError, ValueError):
+            raise PluginError('The saved connection could not be unlocked. Enter a fresh token.') from None
+        connection = self.connect(provider, cancel=cancel, **values)
+        self.remember(provider)
+        return connection
 
     def connection(self, provider: str) -> Connection | None:
         self._spec(provider)
@@ -101,16 +129,21 @@ class PluginManager:
         with self._lock:
             return dict(self._connections)
 
-    def disconnect(self, provider: str) -> None:
+    def disconnect(self, provider: str, *, forget: bool = True) -> None:
         self._spec(provider)
         with self._lock:
             self._generation[provider] = self._generation.get(provider, 0) + 1
             self._connections.pop(provider, None)
             self._credentials.pop(provider, None)
+            if self.vault and forget:
+                self.vault.delete(provider)
 
     def close(self) -> None:
-        for provider in SPECS:
-            self.disconnect(provider)
+        with self._lock:
+            for provider in SPECS:
+                self._generation[provider] = self._generation.get(provider, 0) + 1
+            self._connections.clear()
+            self._credentials.clear()
 
     @staticmethod
     def _spec(provider: str) -> PluginSpec:
@@ -168,7 +201,7 @@ class PluginManager:
     def connect(self, provider: str, token: str, endpoint: str = "", api_key: str = "",
                 cancel: Cancellation | None = None) -> Connection:
         with self._lock:
-            self.disconnect(provider)
+            self.disconnect(provider, forget=False)
             generation = self._generation[provider]
         credentials = self._prepare(provider, token, endpoint, api_key)
         if provider == "github":
