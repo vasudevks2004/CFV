@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "installed_release": "1.2.0-6e8cde06ad23d9d1",
+  "address": "172.17.19.147",
+  "port": 8765,
+  "pinned_https_status": {
+    "name": "naadan.ai",
+    "model": "qwen3.5:4b",
+    "connected": true,
+    "busy": false,
+    "runtime_ready": true,
+    "model_available": true,
+    "status_message": "Local AI ready"
+  },
+  "firewall": {
+    "address": "172.17.19.147",
+    "blocked": false,
+    "interface": "Wi-Fi",
+    "ok": true,
+    "repair_needed": false,
+    "allow_rule_valid": true,
+    "backup": null,
+    "subnet": "172.17.19.0/24",
+    "port": 8765,
+    "allow_rule": true,
+    "profile": "Public",
+    "administrator": false,
+    "changes": []
+  },
+  "physical_phone_tested": false,
+  "verified_at_utc": "2026-12-01T11:15:36.087034+00:00",
+  "repair_backup": "C:\\Users\\vasud\\AppData\\Local\\naadan.ai\\phone-network\\2bd4f29f-118f-445d-862a-fa20fc8d06b6.json",
+  "firewall_profiles_enabled": {
+    "Domain": true,
+    "Private": true,
+    "Public": true
+  },
+  "physical_phone_reason": "No physical device was connected; phone-side status remains unverified."
+}

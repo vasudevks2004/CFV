@@ -61,17 +61,17 @@ The final installed release is **1.2.0-6e8cde06ad23d9d1**. A native Android
 emulator reached its pinned HTTPS listener directly over the laptop's current
 Wi-Fi address, **172.17.19.147**, with all ADB reverse mappings removed.
 
-Windows canceled the elevation flow for the final executable's scoped firewall
-rule. Read-only inspection returned `ok=true`, `blocked=false`,
-`allow_rule_valid=false`, `repair_needed=true` on **Wi-Fi**, remote subnet
-**172.17.19.0/24**, Public profile, TCP **8765**. The successful emulator check
-does not establish that a physical phone can cross this firewall. If physical
-phone access fails, open **Connect phone → Fix connection** and complete the
-native Windows administrator prompt. The repair targets the exact executable,
-Wi-Fi interface, remote subnet and TCP port; it keeps Windows Firewall enabled.
-Earlier verified scoped rules and their backups remain available, but do not
-cover this new executable and subnet. A different network/subnet may require
-another scoped repair.
+The scoped firewall repair succeeded using Windows' built-in PowerShell after
+the earlier canceled elevation flow. Subsequent read-only inspection returned
+`ok=true`, `blocked=false`, `allow_rule_valid=true`, `repair_needed=false` on
+**Wi-Fi**, remote subnet **172.17.19.0/24**, Public profile, TCP **8765**. The
+rule targets the exact final executable, Wi-Fi interface, remote subnet and TCP
+port; Windows Firewall stays enabled. The repair backup is
+`C:\Users\vasud\AppData\Local\naadan.ai\phone-network\2bd4f29f-118f-445d-862a-fa20fc8d06b6.json`.
+The installed app also passed an authenticated, certificate-pinned HTTPS status
+check reporting both the local runtime and model ready. No physical phone was
+attached, so physical-device access remains untested. A different network/subnet
+may require another scoped repair through **Connect phone → Fix connection**.
 
 ## Teaching approach
 
