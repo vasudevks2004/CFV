@@ -79,6 +79,12 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
                      padding: 10px 12px; border-radius: 10px; font-size: 13px; }}
     QFrame#setupCard {{ background: {colors['panel']}; border: 1px solid {colors['border']};
                        border-radius: 16px; }}
+    QFrame#preferenceQuestion, QFrame#workStatus {{ background: {colors['panel']};
+        border: 1px solid {colors['border']}; border-radius: 12px; }}
+    QLabel#componentTitle {{ color: {colors['text']}; font-size: 14px; font-weight: 600; }}
+    QLabel#workSummary {{ color: {colors['text']}; font-size: 13px; font-weight: 500; }}
+    QLabel#workSaved {{ color: {colors['success']}; background: {colors['success_bg']};
+        padding: 3px 7px; border-radius: 7px; font-size: 11px; font-weight: 500; }}
     QFrame#pluginCard {{ background: {colors['panel']}; border: 1px solid {colors['border']}; border-radius: {r['md']}px; }}
     QLabel#pluginName {{ font-size: 24px; font-weight: 600; }}
     QLabel#pluginSubtitle {{ color: {colors['muted']}; font-size: 13px; }}
@@ -108,6 +114,44 @@ def stylesheet(mode: str = "dark", accent: str | None = None) -> str:
     QPushButton#ghost:focus, QPushButton#modeButton:focus, QPushButton#sidebarButton:focus,
     QPushButton#connectionButton:focus, QPushButton#messageCopy:focus {{ border: 1px solid {colors['muted']}; }}
     QPushButton#messageCopy {{ padding: 3px 7px; font-size: 11px; }}
+    QPushButton#secondaryCompact, QToolButton#secondaryCompact {{ background: transparent;
+        color: {colors['text']}; border: 1px solid {colors['border']};
+        border-radius: 8px; padding: 5px 10px; font-size: 12px; }}
+    QPushButton#secondaryCompact:hover, QToolButton#secondaryCompact:hover {{
+        background: {colors['elevated']}; border-color: {colors['muted']}; }}
+    QPushButton#secondaryCompact:focus, QToolButton#secondaryCompact:focus {{
+        border-color: {colors['text']}; }}
+    QPushButton#secondaryCompact:disabled, QToolButton#secondaryCompact:disabled {{
+        color: {colors['muted']}; border-color: {colors['border']}; }}
+    QFrame#preferenceQuestion QPushButton#answerChoice {{ background: {colors['elevated']};
+        color: {colors['text']}; border: 1px solid {colors['border']};
+        border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 500; }}
+    QFrame#preferenceQuestion QPushButton#answerSkip,
+    QFrame#workStatus QPushButton#componentSecondary,
+    QDialog#answerPreferences QPushButton#componentSecondary {{ background: transparent;
+        color: {colors['text']}; border: 1px solid {colors['border']};
+        border-radius: 8px; padding: 5px 10px; font-size: 13px; }}
+    QFrame#preferenceQuestion QPushButton#componentQuiet {{ background: transparent;
+        color: {colors['muted']}; border: 1px solid {colors['border']};
+        border-radius: 8px; padding: 4px 8px; font-size: 12px; }}
+    QFrame#preferenceQuestion QPushButton:hover,
+    QFrame#workStatus QPushButton#componentSecondary:hover,
+    QDialog#answerPreferences QPushButton#componentSecondary:hover {{ background: {colors['elevated']};
+        border-color: {colors['muted']}; color: {colors['text']}; }}
+    QFrame#preferenceQuestion QPushButton:focus,
+    QFrame#workStatus QPushButton:focus,
+    QDialog#answerPreferences QPushButton:focus {{ border: 1px solid {colors['text']}; }}
+    QFrame#preferenceQuestion QPushButton:disabled,
+    QFrame#workStatus QPushButton:disabled {{ color: {colors['muted']};
+        background: transparent; border-color: {colors['border']}; }}
+    QFrame#workStatus QPushButton#primary {{ padding: 5px 12px; font-size: 13px; }}
+    QFrame#workStatus QListWidget {{ background: {colors['bg']}; padding: 3px; font-size: 12px; }}
+    QFrame#workStatus QListWidget::item {{ padding: 6px 8px; }}
+    QFrame#workStatus QListWidget:focus {{ border-color: {colors['muted']}; }}
+    QDialog#answerPreferences QComboBox {{ padding: 5px 28px 5px 10px; }}
+    QDialog#answerPreferences QComboBox:hover {{ border-color: {colors['muted']}; }}
+    QDialog#answerPreferences QCheckBox {{ padding: 3px 0; spacing: 8px; }}
+    QDialog#answerPreferences QCheckBox::indicator {{ width: 17px; height: 17px; }}
     QPushButton#suggestion {{ background: transparent; border: 1px solid {colors['border']};
                              text-align: left; padding: 11px 14px; border-radius: {r['md']}px; font-size: 13px; }}
     QPushButton#suggestion:hover {{ background: {colors['panel']}; border-color: {colors['muted']}; }}

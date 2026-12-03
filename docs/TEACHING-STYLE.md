@@ -34,7 +34,7 @@ urgent requests, specific comparisons and explicit framing or code/JSON-only
 requests are answered directly. This does not suppress clarification genuinely
 needed to complete a task.
 
-The **Answer style · Change** editor controls five presentation choices: approach,
+The **Answer style** editor controls five presentation choices: approach,
 length, familiarity, examples and diagrams. Feedback such as “too long,” “more
 examples” or “no diagrams” updates this chat's defaults. Bullet-point or paragraph
 preferences can also be retained from natural-language feedback. An explicit

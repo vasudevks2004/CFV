@@ -236,6 +236,27 @@ class ToolCard(QFrame):
 class Composer(QPlainTextEdit):
     submitted = Signal()
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.document().documentLayout().documentSizeChanged.connect(self._fit_height)
+        self.textChanged.connect(self._fit_height)
+        self._fit_height()
+
+    def _fit_height(self, *_):
+        lines = 0
+        block = self.document().begin()
+        while block.isValid() and lines < 12:
+            lines += max(1, block.layout().lineCount())
+            block = block.next()
+        height = lines * self.fontMetrics().lineSpacing() + 2 * self.document().documentMargin() + 6
+        self.setFixedHeight(max(38, min(126, math.ceil(height))))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self._fit_height()
+
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             self.submitted.emit()

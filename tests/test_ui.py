@@ -197,7 +197,7 @@ def test_chat_work_switch_and_actual_work_plan(window, qtbot, monkeypatch):
     api = DraftAPI()
     monkeypatch.setattr(window.api, 'structured', api.structured)
     monkeypatch.setattr(window.api, 'stream', api.stream)
-    qtbot.mouseClick(window.work_mode_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(window.nav.viewport(), Qt.MouseButton.LeftButton, pos=window.nav.visualItemRect(window.nav.item(1)).center())
     assert window.mode.currentText() == 'Work · Plan & draft'
     window.composer.setPlainText('Write a proposal')
     window.send()
@@ -205,11 +205,11 @@ def test_chat_work_switch_and_actual_work_plan(window, qtbot, monkeypatch):
     assert 'FINISHED  Save the result' in window.work_plan.toPlainText()
     assert list(window.config.project_root.rglob('result.md'))
     assert 'A useful draft.' in window.store.messages(window.conversation_id)[-1]['content']
-    qtbot.mouseClick(window.chat_mode_button, Qt.MouseButton.LeftButton)
+    qtbot.mouseClick(window.nav.viewport(), Qt.MouseButton.LeftButton, pos=window.nav.visualItemRect(window.nav.item(0)).center())
     assert window.mode.currentText() == 'Chat'
 
 
-def test_telemetry_finishing_after_close_does_not_emit_to_deleted_ui(window, monkeypatch, qtbot):
+def test_telemetry_finishing_after_close_does_not_emit_to_deleted_ui(tmp_path, monkeypatch, qtbot):
     import threading
     started = threading.Event()
     released = threading.Event()
@@ -223,6 +223,11 @@ def test_telemetry_finishing_after_close_does_not_emit_to_deleted_ui(window, mon
         return {}
 
     monkeypatch.setattr('local_foundry.app.sample', delayed_sample)
+    monkeypatch.setattr(Window, 'refresh_models', lambda self: None)
+    # Install the delayed sampler before construction: the normal startup timer
+    # must not begin an unrelated hardware sample ahead of this controlled one.
+    window = Window(Config(home=tmp_path/'data', project_root=tmp_path/'projects'))
+    qtbot.addWidget(window)
     window.signals.telemetry.connect(received.append)
     window.poll_telemetry()
     qtbot.waitUntil(started.is_set)

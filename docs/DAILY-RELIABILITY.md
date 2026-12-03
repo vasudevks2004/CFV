@@ -45,7 +45,7 @@ Each chat retains its answer profile and whether a framing question was asked,
 resolved or skipped. A broad learning request can ask once. Suggested choices and
 Skip prepare a draft; **Send** continues the original question. A new topic that
 ignores the offer proceeds with the current defaults and does not trigger another
-framing question. **Answer style · Change** edits approach, length, familiarity,
+framing question. **Answer style** edits approach, length, familiarity,
 examples and diagrams. Only an explicit **Use for new chats** choice changes the
 future-chat default. Existing chats and approved personal memory remain separate.
 These profile records are included in database backup/restore and are shared by

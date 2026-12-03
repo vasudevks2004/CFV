@@ -37,12 +37,19 @@ def main() -> int:
         missing = [str(path) for path in required if not path.is_file()]
         application = PySide6.QtWidgets.QApplication.instance() or PySide6.QtWidgets.QApplication([])
         icon_ok = not PySide6.QtGui.QIcon(str(required[0])).isNull()
-        from local_foundry.chat_widgets import ChatMessage
+        from local_foundry.chat_widgets import ChatMessage, Composer
         from local_foundry.lesson_visuals import django_request_visual, visual_fence
         from local_foundry.lesson_visual_widgets import LessonVisual
         message = ChatMessage('assistant', visual_fence(django_request_visual()))
         visual_ok = len(message.findChildren(LessonVisual)) == 1
         message.deleteLater()
+        composer = Composer()
+        short_height = composer.height()
+        composer.setPlainText('First line\nSecond line\nThird line\nFourth line')
+        composer_ok = 38 <= short_height <= 48 and short_height < composer.height() <= 126
+        composer.clear()
+        composer_ok = composer_ok and composer.height() == short_height
+        composer.deleteLater()
         from local_foundry.answer_preferences import initial_record, normalize_profile
         from local_foundry.preferences_ui import AnswerPreferencesDialog, PreferenceQuestion
         from local_foundry.work_ui import WorkStatusPanel
@@ -75,13 +82,14 @@ def main() -> int:
                    and work.open_button.isEnabled() and opened == [True])
         for widget in (preferences, question, work):
             widget.deleteLater()
-        result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok,
+        result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok and composer_ok,
                   'frozen': bool(getattr(sys, 'frozen', False)),
                   'qt_version': PySide6.QtCore.qVersion(), 'missing': missing,
                   'qt_platform': application.platformName(), 'brand_icon_loaded': icon_ok,
                   'inline_visual_rendered': visual_ok,
                   'answer_preference_controls_functional': preference_ok,
                   'work_progress_and_result_controls_functional': work_ok,
+                  'compact_expanding_composer_functional': composer_ok,
                   'trusted_release_key_bytes': len(trusted_public_key()),
                   'optional_image_browser_runtime_bundled': False}
         if '--result' in sys.argv:

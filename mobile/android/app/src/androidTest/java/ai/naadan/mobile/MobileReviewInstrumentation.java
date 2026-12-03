@@ -68,10 +68,17 @@ public class MobileReviewInstrumentation extends Instrumentation {
                     waitForIdleSync();
                     runOnMainSync(() -> {
                         check(find(review.getWindow().getDecorView(), "Recovered unsent review draft") != null, "Recovered draft did not appear in composer");
-                        check(find(review.getWindow().getDecorView(), "Outbox (1)") != null, "Explicit outbox action missing");
-                        check(find(review.getWindow().getDecorView(), "Answer style: Quick answer · Change") != null,
+                        check(findDescription(review.getWindow().getDecorView(), "Answer style: Quick answer. Change this chat's answer style") != null,
                                 "Saved answer preference did not restore while offline");
+                        findDescription(review.getWindow().getDecorView(), "More options: search chats, connect laptop and settings").performClick();
                     });
+                    android.view.accessibility.AccessibilityNodeInfo recoveryMenu = waitForWindowText("Outbox (1)", 5000);
+                    check(recoveryMenu != null, "Explicit outbox action missing from compact menu");
+                    recoveryMenu.findAccessibilityNodeInfosByText("Close").get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+                    waitForIdleSync();
+                    android.view.accessibility.AccessibilityNodeInfo recoveryWindow = waitForWindowText("saved copy", 6000);
+                    check(recoveryWindow != null && recoveryWindow.findAccessibilityNodeInfosByText("Live link ready").isEmpty(),
+                            "Offline process recovery falsely claimed a live laptop link");
                     Thread.sleep(2000);
                     check(new OfflineStore(context).outbox().length() == 1, "Activity automatically sent or removed an old queued message");
                     result.putString("stream", "Process-death recovery passed: encrypted draft, cached response and explicit unsent outbox survived; no automatic queued send.");
@@ -177,10 +184,27 @@ public class MobileReviewInstrumentation extends Instrumentation {
             long focusDeadline = System.currentTimeMillis() + 6000;
             while (!activity.hasWindowFocus() && System.currentTimeMillis() < focusDeadline) Thread.sleep(100);
             check(activity.hasWindowFocus(), "Review activity must be foreground for clipboard checks");
+            check(waitForWindowText("Live link ready", 5000) != null,
+                    "A reachable laptop with a cached transcript must identify both states truthfully");
+            check(MainActivity.phoneStatus(true, false, true, true, true, false, false, false).startsWith("Checking laptop"),
+                    "A cache reload hid the in-progress laptop check");
+            check(MainActivity.phoneStatus(true, false, true, true, false, false, false, false).equals("Offline · showing a saved copy"),
+                    "An offline saved copy claimed live readiness");
+            check(MainActivity.phoneStatus(true, true, false, true, false, false, false, false).startsWith("AI unavailable on laptop"),
+                    "Transport readiness incorrectly claimed AI readiness");
+            check(MainActivity.phoneStatus(true, true, true, true, false, false, false, true).startsWith("Phone saving needs attention"),
+                    "Live connection status hid a local saving failure");
             runOnMainSync(() -> {
                 View root = activity.getWindow().getDecorView();
                 check(find(root, "Chat") != null, "Chat mode missing");
-                check(find(root, "Answer style: Step by step · Change") != null, "Per-chat answer style control missing");
+                check(countText(root, "Chat") == 1, "Chat mode was duplicated in navigation chrome");
+                check(find(root, "Answer style ▾") != null, "Compact per-chat answer style control missing");
+                check(countText(root, "How would you like me to explain this?") == 1
+                                && find(root, "Choose how to explain it") == null,
+                        "Preference framing repeated its question in a second card");
+                View viewport = findDescription(root, "Conversation messages");
+                check(viewport != null && viewport.getHeight() >= activity.getResources().getDisplayMetrics().heightPixels * .45,
+                        "Navigation chrome left too little room for conversation messages");
                 View quick = find(root, "Quick answer"); check(quick != null, "Preference answer options missing"); quick.performClick();
                 android.widget.EditText draft = (android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai");
                 check(draft != null && "Quick answer".contentEquals(draft.getText()), "Preference option did not prepare a draft");
@@ -188,8 +212,17 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 draft.setText("My unsent draft remains safe"); find(root, "Detailed lesson").performClick();
                 check("My unsent draft remains safe".contentEquals(draft.getText()), "A preference choice overwrote an existing draft");
                 View work = find(root, "Work"); check(work != null, "Work mode missing"); work.performClick();
-                check(find(activity.getWindow().getDecorView(), "History") != null, "History navigation missing");
+                check(findDescription(activity.getWindow().getDecorView(), "More options: search chats, connect laptop and settings") != null,
+                        "Search and connection menu navigation missing");
                 check(find(activity.getWindow().getDecorView(), "Open result") != null, "Saved Work result action missing");
+                check(find(activity.getWindow().getDecorView(), "✓ Save the result · Completed") == null,
+                        "Finished Work steps did not start collapsed");
+                find(activity.getWindow().getDecorView(), "Show completed steps (1)").performClick();
+                check(find(activity.getWindow().getDecorView(), "✓ Save the result · Completed") != null,
+                        "Expanded Work progress lost a completed step");
+                find(activity.getWindow().getDecorView(), "Hide completed steps (1)").performClick();
+                check(find(activity.getWindow().getDecorView(), "Open result") != null,
+                        "Collapsing completed steps hid the saved result action");
                 ((android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai")).setText("");
                 String code = "\nx = 1\n\nprint(x)";
                 String sample = "## Teaching example\n| Code | Purpose |\n| --- | --- |\n| `x` | Named value |\n```python\n" + code + "\n```";
@@ -205,6 +238,14 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 check(RichMessageView.cells("| `a|b` | C:\\Users\\review | a\\|b |").get(1).equals("C:\\Users\\review"), "Table changed a Windows path");
                 verifyVisualLesson(activity, clipboard);
             });
+            runOnMainSync(() -> findDescription(activity.getWindow().getDecorView(), "More options: search chats, connect laptop and settings").performClick());
+            waitForIdleSync();
+            android.view.accessibility.AccessibilityNodeInfo menuWindow = waitForWindowText("Search chats", 5000);
+            check(menuWindow != null && !menuWindow.findAccessibilityNodeInfosByText("Connect laptop").isEmpty()
+                            && !menuWindow.findAccessibilityNodeInfosByText("Delete chat").isEmpty(),
+                    "Compact menu lost search, connection or deletion controls");
+            menuWindow.findAccessibilityNodeInfosByText("Close").get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+            waitForIdleSync();
             runOnMainSync(() -> find(activity.getWindow().getDecorView(), "Open result").performClick());
             waitForIdleSync();
             // An idle app looper does not imply that the accessibility service has
@@ -228,6 +269,19 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 draft.setText("A welcome draft remains safe"); starter.performClick();
                 check("A welcome draft remains safe".contentEquals(draft.getText()), "A welcome suggestion replaced an unsent draft");
             });
+            runOnMainSync(() -> find(activity.getWindow().getDecorView(), "Answer style ▾").performClick());
+            waitForIdleSync();
+            android.view.accessibility.AccessibilityNodeInfo preferencesWindow = waitForWindowText("Experience level", 5000);
+            check(preferencesWindow != null && !preferencesWindow.findAccessibilityNodeInfosByText("Use for new chats").isEmpty(),
+                    "Compact preferences lost experience level or explicit new-chat opt-in");
+            android.graphics.Rect preferenceBounds = new android.graphics.Rect(); preferencesWindow.getBoundsInScreen(preferenceBounds);
+            check(preferenceBounds.height() <= activity.getResources().getDisplayMetrics().heightPixels * .8,
+                    "Preference rows still consume nearly the whole phone screen");
+            preferencesWindow.findAccessibilityNodeInfosByText("Cancel").get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
+            waitForIdleSync();
+            runOnMainSync(() -> check("A welcome draft remains safe".contentEquals(((android.widget.EditText)findDescription(
+                            activity.getWindow().getDecorView(), "Message to naadan.ai")).getText()),
+                    "Opening compact preferences changed an unsent draft"));
             result.putString("stream", "Native phone checks passed: " + checks + ". TLS, encrypted pairing, work, history, delete and widgets verified.");
             result.putInt("checks", checks);
             finish(Activity.RESULT_OK, result);
@@ -417,6 +471,13 @@ public class MobileReviewInstrumentation extends Instrumentation {
             View found = find(((ViewGroup) root).getChildAt(i), text); if (found != null) return found;
         }
         return null;
+    }
+
+    private int countText(View root, String text) {
+        int count = root instanceof TextView && text.contentEquals(((TextView) root).getText()) ? 1 : 0;
+        if (root instanceof ViewGroup) for (int index = 0; index < ((ViewGroup) root).getChildCount(); index++)
+            count += countText(((ViewGroup) root).getChildAt(index), text);
+        return count;
     }
 
     private LessonVisualView findDiagram(View root) {

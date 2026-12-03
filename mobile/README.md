@@ -4,7 +4,7 @@ The Android companion provides Chat, Work, cached conversation history, confirme
 
 ## Update, connect and pair
 
-The update is **1.3.0, version code 5**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
+The update is **1.3.1, version code 6**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
 
 1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
 2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
@@ -18,7 +18,9 @@ Use **Advanced connection options → Forget paired phones…** to deliberately 
 
 ## Offline drafts and learning
 
-**Answer style → Change** edits this chat's answer length, familiarity, examples and diagrams. The laptop stores the choice per chat; the phone keeps an encrypted cached copy. **Use for new chats** is an explicit opt-in. When a broad learning question needs framing, style choices prepare a draft and **Send** continues the original question. **Skip** uses the default without asking again in that chat. A more specific instruction in a later message takes priority.
+The compact **Chat / Work** control selects the mode. **New chat** stays in the header; **⋯** opens search, connection, deletion, Outbox and appearance controls. **Answer style ▾** edits this chat's answer length, familiarity, examples and diagrams in compact rows. The laptop stores the choice per chat; the phone keeps an encrypted cached copy. **Use for new chats** is an explicit opt-in. When a broad learning question needs framing, the assistant shows one question card with choices that prepare a draft. **Send** continues the original question, and **Skip** uses the default without asking again in that chat. A more specific instruction in a later message takes priority.
+
+One state below the composer distinguishes laptop availability from the displayed transcript. **Live link ready · showing a saved copy · Refresh** means the connection works but the phone is still displaying its saved chat; tap to refresh it. Offline and AI-unavailable states use different wording. Finished Work steps collapse by default; **Show completed steps** restores every step, and **Open result** stays visible after a successful save.
 
 Long diagrams start compact with **Expand diagram** revealing every step. Work shows actual planning/drafting/saving progress and offers **Open result** only after the laptop reports a completed save. The phone opens a delivered text copy; it does not pretend the laptop's file is stored locally.
 

@@ -75,7 +75,9 @@ public final class MainActivity extends Activity {
     private PairingStore.Pairing pairing;
     private BridgeClient client;
     private FrameLayout content;
-    private TextView connectionStatus, chatStatus;
+    private TextView headerTitle, chatStatus, connectionPageState, connectionPageDetail;
+    private ImageView brandLogo;
+    private Button backButton;
     private LinearLayout messageList;
     private ScrollView chatScroll;
     private EditText composer;
@@ -85,7 +87,7 @@ public final class MainActivity extends Activity {
     private long preferencesLoadSerial;
     private String workState = "";
     private String workResultText = "";
-    private final Button[] navButtons = new Button[3];
+    private boolean completedStepsExpanded;
     private String page = "chat", draft = "", model = "Local AI on your laptop", status = "Connect your laptop";
     private long conversationId;
     private String activeJob;
@@ -148,7 +150,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart(); visible = true;
-        if (client != null) checkConnection(false);
+        if (client != null) { laptopReachable = false; checkConnection(false); }
         heartbeat = network.scheduleWithFixedDelay(() -> ui(() -> {
             if (visible && client != null && activeJob == null) checkConnection(false);
         }), 20, 20, TimeUnit.SECONDS);
@@ -222,13 +224,11 @@ public final class MainActivity extends Activity {
         return result;
     }
     private void updateNavigation() {
-        String[] pages = {"chat", "history", "connect"};
-        for (int i = 0; i < navButtons.length; i++) if (navButtons[i] != null) {
-            boolean selected = pages[i].equals(page);
-            navButtons[i].setTextColor(selected ? ink : muted);
-            navButtons[i].setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
-            navButtons[i].setBackground(new RippleDrawable(ColorStateList.valueOf(raised), shape(selected ? panel : Color.TRANSPARENT, 16, false), null));
-        }
+        if (headerTitle == null) return;
+        boolean chat = "chat".equals(page);
+        headerTitle.setText(chat ? "naadan.ai" : "history".equals(page) ? "Chat history" : "Connect laptop");
+        backButton.setVisibility(chat ? View.GONE : View.VISIBLE);
+        brandLogo.setVisibility(chat ? View.VISIBLE : View.GONE);
     }
     private void gap(LinearLayout parent, int height) {
         View view = new View(this); parent.addView(view, new LinearLayout.LayoutParams(1, dp(height)));
@@ -239,7 +239,7 @@ public final class MainActivity extends Activity {
     private void savingFailed(IOException error) {
         if (!savingProblem) notice(error.getMessage());
         savingProblem = true;
-        if (chatStatus != null && "chat".equals(page)) chatStatus.setText("Phone saving needs attention. Keep the app installed and try again.");
+        renderPhoneState();
     }
 
     private void saveDraft() {
@@ -307,71 +307,108 @@ public final class MainActivity extends Activity {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets;
         });
-        LinearLayout header = horizontal(); header.setPadding(dp(18), dp(8), dp(18), dp(8)); header.setMinimumHeight(dp(60));
-        ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.naadan_logo); logo.setContentDescription("naadan.ai logo");
-        header.addView(logo, new LinearLayout.LayoutParams(dp(26), dp(26)));
-        TextView brand = text("naadan.ai", 18, ink); brand.setTypeface(null, Typeface.BOLD); brand.setPadding(dp(9), 0, 0, 0);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        connectionStatus = text("", 11, muted); connectionStatus.setSingleLine(true); connectionStatus.setMaxWidth(dp(124));
-        connectionStatus.setEllipsize(TextUtils.TruncateAt.END); connectionStatus.setPadding(dp(12), dp(8), dp(12), dp(8));
-        connectionStatus.setBackground(shape(panel, 18, false)); connectionStatus.setOnClickListener(view -> showConnect(null));
-        connectionStatus.setContentDescription("Laptop connection: " + status); header.addView(connectionStatus); renderConnectionChip();
+        LinearLayout header = horizontal(); header.setPadding(dp(12), 0, dp(4), 0);
+        backButton = quietButton("‹", view -> showChat()); backButton.setTextSize(26);
+        backButton.setPadding(0, 0, 0, 0); backButton.setContentDescription("Back to conversation");
+        header.addView(backButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        brandLogo = new ImageView(this); brandLogo.setImageResource(R.drawable.naadan_logo); brandLogo.setContentDescription("naadan.ai logo");
+        header.addView(brandLogo, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        headerTitle = text("naadan.ai", 16, ink); headerTitle.setTypeface(null, Typeface.BOLD);
+        headerTitle.setSingleLine(true); headerTitle.setEllipsize(TextUtils.TruncateAt.END); headerTitle.setPadding(dp(7), 0, 0, 0);
+        header.addView(headerTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        Button newChat = quietButton("New chat", view -> newChat()); newChat.setTextSize(13); newChat.setPadding(dp(10), 0, dp(10), 0);
+        header.addView(newChat, new LinearLayout.LayoutParams(-2, dp(48)));
+        Button menu = quietButton("⋯", view -> showMenu()); menu.setTextSize(25); menu.setPadding(0, 0, 0, 0);
+        menu.setContentDescription("More options: search chats, connect laptop and settings");
+        header.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
         shell.addView(header);
         content = new FrameLayout(this); shell.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
-        View divider = new View(this); divider.setBackgroundColor(line); shell.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
-        LinearLayout navigation = horizontal(); navigation.setPadding(dp(14), dp(4), dp(14), dp(4));
-        String[] labels = {"Chat", "History", "Connect"};
-        for (int i = 0; i < labels.length; i++) {
-            String label = labels[i];
-            Button nav = quietButton(label, view -> {
-                if ("Chat".equals(label)) showChat(); else if ("History".equals(label)) showHistory(); else showConnect(null);
-            });
-            navButtons[i] = nav;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1); params.setMargins(dp(3), 0, dp(3), 0);
-            navigation.addView(nav, params);
-        }
-        shell.addView(navigation); setContentView(shell); updateNavigation();
+        setContentView(shell); updateNavigation();
     }
 
-    private void renderConnectionChip() {
-        if (connectionStatus == null) return;
-        connectionStatus.setText(pairing == null ? "Connect laptop" : searching ? "Finding laptop…" : laptopReachable ? engineReady ? "Connected" : "AI unavailable" : status.startsWith("Checking") ? "Checking…" : "Check connection");
-        connectionStatus.setContentDescription("Laptop connection: " + status);
+    private void showMenu() {
+        LinearLayout items = vertical(); items.setPadding(dp(12), dp(4), dp(12), dp(8)); items.setBackgroundColor(bg);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(items).setNegativeButton("Close", null).create();
+        items.addView(quietButton("Search chats", view -> { dialog.dismiss(); showHistory(); }));
+        items.addView(quietButton("Connect laptop", view -> { dialog.dismiss(); showConnect(null); }));
+        if (offline != null && offline.outbox().length() > 0)
+            items.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> { dialog.dismiss(); showOutbox(); }));
+        if (conversationId != 0) items.addView(quietButton("Delete chat", view -> { dialog.dismiss(); confirmDelete(conversationId); }));
+        boolean dark = bg == Color.parseColor("#212121");
+        items.addView(quietButton(dark ? "Appearance: Dark · use Light" : "Appearance: Light · use Dark", view -> {
+            dialog.dismiss(); getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putBoolean("dark", !dark).apply();
+            buildShell(); if ("history".equals(page)) showHistory(); else if ("connect".equals(page)) showConnect(null); else showChat();
+        }));
+        dialog.setOnShowListener(ignored -> {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(muted);
+        }); dialog.show();
+    }
+
+    static String phoneStatus(boolean paired, boolean reachable, boolean engine, boolean cached,
+                              boolean checking, boolean searching, boolean active, boolean saving) {
+        if (saving) return "Phone saving needs attention · keep the app installed";
+        if (!paired) return "Connect your laptop to send a message";
+        if (searching) return "Finding your trusted laptop…" + (cached ? " · saved copy" : "");
+        if (!reachable && checking) return "Checking laptop…" + (cached ? " · saved copy" : "");
+        if (!reachable) return cached ? "Offline · showing a saved copy" : "Laptop unavailable · your draft is kept";
+        if (!engine) return "AI unavailable on laptop" + (cached ? " · showing a saved copy" : "");
+        if (active) return "Working on your laptop…";
+        return cached ? "Live link ready · showing a saved copy" : "Ready · AI runs on your laptop";
+    }
+
+    private void renderPhoneState() {
+        if ("connect".equals(page) && connectionPageState != null) {
+            connectionPageState.setText(phoneStatus(pairing != null, laptopReachable, engineReady, false,
+                    checkingConnection, searching, working, savingProblem));
+            if (connectionPageDetail != null) {
+                boolean showHelp = !laptopReachable && !checkingConnection && !searching;
+                connectionPageDetail.setVisibility(showHelp ? View.VISIBLE : View.GONE);
+                if (showHelp) connectionPageDetail.setText(connectionAdvice(new IOException(status)));
+            }
+        }
+        if (chatStatus == null || !"chat".equals(page)) return;
+        boolean cached = cacheReadOnly && !messages.isEmpty();
+        String label = phoneStatus(pairing != null, laptopReachable, engineReady, cached, checkingConnection,
+                searching, working, savingProblem);
+        boolean refresh = cached && laptopReachable && engineReady && !working && conversationId > 0;
+        if (refresh) label += " · Refresh";
+        boolean action = refresh || pairing == null || !laptopReachable || !engineReady;
+        chatStatus.setClickable(action); chatStatus.setMinHeight(dp(action ? 48 : 24));
+        chatStatus.setText(label); chatStatus.setContentDescription("Connection and chat status: " + label);
     }
 
     private void showChat() {
         conversationLoadSerial++;
         page = "chat"; content.removeAllViews(); updateNavigation();
-        LinearLayout layout = vertical(); layout.setPadding(dp(16), dp(4), dp(16), dp(8));
-        LinearLayout modes = horizontal(); modes.setBackground(shape(panel, 24, false));
+        LinearLayout layout = vertical(); layout.setPadding(dp(12), 0, dp(12), dp(6));
+        LinearLayout tools = horizontal();
+        LinearLayout modes = horizontal(); modes.setBackground(shape(panel, 14, false));
         for (String value : new String[]{"chat", "work"}) {
             Button select = quietButton("chat".equals(value) ? "Chat" : "Work", view -> chooseMode(value));
             select.setTextColor(value.equals(mode) ? ink : muted); select.setTypeface(null, value.equals(mode) ? Typeface.BOLD : Typeface.NORMAL);
-            select.setBackground(new RippleDrawable(ColorStateList.valueOf(line), shape(value.equals(mode) ? raised : Color.TRANSPARENT, 24, false), null));
-            modes.addView(select, new LinearLayout.LayoutParams(dp(84), dp(48)));
+            select.setTextSize(13); select.setPadding(dp(8), 0, dp(8), 0);
+            select.setBackground(new RippleDrawable(ColorStateList.valueOf(line), shape(value.equals(mode) ? raised : Color.TRANSPARENT, 14, false), null));
+            modes.addView(select, new LinearLayout.LayoutParams(dp(64), dp(48)));
         }
-        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, dp(48)); modeParams.gravity = Gravity.CENTER_HORIZONTAL;
-        layout.addView(modes, modeParams); gap(layout, 4);
-        LinearLayout toolbar = horizontal();
-        TextView heading = text(messages.isEmpty() ? "New conversation" : "Conversation", 12, muted);
-        toolbar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
-        toolbar.addView(quietButton("New chat", view -> newChat())); layout.addView(toolbar);
-        if (conversationId != 0) toolbar.addView(quietButton("Delete", view -> confirmDelete(conversationId)));
-        if (offline != null && offline.outbox().length() > 0) layout.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> showOutbox()));
+        tools.addView(modes); tools.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         if ("chat".equals(mode)) {
-            answerStyleButton = quietButton("", view -> showAnswerPreferences());
-            answerStyleButton.setTextSize(12); renderAnswerStyle(); layout.addView(answerStyleButton);
+            answerStyleButton = quietButton("Answer style ▾", view -> showAnswerPreferences());
+            answerStyleButton.setTextSize(12); answerStyleButton.setPadding(dp(8), 0, dp(8), 0);
+            renderAnswerStyle(); tools.addView(answerStyleButton, new LinearLayout.LayoutParams(-2, dp(48)));
         } else {
             answerStyleButton = null;
-            TextView scope = text("Work makes a plan, writes a draft and saves it on your laptop. Generated code is not run.", 12, muted);
-            scope.setPadding(dp(3), dp(2), dp(3), dp(6)); layout.addView(scope);
+            tools.addView(quietButton("What Work does", view -> new AlertDialog.Builder(this).setTitle("What Work does")
+                    .setMessage("Work makes a plan, writes a draft and saves the result on your laptop. Generated code is not run.")
+                    .setPositiveButton("Got it", null).show()));
         }
-        chatScroll = new ScrollView(this); chatScroll.setFillViewport(true); chatScroll.setClipToPadding(false);
-        messageList = vertical(); messageList.setPadding(0, dp(16), 0, dp(18)); chatScroll.addView(messageList);
+        layout.addView(tools);
+        chatScroll = new ScrollView(this); chatScroll.setContentDescription("Conversation messages"); chatScroll.setFillViewport(true); chatScroll.setClipToPadding(false);
+        messageList = vertical(); messageList.setPadding(0, dp(8), 0, dp(10)); chatScroll.addView(messageList);
         layout.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (messages.isEmpty()) {
-            LinearLayout welcome = vertical(); welcome.setPadding(dp(8), dp(34), dp(8), dp(24));
-            TextView title = text("work".equals(mode) ? "What are we working on?" : "How can I help?", 30, ink); title.setTypeface(null, Typeface.BOLD);
+            LinearLayout welcome = vertical(); welcome.setPadding(dp(8), dp(20), dp(8), dp(16));
+            TextView title = text("work".equals(mode) ? "What are we working on?" : "How can I help?", 26, ink); title.setTypeface(null, Typeface.BOLD);
             welcome.addView(title); gap(welcome, 12);
             welcome.addView(text("work".equals(mode) ? "Turn a request into a plan, a draft and a saved result." : "Ask a question, write something, or explore an idea.", 15, muted));
             gap(welcome, 22);
@@ -400,13 +437,14 @@ public final class MainActivity extends Activity {
         sendButton.setPadding(0, 0, 0, 0); sendButton.setTextSize(21);
         LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(48), dp(48)); sendParams.setMargins(dp(8), 0, 0, 0); composeCard.addView(sendButton, sendParams);
         layout.addView(composeCard);
-        chatStatus = text(pairing == null ? "Connect your laptop to start chatting." :
-                "work".equals(mode) ? "Plan, draft and save · " + model : model + " · On your laptop", 11, muted);
+        chatStatus = text("", 11, muted);
         chatStatus.setMaxLines(2); chatStatus.setEllipsize(TextUtils.TruncateAt.END);
-        chatStatus.setPadding(dp(3), dp(8), dp(3), 0); chatStatus.setOnClickListener(view -> { if (!laptopReachable) showConnect(null); }); layout.addView(chatStatus);
-        if (cacheReadOnly) chatStatus.setText("Cached on this phone · edits and deletion need your laptop");
-        if (laptopReachable && !engineReady) chatStatus.setText("Laptop connected · local AI unavailable. Check AI status on laptop.");
-        if (savingProblem) chatStatus.setText("Phone saving needs attention. Keep the app installed and try again.");
+        chatStatus.setPadding(dp(3), dp(4), dp(3), 0); chatStatus.setMinHeight(dp(48));
+        chatStatus.setOnClickListener(view -> {
+            if (cacheReadOnly && laptopReachable && engineReady && conversationId > 0 && !working) openConversation(conversationId);
+            else showConnect(null);
+        }); layout.addView(chatStatus);
+        renderPhoneState();
         content.addView(layout, new FrameLayout.LayoutParams(-1, -1)); updateControls();
     }
 
@@ -416,45 +454,64 @@ public final class MainActivity extends Activity {
         final boolean followLatest = chatScroll == null || messageList.getHeight() - chatScroll.getHeight() - previousScroll < dp(80);
         messageList.removeAllViews();
         if ("work".equals(mode) && workSteps.length() > 0) {
-            LinearLayout plan = vertical(); plan.setPadding(dp(14), dp(12), dp(14), dp(12)); plan.setBackground(shape(panel, 14, true));
-            plan.addView(text("Work progress", 15, ink)); gap(plan, 8);
+            LinearLayout plan = vertical(); plan.setPadding(dp(12), dp(8), dp(12), dp(8)); plan.setBackground(shape(panel, 14, true));
+            LinearLayout summary = horizontal();
+            TextView title = text("Work · " + workStateLabel(workState), 14, ink); title.setTypeface(null, Typeface.BOLD);
+            summary.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            if (hasSavedWorkResult(mode, workState, workSteps) && !workResultText.isEmpty()) {
+                Button open = button("Open result", false, view -> showWorkResult()); open.setTextSize(12); open.setPadding(dp(10), 0, dp(10), 0);
+                summary.addView(open, new LinearLayout.LayoutParams(-2, dp(48)));
+            }
+            plan.addView(summary);
+            int completed = 0;
+            for (int i = 0; i < workSteps.length(); i++) if (workSteps.optJSONObject(i) != null
+                    && "finished".equals(workSteps.optJSONObject(i).optString("state"))) completed++;
+            if (completed > 0) {
+                Button toggle = quietButton((completedStepsExpanded ? "Hide" : "Show") + " completed steps (" + completed + ")", view -> {
+                    completedStepsExpanded = !completedStepsExpanded; drawMessages();
+                }); toggle.setTextSize(12); toggle.setPadding(dp(4), 0, dp(4), 0); plan.addView(toggle);
+            }
             for (int i = 0; i < workSteps.length(); i++) {
                 JSONObject step = workSteps.optJSONObject(i); if (step == null) continue;
                 String state = step.optString("state", "queued");
+                if ("finished".equals(state) && !completedStepsExpanded) continue;
                 String symbol = "finished".equals(state) ? "✓ " : "working".equals(state) ? "◉ " : "failed".equals(state) ? "! " : "stopped".equals(state) ? "■ " : "○ ";
-                plan.addView(text(symbol + step.optString("title") + " · " + workStateLabel(state), 13,
-                        "working".equals(state) ? ink : muted));
+                TextView progress = text(symbol + step.optString("title") + " · " + workStateLabel(state), 13,
+                        "working".equals(state) ? ink : muted); progress.setPadding(0, dp(4), 0, dp(4)); plan.addView(progress);
             }
-            if (hasSavedWorkResult(mode, workState, workSteps) && !workResultText.isEmpty()) {
-                gap(plan, 10); plan.addView(text("Saved on your laptop", 12, muted));
-                plan.addView(button("Open result", false, view -> showWorkResult()));
-            }
-            messageList.addView(plan); gap(messageList, 16);
+            messageList.addView(plan); gap(messageList, 10);
         }
-        for (Message message : messages) {
-            LinearLayout item = vertical(); item.setPadding(dp(14), dp(13), dp(14), dp(14));
+        boolean framing = !working && "chat".equals(mode) && AnswerPreferences.asksForPreference(answerPreferences);
+        for (int messageIndex = 0; messageIndex < messages.size(); messageIndex++) {
+            Message message = messages.get(messageIndex);
+            LinearLayout item = vertical(); item.setPadding(dp(12), dp(10), dp(12), dp(10));
             if ("user".equals(message.role)) item.setBackground(shape(raised, 15, false));
             TextView role = text("user".equals(message.role) ? "You" : "notice".equals(message.role) ? "Connection" : "naadan.ai", 12, muted);
             item.addView(role); gap(item, 7);
-            if ("assistant".equals(message.role)) item.addView(new RichMessageView(this, message.text, ink, muted, raised, line, visualExpansions));
+            if (framing && messageIndex == messages.size() - 1 && "assistant".equals(message.role)) {
+                item.setBackground(shape(panel, 14, true)); item.setContentDescription("Answer framing question");
+                TextView question = text("How would you like me to explain this?", 16, ink); question.setTypeface(null, Typeface.BOLD); item.addView(question);
+                TextView hint = text("Choose a draft, then Send. You can also type your own preference.", 12, muted);
+                hint.setPadding(0, dp(4), 0, dp(4)); item.addView(hint);
+                for (int index = 0; index < AnswerPreferences.CHOICE_LABELS.length - 1; index++) {
+                    final String choice = AnswerPreferences.CHOICE_DRAFTS[index];
+                    Button option = quietButton(AnswerPreferences.CHOICE_LABELS[index], view -> prepareFollowup(choice));
+                    option.setTextSize(13); item.addView(option);
+                }
+                LinearLayout last = horizontal();
+                last.addView(quietButton("Skip", view -> prepareFollowup(AnswerPreferences.CHOICE_DRAFTS[3])), new LinearLayout.LayoutParams(0, dp(48), 1));
+                last.addView(quietButton("Copy question", view -> copy(message.text)), new LinearLayout.LayoutParams(-2, dp(48)));
+                item.addView(last);
+            } else if ("assistant".equals(message.role)) item.addView(new RichMessageView(this, message.text, ink, muted, raised, line, visualExpansions));
             else {
                 TextView body = text("", 16, ink); body.setLineSpacing(dp(4), 1f); body.setTextIsSelectable(true);
                 body.setText(markdown(message.text));
                 body.setOnLongClickListener(view -> { copy(message.text); notice("Message copied"); return true; });
                 item.addView(body);
             }
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.setMargins(0, 0, 0, dp(14)); messageList.addView(item, params);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.setMargins(0, 0, 0, dp(10)); messageList.addView(item, params);
         }
-        if (!working && "chat".equals(mode) && AnswerPreferences.asksForPreference(answerPreferences)) {
-            LinearLayout question = card();
-            question.addView(text("Choose how to explain it", 15, ink));
-            question.addView(text("Choose an option to fill your message, then press Send. You can also describe your preference in your own words.", 12, muted));
-            for (int index = 0; index < AnswerPreferences.CHOICE_LABELS.length; index++) {
-                final String choice = AnswerPreferences.CHOICE_DRAFTS[index];
-                question.addView(quietButton(AnswerPreferences.CHOICE_LABELS[index], view -> prepareFollowup(choice)));
-            }
-            messageList.addView(question);
-        } else if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
+        if (!framing && !messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
             android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
             LinearLayout choices = new LinearLayout(this);
             String[] labels = {"Explain simply", "Show example", "Show visually", "Quiz me"};
@@ -482,13 +539,14 @@ public final class MainActivity extends Activity {
 
     private void renderAnswerStyle() {
         if (answerStyleButton == null) return;
-        answerStyleButton.setText("Answer style: " + AnswerPreferences.label(answerPreferences) + " · Change");
-        answerStyleButton.setContentDescription("Change this chat's answer style");
+        answerStyleButton.setText("Answer style ▾");
+        answerStyleButton.setContentDescription("Answer style: " + AnswerPreferences.label(answerPreferences) + ". Change this chat's answer style");
         answerStyleButton.setEnabled(!working && !submitting);
     }
 
     private Spinner preferenceSpinner(LinearLayout parent, String label, String[] labels, int selected) {
-        TextView title = text(label, 13, ink); title.setPadding(0, dp(10), 0, dp(2)); parent.addView(title);
+        LinearLayout row = horizontal();
+        TextView title = text(label, 13, ink); row.addView(title, new LinearLayout.LayoutParams(0, -2, .85f));
         Spinner field = new Spinner(this); field.setContentDescription(label);
         ArrayAdapter<String> options = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, labels) {
             @Override public View getView(int position, View recycled, ViewGroup parent) {
@@ -502,11 +560,12 @@ public final class MainActivity extends Activity {
         options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); field.setAdapter(options);
         field.setBackgroundTintList(ColorStateList.valueOf(muted));
         field.setPopupBackgroundDrawable(shape(panel, 12, true));
-        field.setSelection(selected); parent.addView(field, new LinearLayout.LayoutParams(-1, dp(48))); return field;
+        field.setSelection(selected); row.addView(field, new LinearLayout.LayoutParams(0, dp(48), 1.25f));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, dp(48))); return field;
     }
 
     private CheckBox preferenceCheck(LinearLayout parent, String label, boolean checked) {
-        CheckBox field = new CheckBox(this); field.setText(label); field.setTextColor(ink); field.setTextSize(14);
+        CheckBox field = new CheckBox(this); field.setText(label); field.setTextColor(ink); field.setTextSize(13);
         field.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                 new int[]{accent, muted}));
         field.setMinHeight(dp(48)); field.setChecked(checked); parent.addView(field); return field;
@@ -516,7 +575,6 @@ public final class MainActivity extends Activity {
         if (working || submitting) { notice("Finish the current response before changing its style."); return; }
         if (client == null || !laptopReachable) { preferenceDialog(answerPreferences, conversationId, false); return; }
         final long id = conversationId, serial = ++preferencesLoadSerial; final BridgeClient current = client;
-        notice("Loading answer style…");
         network.execute(() -> {
             try {
                 JSONObject result = current.request("GET", id == 0 ? "/v1/preferences" : "/v1/conversations/" + id + "/preferences", null);
@@ -537,8 +595,9 @@ public final class MainActivity extends Activity {
     private void preferenceDialog(JSONObject envelope, long id, boolean connected) {
         JSONObject profile = AnswerPreferences.profile(envelope); boolean wasAsked = AnswerPreferences.asksForPreference(envelope);
         ScrollView scroll = new ScrollView(this); LinearLayout fields = vertical();
-        fields.setPadding(dp(20), dp(6), dp(20), dp(8)); fields.setBackgroundColor(bg); scroll.addView(fields);
-        fields.addView(text("Saved for this chat. Your latest message can always ask for a different format.", 13, muted));
+        fields.setPadding(dp(16), dp(4), dp(16), dp(4)); fields.setBackgroundColor(bg); scroll.addView(fields);
+        TextView scope = text("For this chat. A later message can always ask for a different format.", 12, muted);
+        scope.setPadding(0, 0, 0, dp(8)); fields.addView(scope);
         Spinner style = preferenceSpinner(fields, "Answer style", AnswerPreferences.STYLE_LABELS,
                 AnswerPreferences.index(AnswerPreferences.STYLE_VALUES, profile.optString("style")));
         Spinner length = preferenceSpinner(fields, "Answer length", AnswerPreferences.LENGTH_LABELS,
@@ -559,8 +618,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        TextView result = text(connected ? "" : "Connect your laptop to change these preferences.", 12, muted); fields.addView(result);
-        TextView title = text("How answers are framed", 20, ink); title.setTypeface(null, Typeface.BOLD); title.setPadding(dp(20), dp(18), dp(20), dp(8));
+        TextView result = text(connected ? "" : "Connect your laptop to save changes.", 12, muted); fields.addView(result);
+        TextView title = text("Answer style", 18, ink); title.setTypeface(null, Typeface.BOLD); title.setPadding(dp(16), dp(14), dp(16), dp(8));
         AlertDialog dialog = new AlertDialog.Builder(this).setCustomTitle(title).setView(scroll)
                 .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
         dialog.setOnShowListener(ignored -> {
@@ -683,7 +742,7 @@ public final class MainActivity extends Activity {
     private void newChat() {
         if (working || pendingSubmission != null) { notice("Finish or stop this response before starting a new chat."); showChat(); return; }
         if (!draft.trim().isEmpty()) { protectDraft(() -> newChat()); return; }
-        checkpoint(true); conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; mode = "chat";
+        checkpoint(true); conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; mode = "chat"; completedStepsExpanded = false;
         workSteps = new JSONArray(); workState = ""; workResultText = "";
         answerPreferences = offline == null ? AnswerPreferences.envelope(null) : offline.defaultPreferences();
         defaultsLoaded = false; preferencesLoadSerial++; cacheReadOnly = false; saveDraft(); checkpoint(true);
@@ -734,7 +793,7 @@ public final class MainActivity extends Activity {
         sendButton.setVisibility(!working || retry ? View.VISIBLE : View.GONE);
         stopButton.setText(activeJob == null && pendingSubmission != null ? "Cancel retry" : "Stop");
         stopButton.setVisibility(working ? View.VISIBLE : View.GONE); stopButton.setEnabled((activeJob != null || pendingSubmission != null) && !submitting);
-        renderAnswerStyle();
+        renderAnswerStyle(); renderPhoneState();
     }
 
     private void send() {
@@ -969,7 +1028,8 @@ public final class MainActivity extends Activity {
     }
 
     private void loadConversation(JSONObject result, boolean cached) {
-        checkpoint(true); conversationId = result.optLong("id"); messages.clear(); JSONArray rows = result.optJSONArray("messages");
+        checkpoint(true); if (conversationId != result.optLong("id")) completedStepsExpanded = false;
+        conversationId = result.optLong("id"); messages.clear(); JSONArray rows = result.optJSONArray("messages");
         preferencesLoadSerial++;
         answerPreferences = AnswerPreferences.envelope(result.optJSONObject("answer_preferences"));
         if (rows != null) for (int i = 0; i < rows.length(); i++) {
@@ -1013,7 +1073,7 @@ public final class MainActivity extends Activity {
 
     private void showConnect(String initialCode) {
         conversationLoadSerial++;
-        page = "connect"; content.removeAllViews(); updateNavigation();
+        page = "connect"; connectionPageState = null; connectionPageDetail = null; content.removeAllViews(); updateNavigation();
         ScrollView scroll = new ScrollView(this); scroll.setClipToPadding(false);
         LinearLayout layout = vertical(); layout.setPadding(dp(20), dp(18), dp(20), dp(24)); scroll.addView(layout);
         TextView title = text("Connect your laptop", 28, ink); title.setTypeface(null, Typeface.BOLD); layout.addView(title); gap(layout, 10);
@@ -1021,38 +1081,27 @@ public final class MainActivity extends Activity {
         if (pairing != null) {
             LinearLayout paired = card();
             String address; try { address = new URI(pairing.url).getHost(); } catch (Exception error) { address = "your laptop"; }
-            TextView saved = text(laptopReachable ? "Laptop connected" : "A laptop is saved", 16, ink); saved.setTypeface(null, Typeface.BOLD); paired.addView(saved); gap(paired, 6);
+            TextView saved = text("Saved laptop", 16, ink); saved.setTypeface(null, Typeface.BOLD); paired.addView(saved); gap(paired, 6);
             TextView addressDetails = text(address, 13, muted); addressDetails.setVisibility(View.GONE);
             paired.addView(quietButton("Connection details", view -> addressDetails.setVisibility(addressDetails.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
             paired.addView(addressDetails); gap(paired, 8);
-            TextView connectionResult = text(laptopReachable ? engineReady ? "Ready for Chat and Work." : "Local AI needs attention on your laptop. Saved history remains available." : connectionAdvice(new IOException(status)), 13, muted);
-            paired.addView(connectionResult); gap(paired, 10);
-            Button retry = button("Try again", false, view -> {
-                if (client == null) return;
-                BridgeClient current = client; view.setEnabled(false); connectionResult.setText("Checking your laptop…");
-                network.execute(() -> {
-                    try { JSONObject info = current.request("GET", "/v1/status", null); ui(() -> {
-                        if (current != client) return;
-                        view.setEnabled(true); setStatus(runtimeStatus(info), true);
-                        connectionResult.setText(engineReady ? "Connected. You can return to Chat." : "Laptop connected · local AI unavailable. Check AI status on your laptop.");
-                    }); } catch (IOException error) { ui(() -> {
-                        if (current != client) return;
-                        view.setEnabled(true); setStatus(error.getMessage(), false); connectionResult.setText(connectionAdvice(error));
-                    }); }
-                });
-            }); paired.addView(retry);
+            connectionPageState = text(phoneStatus(true, laptopReachable, engineReady, false, checkingConnection,
+                    searching, working, savingProblem), 13, muted);
+            paired.addView(connectionPageState); gap(paired, 10);
+            connectionPageDetail = text("", 12, muted); paired.addView(connectionPageDetail); renderPhoneState();
+            paired.addView(button("Check connection", false, view -> checkConnection(true)));
             paired.addView(button("Find laptop on Wi-Fi", false, view -> findLaptop(true)));
             paired.addView(text("Finds your saved laptop on the current Wi-Fi and verifies its existing identity. No messages are sent automatically.", 12, muted));
             paired.addView(quietButton("Forget this laptop", view -> {
                 if (working) { notice("Stop the current response before forgetting this laptop."); return; }
                 new AlertDialog.Builder(this).setTitle("Forget this laptop?").setMessage("This removes its phone cache, drafts and queued messages. Your saved chats stay on the laptop.")
                     .setNegativeButton("Keep laptop", null).setPositiveButton("Forget", (dialog, which) -> {
-                        if (client != null) client.close(); client = null; pairing = null; pendingSubmission = null; activeJob = null;
+                        if (client != null) client.close(); client = null; checkingConnection = false; pairing = null; pendingSubmission = null; activeJob = null;
                         PairingStore.clear(this); NaadanWidgetProvider.updateAll(this); status = "Connect your laptop"; model = "Local AI on your laptop";
                         try { offline = new OfflineStore(this); savingProblem = false; } catch (IOException error) { offline = null; savingProblem = true; }
                         draft = ""; messages.clear(); conversationId = 0; cacheReadOnly = false;
                         answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
-                        laptopReachable = false; renderConnectionChip(); showConnect(null);
+                        laptopReachable = false; renderPhoneState(); showConnect(null);
                     }).show();
             }));
             layout.addView(paired); gap(layout, 20);
@@ -1092,7 +1141,7 @@ public final class MainActivity extends Activity {
                         try { PairingStore.save(this, candidate); }
                         catch (IOException error) { next.close(); view.setEnabled(true); resultLabel.setText(error.getMessage()); return; }
                         if (changedLaptop && offline != null) offline.clear();
-                        if (client != null) client.close(); pairing = candidate; client = next; code.setText("");
+                        if (client != null) client.close(); pairing = candidate; client = next; checkingConnection = false; code.setText("");
                         pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
                         answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
                         if (changedLaptop) draft = "";
@@ -1129,19 +1178,20 @@ public final class MainActivity extends Activity {
     private void checkConnection(boolean report) {
         if (client == null) { if (report) showConnect(null); return; }
         if (checkingConnection || searching) return;
-        checkingConnection = true;
+        checkingConnection = true; renderPhoneState();
         BridgeClient current = client;
         network.execute(() -> {
             try { JSONObject info = current.request("GET", "/v1/status", null); ui(() -> {
-                checkingConnection = false;
                 if (current != client) return;
+                checkingConnection = false;
                 setStatus(runtimeStatus(info), true);
                 loadDefaultPreferences();
                 if (report) notice("Laptop connection verified");
                 if (activeJob != null) schedulePoll(0);
             }); } catch (IOException error) { ui(() -> {
+                if (current != client) return;
                 checkingConnection = false;
-                if (current == client) { setStatus(error.getMessage(), false); if (report) notice(error.getMessage()); if (!(error instanceof BridgeClient.ApiException)) findLaptop(false); }
+                setStatus(error.getMessage(), false); if (report) notice(error.getMessage()); if (!(error instanceof BridgeClient.ApiException)) findLaptop(false);
             }); }
         });
     }
@@ -1167,7 +1217,7 @@ public final class MainActivity extends Activity {
                     if (pairing != previous || !visible) { next.close(); return; }
                     try { PairingStore.save(this, found.pairing); }
                     catch (IOException error) { next.close(); setStatus(error.getMessage(), false); return; }
-                    if (client != null) client.close(); pairing = found.pairing; client = next;
+                    if (client != null) client.close(); pairing = found.pairing; client = next; checkingConnection = false;
                     setStatus(runtimeStatus(found.status), true);
                     if (activeJob != null) schedulePoll(0);
                     if ("connect".equals(page)) showConnect(null);
@@ -1178,8 +1228,7 @@ public final class MainActivity extends Activity {
 
     private void setStatus(String value, boolean reachable) {
         status = value == null ? "Check your laptop connection" : value;
-        laptopReachable = reachable; renderConnectionChip();
-        if (chatStatus != null && "chat".equals(page)) chatStatus.setText(savingProblem ? "Phone saving needs attention. Keep the app installed and try again." : cacheReadOnly ? "Cached on phone · check laptop to refresh" : status);
+        laptopReachable = reachable; renderPhoneState();
         PairingStore.cacheStatus(this, reachable ? "Laptop reachable" : "Laptop unavailable", model);
         NaadanWidgetProvider.updateAll(this);
     }
