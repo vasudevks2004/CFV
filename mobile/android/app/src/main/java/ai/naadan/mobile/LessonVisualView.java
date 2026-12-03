@@ -6,6 +6,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.JsonReader;
 import android.util.JsonToken;
 import android.view.Gravity;
+import android.view.View;
+import android.text.TextUtils;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.IOException;
@@ -15,9 +18,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Bounded, declarative lesson flows. Every label is literal native text. */
 public final class LessonVisualView extends LinearLayout {
+    private LinearLayout detail, summary;
+    private Button expandButton;
+    private boolean expanded;
+    private int stepCount;
     static final int MAX_SOURCE = 32768;
     static final class Flow {
         final String title, note;
@@ -33,14 +41,30 @@ public final class LessonVisualView extends LinearLayout {
     }
 
     public LessonVisualView(Context context, Diagram diagram, int ink, int muted, int panel, int line) {
+        this(context, diagram, ink, muted, panel, line, false, null);
+    }
+
+    LessonVisualView(Context context, Diagram diagram, int ink, int muted, int panel, int line,
+                     boolean initiallyExpanded, Consumer<Boolean> changed) {
         super(context); setOrientation(VERTICAL);
         setContentDescription("Visual explanation: " + diagram.title);
         setPadding(dp(12), dp(12), dp(12), dp(12));
         setBackground(shape(panel, line, 14));
         TextView title = text(diagram.title, 18, ink); title.setTypeface(null, Typeface.BOLD);
         addView(title, new LayoutParams(-1, -2));
+        summary = new LinearLayout(context); summary.setOrientation(VERTICAL);
+        detail = new LinearLayout(context); detail.setOrientation(VERTICAL);
+        addView(summary, new LayoutParams(-1, -2)); addView(detail, new LayoutParams(-1, -2));
         int index = 0;
         for (Flow flow : diagram.flows) {
+            stepCount += flow.steps.size();
+            TextView overview = text(flow.title + ": " + flow.steps.get(0) + " → " + flow.steps.get(flow.steps.size() - 1), 14, ink);
+            overview.setMaxLines(3); overview.setEllipsize(TextUtils.TruncateAt.END); overview.setPadding(0, dp(9), 0, dp(2));
+            summary.addView(overview, new LayoutParams(-1, -2));
+            if (!flow.note.isEmpty()) {
+                TextView note = text(flow.note, 12, muted); note.setMaxLines(2); note.setEllipsize(TextUtils.TruncateAt.END);
+                summary.addView(note, new LayoutParams(-1, -2));
+            }
             int accent = index++ % 2 == 0 ? 0xff36a873 : 0xff4a8def;
             LinearLayout card = new LinearLayout(context); card.setOrientation(VERTICAL);
             card.setContentDescription("Flow: " + flow.title);
@@ -64,8 +88,27 @@ public final class LessonVisualView extends LinearLayout {
                 TextView note = text(flow.note, 13, muted); note.setPadding(0, dp(10), 0, 0);
                 card.addView(note, new LayoutParams(-1, -2));
             }
-            LayoutParams params = new LayoutParams(-1, -2); params.topMargin = dp(12); addView(card, params);
+            LayoutParams params = new LayoutParams(-1, -2); params.topMargin = dp(12); detail.addView(card, params);
         }
+        boolean compact = diagram.flows.size() > 1 || stepCount > 4;
+        if (compact) {
+            expandButton = new Button(context); expandButton.setAllCaps(false); expandButton.setTextSize(13);
+            expandButton.setMinHeight(dp(48)); expandButton.setTextColor(ink);
+            expandButton.setOnClickListener(view -> { setExpanded(!expanded); if (changed != null) changed.accept(expanded); });
+            addView(expandButton, new LayoutParams(-1, -2)); setExpanded(initiallyExpanded);
+        } else {
+            expanded = true; summary.setVisibility(View.GONE);
+        }
+    }
+
+    boolean isExpanded() { return expanded; }
+
+    private void setExpanded(boolean value) {
+        expanded = value; detail.setVisibility(value ? View.VISIBLE : View.GONE);
+        summary.setVisibility(value ? View.GONE : View.VISIBLE);
+        expandButton.setText(value ? "Collapse diagram" : "Expand diagram (" + stepCount + " steps)");
+        expandButton.setContentDescription(value ? "Collapse diagram" : "Expand diagram");
+        requestLayout();
     }
 
     private TextView text(String value, int size, int color) {

@@ -57,16 +57,20 @@ public class MobileReviewInstrumentation extends Instrumentation {
                     recovery.saveDraft("Recovered unsent review draft", 0, "chat");
                     recovery.queue(new JSONObject().put("prompt", "Queued review message; never auto-send").put("mode", "chat").put("request_id", UUID.randomUUID().toString()));
                     recovery.saveCurrent(new JSONObject().put("id", 0).put("messages", new JSONArray().put(new JSONObject().put("role", "assistant").put("content", "Cached review response"))));
+                    recovery.saveCurrent(new JSONObject(recovery.current().toString()).put("answer_preferences", preferenceEnvelope("concise", "resolved")));
                     result.putString("stream", "Recovery fixture seeded. Force-stop the app, remove forwarding, then run recovery_stage=verify.");
                 } else {
                     check("Recovered unsent review draft".equals(recovery.draft().optString("text")), "Draft did not survive process death");
                     check(recovery.outbox().length() == 1, "Queued message did not survive process death");
                     check("Cached review response".equals(recovery.current().getJSONArray("messages").getJSONObject(0).getString("content")), "Cached response did not survive process death");
+                    check("resolved".equals(recovery.current().getJSONObject("answer_preferences").getString("state")), "Resolved preference state did not survive process death");
                     Activity review = startActivitySync(new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     waitForIdleSync();
                     runOnMainSync(() -> {
                         check(find(review.getWindow().getDecorView(), "Recovered unsent review draft") != null, "Recovered draft did not appear in composer");
                         check(find(review.getWindow().getDecorView(), "Outbox (1)") != null, "Explicit outbox action missing");
+                        check(find(review.getWindow().getDecorView(), "Answer style: Quick answer · Change") != null,
+                                "Saved answer preference did not restore while offline");
                     });
                     Thread.sleep(2000);
                     check(new OfflineStore(context).outbox().length() == 1, "Activity automatically sent or removed an old queued message");
@@ -78,6 +82,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
             check(PairingStore.load(context).token.equals(pairing.token), "Encrypted pairing did not round-trip");
             check(!context.getSharedPreferences("naadan_pairing", Context.MODE_PRIVATE)
                     .getString("ciphertext", "").contains(pairing.token), "Plaintext credential persisted");
+            verifyPreferenceCache(context);
             OfflineStore offline = new OfflineStore(context);
             offline.clear();
             String privateDraft = "PRIVATE_REVIEW_DRAFT_" + UUID.randomUUID();
@@ -149,6 +154,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 try { client.request("GET", "/v1/conversations/" + conversation, null); throw new AssertionError("Deleted chat still accessible"); }
                 catch (BridgeClient.ApiException expected) { check(expected.status == 404, "Wrong deleted-chat status"); }
             }
+            verifyPreferenceApi(pairing);
             int widgetProviders = 0;
             for (AppWidgetProviderInfo info : AppWidgetManager.getInstance(context).getInstalledProviders()) {
                 if (info.provider.getPackageName().equals("ai.naadan.mobile")) widgetProviders++;
@@ -157,6 +163,14 @@ public class MobileReviewInstrumentation extends Instrumentation {
             check(context.getResources().getLayout(R.layout.naadan_widget_workspace) != null, "Workspace widget layout missing");
             check(context.getResources().getLayout(R.layout.quick_widget_ask) != null, "Quick widget layout missing");
             NaadanWidgetProvider.updateAll(context);
+            JSONObject savedStep = new JSONObject().put("title", "Save the result").put("state", "finished");
+            offline.saveCurrent(new JSONObject().put("id", 900003).put("mode", "chat")
+                    .put("messages", new JSONArray().put(new JSONObject().put("role", "assistant").put("content", "How would you like me to explain this?")))
+                    .put("answer_preferences", preferenceEnvelope("guided", "asked"))
+                    .put("work", new JSONObject().put("mode", "work").put("state", "finished").put("saved", true)
+                            .put("steps", new JSONArray().put(savedStep)).put("result_text", "Saved native review result")));
+            context.getSharedPreferences("naadan_ui", Context.MODE_PRIVATE).edit().putLong("conversation", 900003)
+                    .remove("job").putString("mode", "chat").commit();
             Intent launch = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Activity activity = startActivitySync(launch);
             waitForIdleSync();
@@ -166,8 +180,17 @@ public class MobileReviewInstrumentation extends Instrumentation {
             runOnMainSync(() -> {
                 View root = activity.getWindow().getDecorView();
                 check(find(root, "Chat") != null, "Chat mode missing");
+                check(find(root, "Answer style: Step by step · Change") != null, "Per-chat answer style control missing");
+                View quick = find(root, "Quick answer"); check(quick != null, "Preference answer options missing"); quick.performClick();
+                android.widget.EditText draft = (android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai");
+                check(draft != null && "Quick answer".contentEquals(draft.getText()), "Preference option did not prepare a draft");
+                check(PairingStore.loadPendingRequest(context) == null, "A preference choice silently sent a message");
+                draft.setText("My unsent draft remains safe"); find(root, "Detailed lesson").performClick();
+                check("My unsent draft remains safe".contentEquals(draft.getText()), "A preference choice overwrote an existing draft");
                 View work = find(root, "Work"); check(work != null, "Work mode missing"); work.performClick();
                 check(find(activity.getWindow().getDecorView(), "History") != null, "History navigation missing");
+                check(find(activity.getWindow().getDecorView(), "Open result") != null, "Saved Work result action missing");
+                ((android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai")).setText("");
                 String code = "\nx = 1\n\nprint(x)";
                 String sample = "## Teaching example\n| Code | Purpose |\n| --- | --- |\n| `x` | Named value |\n```python\n" + code + "\n```";
                 RichMessageView lesson = new RichMessageView(activity, sample, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
@@ -182,12 +205,116 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 check(RichMessageView.cells("| `a|b` | C:\\Users\\review | a\\|b |").get(1).equals("C:\\Users\\review"), "Table changed a Windows path");
                 verifyVisualLesson(activity, clipboard);
             });
+            runOnMainSync(() -> find(activity.getWindow().getDecorView(), "Open result").performClick());
+            waitForIdleSync();
+            // An idle app looper does not imply that the accessibility service has
+            // received a newly attached dialog window yet. Wait for that window,
+            // rather than checking the preceding conversation snapshot.
+            android.view.accessibility.AccessibilityNodeInfo resultWindow = waitForWindowText("Saved native review result", 5000);
+            check(resultWindow != null,
+                    "Open result did not show the saved Work text independently of a later Chat response");
+            java.util.List<android.view.accessibility.AccessibilityNodeInfo> copyResult = resultWindow.findAccessibilityNodeInfosByText("Copy result");
+            check(!copyResult.isEmpty() && copyResult.get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK),
+                    "Saved Work result copy action was unavailable");
+            waitForIdleSync();
+            runOnMainSync(() -> {
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                check(clipboard.getPrimaryClip() != null && "Saved native review result".contentEquals(clipboard.getPrimaryClip().getItemAt(0).getText()),
+                        "Open result copied another conversation message instead of the saved Work result");
+                find(activity.getWindow().getDecorView(), "New chat").performClick();
+                View starter = find(activity.getWindow().getDecorView(), "Explore an idea");
+                check(starter != null, "New chat did not return to the clear Chat starting point");
+                android.widget.EditText draft = (android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai");
+                draft.setText("A welcome draft remains safe"); starter.performClick();
+                check("A welcome draft remains safe".contentEquals(draft.getText()), "A welcome suggestion replaced an unsent draft");
+            });
             result.putString("stream", "Native phone checks passed: " + checks + ". TLS, encrypted pairing, work, history, delete and widgets verified.");
             result.putInt("checks", checks);
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "Native phone check failed: " + error.getClass().getSimpleName() + " " + error.getMessage());
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private JSONObject preferenceEnvelope(String style, String state) throws Exception {
+        return new JSONObject().put("profile", new JSONObject(AnswerPreferences.defaultProfile().toString()).put("style", style))
+                .put("state", state).put("pending_question", "asked".equals(state));
+    }
+
+    private android.view.accessibility.AccessibilityNodeInfo waitForWindowText(String text, long timeoutMillis) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMillis;
+        while (System.currentTimeMillis() < deadline) {
+            android.view.accessibility.AccessibilityNodeInfo window = getUiAutomation().getRootInActiveWindow();
+            if (window != null && !window.findAccessibilityNodeInfosByText(text).isEmpty()) return window;
+            Thread.sleep(100);
+        }
+        return null;
+    }
+
+    private void verifyPreferenceCache(Context context) throws Exception {
+        OfflineStore cache = new OfflineStore(context); cache.clear();
+        JSONObject asked = preferenceEnvelope("guided", "asked"), concise = preferenceEnvelope("concise", "resolved");
+        cache.saveConversation(new JSONObject().put("id", 900001).put("answer_preferences", asked).put("messages", new JSONArray()));
+        cache.saveConversation(new JSONObject().put("id", 900002).put("answer_preferences", concise).put("messages", new JSONArray()));
+        cache.saveDefaultPreferences(concise);
+        OfflineStore reopened = new OfflineStore(context);
+        check(AnswerPreferences.asksForPreference(reopened.conversation(900001).getJSONObject("answer_preferences")), "Pending preference question was lost from encrypted cache");
+        check("Quick answer".equals(AnswerPreferences.label(reopened.conversation(900002).getJSONObject("answer_preferences"))), "Resolved style was lost from encrypted cache");
+        check("Step by step".equals(AnswerPreferences.label(reopened.conversation(900001).getJSONObject("answer_preferences"))), "One chat's preference leaked to another");
+        check("Quick answer".equals(AnswerPreferences.label(reopened.defaultPreferences())), "Opt-in default preference cache was not retained");
+        check(!AnswerPreferences.asksForPreference(preferenceEnvelope("guided", "skipped")), "Skipped style still showed a framing question");
+        check("Existing draft".equals(AnswerPreferences.draftChoice("Existing draft", "Quick answer")), "Follow-up draft helper replaced unsent work");
+        JSONArray saved = new JSONArray().put(new JSONObject().put("title", "Save the result").put("state", "finished"));
+        check(MainActivity.hasSavedWorkResult("work", "finished", saved), "Finished saved Work was not recognized");
+        check(!MainActivity.hasSavedWorkResult("work", "failed", saved), "Failed Work claimed a saved result");
+        check(!MainActivity.hasSavedWorkResult("work", "finished", new JSONArray()), "A finished response without a save step claimed a saved file");
+        cache.removeConversation(900001);
+        check(new OfflineStore(context).conversation(900001) == null, "Deleted chat retained its cached preference state");
+        cache.clear();
+    }
+
+    private JSONObject finished(BridgeClient client, JSONObject response) throws Exception {
+        long deadline = System.currentTimeMillis() + 15000;
+        while (("working".equals(response.optString("state")) || "waiting".equals(response.optString("state"))) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100); response = client.request("GET", "/v1/jobs/" + response.getString("id"), null);
+        }
+        check("finished".equals(response.optString("state")), "Preference review response did not finish"); return response;
+    }
+
+    private JSONObject chat(BridgeClient client, String prompt, long conversation) throws Exception {
+        JSONObject body = new JSONObject().put("prompt", prompt).put("mode", "chat").put("request_id", UUID.randomUUID().toString());
+        if (conversation > 0) body.put("conversation_id", conversation);
+        return finished(client, client.request("POST", "/v1/chat", body));
+    }
+
+    private void verifyPreferenceApi(PairingStore.Pairing pairing) throws Exception {
+        try (BridgeClient client = new BridgeClient(pairing)) {
+            JSONObject defaults = client.request("GET", "/v1/preferences", null);
+            JSONObject profile = AnswerPreferences.defaultProfile().put("style", "concise").put("length", "brief").put("level", "beginner").put("examples", false).put("visuals", false);
+            JSONObject saved = client.request("POST", "/v1/preferences", new JSONObject().put("conversation_id", JSONObject.NULL)
+                    .put("profile", profile).put("use_for_new_chats", false));
+            long id = saved.getLong("conversation_id");
+            check(id > 0 && "resolved".equals(saved.getString("state")), "Per-chat style before first message was not saved");
+            JSONObject loaded = client.request("GET", "/v1/conversations/" + id + "/preferences", null);
+            check("concise".equals(loaded.getJSONObject("profile").getString("style")) && !loaded.getJSONObject("profile").getBoolean("visuals"), "Saved per-chat preferences did not reload");
+            JSONObject unchanged = client.request("GET", "/v1/preferences", null);
+            check(defaults.getJSONObject("profile").getString("style").equals(unchanged.getJSONObject("profile").getString("style")), "A per-chat save changed the new-chat default without opt-in");
+            check(client.request("GET", "/v1/conversations/" + id, null).getJSONObject("answer_preferences").getString("state").equals("resolved"), "Conversation response omitted durable preference state");
+            client.request("DELETE", "/v1/conversations/" + id, null);
+            JSONObject question = chat(client, "Teach me Python programming.", 0); id = question.getLong("conversation_id");
+            check("asked".equals(question.getJSONObject("answer_preferences").getString("state")), "Broad learning question did not offer answer framing");
+            JSONObject answer = chat(client, "Quick answer", id);
+            check("resolved".equals(answer.getJSONObject("answer_preferences").getString("state")), "Preference answer did not resolve the framing request");
+            check(!answer.getJSONObject("answer_preferences").getBoolean("pending_question"), "Resolved chat kept asking how to frame its answer");
+            check("resolved".equals(client.request("GET", "/v1/conversations/" + id + "/preferences", null).getString("state")), "Resolved state did not persist across requests");
+            client.request("DELETE", "/v1/conversations/" + id, null);
+            JSONObject skipped = chat(client, "Teach me Django.", 0); id = skipped.getLong("conversation_id");
+            skipped = chat(client, "Skip and answer using the default style", id);
+            check("skipped".equals(skipped.getJSONObject("answer_preferences").getString("state")), "Skip did not stop answer framing questions");
+            JSONObject later = chat(client, "Teach me web development.", id);
+            check("skipped".equals(later.getJSONObject("answer_preferences").getString("state")), "A skipped chat asked again on a later message");
+            client.request("DELETE", "/v1/conversations/" + id, null);
         }
     }
 
@@ -200,6 +327,8 @@ public class MobileReviewInstrumentation extends Instrumentation {
         check(LessonVisualView.parse(source) != null, "Valid flow lesson was rejected");
         String message = "A visual comparison:\n```naadan-visual\n" + source + "\n```\nSame topic, two request flows.";
         RichMessageView lesson = new RichMessageView(activity, message, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
+        check(!findDiagram(lesson).isExpanded() && find(lesson, "Expand diagram (7 steps)") != null,
+                "A long phone diagram was not compact by default");
         check(find(lesson, "Render vs redirect") != null && find(lesson, "render()") != null && find(lesson, "redirect()") != null,
                 "Native flow panel titles missing");
         check(find(lesson, "↓") != null && find(lesson, "302 + Location: /login/") != null, "Flow arrows or redirect response missing");
@@ -232,13 +361,28 @@ public class MobileReviewInstrumentation extends Instrumentation {
         int width = Math.round(280 * activity.getResources().getDisplayMetrics().density);
         lesson.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         lesson.layout(0, 0, width, lesson.getMeasuredHeight());
+        int compactHeight = lesson.getMeasuredHeight();
+        saveVisualPreview(activity, lesson, "lesson-native-compact.png", 0xff1c1c1c);
+        find(lesson, "Expand diagram (7 steps)").performClick();
+        lesson.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        lesson.layout(0, 0, width, lesson.getMeasuredHeight());
+        check(findDiagram(lesson).isExpanded() && lesson.getMeasuredHeight() > compactHeight,
+                "Expand did not reveal the complete diagram");
         check(fitsWidth(lesson), "Dark visual lesson extends outside a narrow phone width");
         saveVisualPreview(activity, lesson, "lesson-native-dark.png", 0xff1c1c1c);
         RichMessageView light = new RichMessageView(activity, message.replace("Django + home.html", "<img src=example>"), 0xff161616, 0xff555555, 0xfff7f7f7, 0xffcccccc);
+        find(light, "Expand diagram (7 steps)").performClick();
         light.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         light.layout(0, 0, width, light.getMeasuredHeight());
         check(fitsWidth(light) && find(light, "<img src=example>") != null, "Light visual layout clipped or interpreted a text label as HTML");
         saveVisualPreview(activity, light, "lesson-native-light.png", 0xffffffff);
+        java.util.LinkedHashMap<String, Boolean> expansion = new java.util.LinkedHashMap<>();
+        RichMessageView original = new RichMessageView(activity, message, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444, expansion);
+        find(original, "Expand diagram (7 steps)").performClick();
+        RichMessageView rebuilt = new RichMessageView(activity, message, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444, expansion);
+        check(findDiagram(rebuilt).isExpanded(), "A response redraw collapsed a diagram the user had expanded");
+        find(rebuilt, "Collapse diagram").performClick();
+        check(!findDiagram(rebuilt).isExpanded(), "Collapse did not restore the compact diagram");
     }
 
     private void saveVisualPreview(Context context, View view, String name, int background) {
@@ -260,6 +404,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
             ViewGroup group = (ViewGroup) view;
             for (int index = 0; index < group.getChildCount(); index++) {
                 View child = group.getChildAt(index);
+                if (child.getVisibility() == View.GONE) continue;
                 if (child.getLeft() < 0 || child.getRight() > group.getWidth() || !fitsWidth(child)) return false;
             }
         }
@@ -270,6 +415,22 @@ public class MobileReviewInstrumentation extends Instrumentation {
         if (root instanceof TextView && ((TextView) root).getText().toString().equals(text)) return root;
         if (root instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) root).getChildCount(); i++) {
             View found = find(((ViewGroup) root).getChildAt(i), text); if (found != null) return found;
+        }
+        return null;
+    }
+
+    private LessonVisualView findDiagram(View root) {
+        if (root instanceof LessonVisualView) return (LessonVisualView) root;
+        if (root instanceof ViewGroup) for (int index = 0; index < ((ViewGroup) root).getChildCount(); index++) {
+            LessonVisualView found = findDiagram(((ViewGroup) root).getChildAt(index)); if (found != null) return found;
+        }
+        return null;
+    }
+
+    private View findDescription(View root, String description) {
+        if (description.contentEquals(root.getContentDescription() == null ? "" : root.getContentDescription())) return root;
+        if (root instanceof ViewGroup) for (int index = 0; index < ((ViewGroup) root).getChildCount(); index++) {
+            View found = findDescription(((ViewGroup) root).getChildAt(index), description); if (found != null) return found;
         }
         return null;
     }

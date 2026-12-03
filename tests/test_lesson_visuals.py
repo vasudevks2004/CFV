@@ -133,3 +133,15 @@ def test_reviewed_django_visual_replaces_incorrect_model_flow_labels():
     result = complete_lesson_visuals(visual_fence(spec), 'Explain Django render vs redirect.')
     assert 'A new browser tab opens' not in result
     assert 'Browser: GET /login/' in result
+
+
+def test_semantic_return_html_topic_does_not_disable_its_requested_diagram():
+    prompt = 'Explain how Django render and redirect return HTML'
+    assert has_visual(complete_lesson_visuals('An explanation.', prompt))
+
+
+@pytest.mark.parametrize('prompt', ['Explain Django render vs redirect; reply in JSON.',
+                                  'Explain Django render vs redirect and respond in JSON.',
+                                  'Explain Django render vs redirect; return only JSON.'])
+def test_explicit_format_clauses_still_skip_automatic_diagrams(prompt):
+    assert complete_lesson_visuals('Answer.', prompt) == 'Answer.'

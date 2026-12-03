@@ -100,6 +100,7 @@ def _check_runtime(root: Path, output) -> None:
 def main() -> int:
     from local_foundry.app_paths import data_home
     from local_foundry.data_recovery import RecoveryCancelled
+    from local_foundry.desktop_lifecycle import ActivationUnconfirmed
     log_path = data_home() / "naadan-desktop.log"
     try:
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -136,6 +137,11 @@ def main() -> int:
                 if exc.code not in (None, 0):
                     raise RuntimeError(f"The application exited with code {exc.code}.") from exc
             return 0
+        except ActivationUnconfirmed as exc:
+            print(str(exc), file=output, flush=True)
+            if '--background' not in sys.argv:
+                _show_error(str(exc))
+            return 2
         except RecoveryCancelled:
             return 0
         except Exception as exc:

@@ -1,0 +1,57 @@
+{
+  "release": "1.3.0",
+  "application_regression": {
+    "passed": 406,
+    "seconds": 147.62
+  },
+  "ruff": "passed",
+  "mypy": {
+    "passed": true,
+    "source_files": 46
+  },
+  "android": {
+    "version_code": 5,
+    "native_checks_passed": 106,
+    "lint_errors": 0,
+    "lint_warnings": 51,
+    "process_death_offline_recovery": "passed",
+    "both_themes_and_320dp_layouts": "reviewed",
+    "physical_phone_tested": false
+  },
+  "frozen_self_check": {
+    "ok": true,
+    "frozen": true,
+    "qt_version": "6.12.0",
+    "missing": [],
+    "qt_platform": "windows",
+    "brand_icon_loaded": true,
+    "inline_visual_rendered": true,
+    "answer_preference_controls_functional": true,
+    "work_progress_and_result_controls_functional": true,
+    "trusted_release_key_bytes": 32,
+    "optional_image_browser_runtime_bundled": false
+  },
+  "installed_lifecycle": {
+    "existing_desktop_shortcut_verified": true,
+    "hide_to_tray_observed": true,
+    "shortcut_reopened_same_process": true,
+    "normal_quit_process_exit_observed": true,
+    "cold_shortcut_open_observed": true,
+    "reopened_process_id": 26500
+  },
+  "live_wifi": {
+    "native_android_pinned_https_status": "passed",
+    "usb_forwarding_used": false,
+    "production_chats_changed_by_test": false,
+    "scoped_firewall_refresh": "Not applied: native Windows permission prompt canceled.",
+    "exact_installed_app_rule_valid": false
+  },
+  "model_quality": "See separate before/after raw evaluations and USABILITY-RELEASE.md; instruction-following and semantic failures remain.",
+  "unverified": [
+    "Physical phone and physical widgets",
+    "Actual Windows reboot/login",
+    "Extended daily-use soak",
+    "General model correctness",
+    "Scoped firewall rule refresh requires Windows administrator permission; canceled during delivery."
+  ]
+}

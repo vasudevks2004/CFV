@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,14 +27,18 @@ import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import org.json.JSONArray;
@@ -42,6 +47,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.LinkedHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledFuture;
@@ -51,6 +57,7 @@ import java.util.concurrent.TimeUnit;
 public final class MainActivity extends Activity {
     private final ScheduledExecutorService network = Executors.newScheduledThreadPool(2);
     private final ArrayList<Message> messages = new ArrayList<>();
+    private final LinkedHashMap<String, Boolean> visualExpansions = new LinkedHashMap<>();
     private volatile boolean destroyed, visible;
     private long pollSerial;
     private ScheduledFuture<?> polling;
@@ -72,7 +79,12 @@ public final class MainActivity extends Activity {
     private LinearLayout messageList;
     private ScrollView chatScroll;
     private EditText composer;
-    private Button sendButton, stopButton;
+    private Button sendButton, stopButton, answerStyleButton;
+    private JSONObject answerPreferences = AnswerPreferences.envelope(null);
+    private boolean defaultsLoaded;
+    private long preferencesLoadSerial;
+    private String workState = "";
+    private String workResultText = "";
     private final Button[] navButtons = new Button[3];
     private String page = "chat", draft = "", model = "Local AI on your laptop", status = "Connect your laptop";
     private long conversationId;
@@ -98,6 +110,7 @@ public final class MainActivity extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         try {
             offline = new OfflineStore(this);
+            answerPreferences = offline.defaultPreferences();
             JSONObject savedDraft = offline.draft(); draft = savedDraft.optString("text", "");
             draftConversation = savedDraft.optLong("conversation_id", 0);
             mode = savedDraft.optString("mode", mode);
@@ -248,11 +261,19 @@ public final class MainActivity extends Activity {
         }
         mode = saved.optString("mode", mode);
         JSONArray steps = saved.optJSONArray("steps"); if (steps != null) workSteps = steps;
+        answerPreferences = AnswerPreferences.envelope(saved.optJSONObject("answer_preferences"));
+        workState = saved.optString("work_state", "");
+        workResultText = saved.optString("work_result_text", "");
+        restoreWork(saved.optJSONObject("work"));
         cacheReadOnly = activeJob == null && pendingSubmission == null;
     }
 
     private JSONObject snapshot() throws Exception {
-        JSONObject saved = new JSONObject().put("id", conversationId).put("mode", mode).put("steps", workSteps);
+        JSONObject saved = new JSONObject().put("id", conversationId).put("mode", mode).put("steps", workSteps)
+                .put("answer_preferences", answerPreferences).put("work_state", workState).put("work_result_text", workResultText);
+        if (!workState.isEmpty()) saved.put("work", new JSONObject().put("mode", "work").put("state", workState)
+                .put("steps", workSteps).put("saved", hasSavedWorkResult("work", workState, workSteps) && !workResultText.isEmpty())
+                .put("result_text", workResultText));
         JSONArray rows = new JSONArray(); int remaining = 120000;
         for (int i = Math.max(0, messages.size() - 50); i < messages.size() && remaining > 0; i++) {
             Message message = messages.get(i); String value = message.text.substring(0, Math.min(message.text.length(), remaining));
@@ -332,11 +353,19 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-2, dp(48)); modeParams.gravity = Gravity.CENTER_HORIZONTAL;
         layout.addView(modes, modeParams); gap(layout, 4);
         LinearLayout toolbar = horizontal();
-        TextView heading = text(conversationId == 0 ? "New conversation" : "Conversation", 12, muted);
+        TextView heading = text(messages.isEmpty() ? "New conversation" : "Conversation", 12, muted);
         toolbar.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         toolbar.addView(quietButton("New chat", view -> newChat())); layout.addView(toolbar);
-        if (offline != null && offline.outbox().length() > 0) toolbar.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> showOutbox()));
         if (conversationId != 0) toolbar.addView(quietButton("Delete", view -> confirmDelete(conversationId)));
+        if (offline != null && offline.outbox().length() > 0) layout.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> showOutbox()));
+        if ("chat".equals(mode)) {
+            answerStyleButton = quietButton("", view -> showAnswerPreferences());
+            answerStyleButton.setTextSize(12); renderAnswerStyle(); layout.addView(answerStyleButton);
+        } else {
+            answerStyleButton = null;
+            TextView scope = text("Work makes a plan, writes a draft and saves it on your laptop. Generated code is not run.", 12, muted);
+            scope.setPadding(dp(3), dp(2), dp(3), dp(6)); layout.addView(scope);
+        }
         chatScroll = new ScrollView(this); chatScroll.setFillViewport(true); chatScroll.setClipToPadding(false);
         messageList = vertical(); messageList.setPadding(0, dp(16), 0, dp(18)); chatScroll.addView(messageList);
         layout.addView(chatScroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -347,7 +376,7 @@ public final class MainActivity extends Activity {
             welcome.addView(text("work".equals(mode) ? "Turn a request into a plan, a draft and a saved result." : "Ask a question, write something, or explore an idea.", 15, muted));
             gap(welcome, 22);
             welcome.addView(button("work".equals(mode) ? "Plan a project" : "Explore an idea", false, view -> {
-                composer.setText("work".equals(mode) ? "Help me plan " : "Help me think through "); composer.requestFocus();
+                prepareFollowup("work".equals(mode) ? "Help me plan " : "Help me think through ");
             }));
             messageList.addView(welcome);
         } else drawMessages();
@@ -388,12 +417,17 @@ public final class MainActivity extends Activity {
         messageList.removeAllViews();
         if ("work".equals(mode) && workSteps.length() > 0) {
             LinearLayout plan = vertical(); plan.setPadding(dp(14), dp(12), dp(14), dp(12)); plan.setBackground(shape(panel, 14, true));
-            plan.addView(text("Work plan", 15, ink)); gap(plan, 8);
+            plan.addView(text("Work progress", 15, ink)); gap(plan, 8);
             for (int i = 0; i < workSteps.length(); i++) {
                 JSONObject step = workSteps.optJSONObject(i); if (step == null) continue;
                 String state = step.optString("state", "queued");
-                String symbol = "finished".equals(state) ? "✓ " : "working".equals(state) ? "◉ " : "• ";
-                plan.addView(text(symbol + step.optString("title") + " · " + state, 12, muted));
+                String symbol = "finished".equals(state) ? "✓ " : "working".equals(state) ? "◉ " : "failed".equals(state) ? "! " : "stopped".equals(state) ? "■ " : "○ ";
+                plan.addView(text(symbol + step.optString("title") + " · " + workStateLabel(state), 13,
+                        "working".equals(state) ? ink : muted));
+            }
+            if (hasSavedWorkResult(mode, workState, workSteps) && !workResultText.isEmpty()) {
+                gap(plan, 10); plan.addView(text("Saved on your laptop", 12, muted));
+                plan.addView(button("Open result", false, view -> showWorkResult()));
             }
             messageList.addView(plan); gap(messageList, 16);
         }
@@ -402,7 +436,7 @@ public final class MainActivity extends Activity {
             if ("user".equals(message.role)) item.setBackground(shape(raised, 15, false));
             TextView role = text("user".equals(message.role) ? "You" : "notice".equals(message.role) ? "Connection" : "naadan.ai", 12, muted);
             item.addView(role); gap(item, 7);
-            if ("assistant".equals(message.role)) item.addView(new RichMessageView(this, message.text, ink, muted, raised, line));
+            if ("assistant".equals(message.role)) item.addView(new RichMessageView(this, message.text, ink, muted, raised, line, visualExpansions));
             else {
                 TextView body = text("", 16, ink); body.setLineSpacing(dp(4), 1f); body.setTextIsSelectable(true);
                 body.setText(markdown(message.text));
@@ -411,7 +445,16 @@ public final class MainActivity extends Activity {
             }
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.setMargins(0, 0, 0, dp(14)); messageList.addView(item, params);
         }
-        if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
+        if (!working && "chat".equals(mode) && AnswerPreferences.asksForPreference(answerPreferences)) {
+            LinearLayout question = card();
+            question.addView(text("Choose how to explain it", 15, ink));
+            question.addView(text("Choose an option to fill your message, then press Send. You can also describe your preference in your own words.", 12, muted));
+            for (int index = 0; index < AnswerPreferences.CHOICE_LABELS.length; index++) {
+                final String choice = AnswerPreferences.CHOICE_DRAFTS[index];
+                question.addView(quietButton(AnswerPreferences.CHOICE_LABELS[index], view -> prepareFollowup(choice)));
+            }
+            messageList.addView(question);
+        } else if (!messages.isEmpty() && "assistant".equals(messages.get(messages.size() - 1).role) && !working && "chat".equals(mode)) {
             android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
             LinearLayout choices = new LinearLayout(this);
             String[] labels = {"Explain simply", "Show example", "Show visually", "Quiz me"};
@@ -421,16 +464,192 @@ public final class MainActivity extends Activity {
                 "Quiz me on the last concept, one question at a time. Wait for my answer before revealing the solution."};
             for (int index = 0; index < labels.length; index++) {
                 final String prompt = prompts[index];
-                choices.addView(quietButton(labels[index], view -> {
-                    if (composer != null && composer.getText().toString().trim().isEmpty()) { composer.setText(prompt); composer.requestFocus(); }
-                    else notice("Your current draft is safe. Send or clear it before choosing a follow-up.");
-                }));
+                choices.addView(quietButton(labels[index], view -> prepareFollowup(prompt)));
             }
             scroll.addView(choices); messageList.addView(scroll);
         }
         if (chatScroll != null) chatScroll.post(() -> {
             if (followLatest) chatScroll.fullScroll(View.FOCUS_DOWN); else chatScroll.scrollTo(0, previousScroll);
         });
+    }
+
+    private void prepareFollowup(String prompt) {
+        if (composer == null || working) return;
+        String existing = composer.getText().toString();
+        if (!existing.trim().isEmpty()) { notice("Your current draft is safe. Send or clear it before choosing a follow-up."); return; }
+        composer.setText(AnswerPreferences.draftChoice(existing, prompt)); composer.requestFocus();
+    }
+
+    private void renderAnswerStyle() {
+        if (answerStyleButton == null) return;
+        answerStyleButton.setText("Answer style: " + AnswerPreferences.label(answerPreferences) + " · Change");
+        answerStyleButton.setContentDescription("Change this chat's answer style");
+        answerStyleButton.setEnabled(!working && !submitting);
+    }
+
+    private Spinner preferenceSpinner(LinearLayout parent, String label, String[] labels, int selected) {
+        TextView title = text(label, 13, ink); title.setPadding(0, dp(10), 0, dp(2)); parent.addView(title);
+        Spinner field = new Spinner(this); field.setContentDescription(label);
+        ArrayAdapter<String> options = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, labels) {
+            @Override public View getView(int position, View recycled, ViewGroup parent) {
+                TextView view = (TextView) super.getView(position, recycled, parent); view.setTextColor(ink); view.setTextSize(14); return view;
+            }
+            @Override public View getDropDownView(int position, View recycled, ViewGroup parent) {
+                TextView view = (TextView) super.getDropDownView(position, recycled, parent);
+                view.setTextColor(ink); view.setBackgroundColor(panel); view.setMinHeight(dp(48)); return view;
+            }
+        };
+        options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item); field.setAdapter(options);
+        field.setBackgroundTintList(ColorStateList.valueOf(muted));
+        field.setPopupBackgroundDrawable(shape(panel, 12, true));
+        field.setSelection(selected); parent.addView(field, new LinearLayout.LayoutParams(-1, dp(48))); return field;
+    }
+
+    private CheckBox preferenceCheck(LinearLayout parent, String label, boolean checked) {
+        CheckBox field = new CheckBox(this); field.setText(label); field.setTextColor(ink); field.setTextSize(14);
+        field.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{accent, muted}));
+        field.setMinHeight(dp(48)); field.setChecked(checked); parent.addView(field); return field;
+    }
+
+    private void showAnswerPreferences() {
+        if (working || submitting) { notice("Finish the current response before changing its style."); return; }
+        if (client == null || !laptopReachable) { preferenceDialog(answerPreferences, conversationId, false); return; }
+        final long id = conversationId, serial = ++preferencesLoadSerial; final BridgeClient current = client;
+        notice("Loading answer style…");
+        network.execute(() -> {
+            try {
+                JSONObject result = current.request("GET", id == 0 ? "/v1/preferences" : "/v1/conversations/" + id + "/preferences", null);
+                ui(() -> {
+                    if (serial != preferencesLoadSerial || current != client || conversationId != id || working) return;
+                    answerPreferences = AnswerPreferences.envelope(result); renderAnswerStyle(); checkpoint(true);
+                    if (id == 0) cacheDefaultPreferences(result);
+                    preferenceDialog(answerPreferences, id, true);
+                });
+            } catch (IOException error) { ui(() -> {
+                if (serial != preferencesLoadSerial || current != client || conversationId != id || working) return;
+                notice(error instanceof BridgeClient.ApiException && ((BridgeClient.ApiException) error).status == 404
+                        ? "Update naadan.ai on your laptop to use answer preferences." : error.getMessage());
+            }); }
+        });
+    }
+
+    private void preferenceDialog(JSONObject envelope, long id, boolean connected) {
+        JSONObject profile = AnswerPreferences.profile(envelope); boolean wasAsked = AnswerPreferences.asksForPreference(envelope);
+        ScrollView scroll = new ScrollView(this); LinearLayout fields = vertical();
+        fields.setPadding(dp(20), dp(6), dp(20), dp(8)); fields.setBackgroundColor(bg); scroll.addView(fields);
+        fields.addView(text("Saved for this chat. Your latest message can always ask for a different format.", 13, muted));
+        Spinner style = preferenceSpinner(fields, "Answer style", AnswerPreferences.STYLE_LABELS,
+                AnswerPreferences.index(AnswerPreferences.STYLE_VALUES, profile.optString("style")));
+        Spinner length = preferenceSpinner(fields, "Answer length", AnswerPreferences.LENGTH_LABELS,
+                AnswerPreferences.index(AnswerPreferences.LENGTH_VALUES, profile.optString("length")));
+        Spinner level = preferenceSpinner(fields, "Experience level", AnswerPreferences.LEVEL_LABELS,
+                AnswerPreferences.index(AnswerPreferences.LEVEL_VALUES, profile.optString("level")));
+        CheckBox examples = preferenceCheck(fields, "Include examples", profile.optBoolean("examples", true));
+        CheckBox visuals = preferenceCheck(fields, "Include diagrams when helpful", profile.optBoolean("visuals", true));
+        CheckBox defaults = preferenceCheck(fields, "Use for new chats", false);
+        final int[] previousStyle = {style.getSelectedItemPosition()};
+        style.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View selected, int position, long row) {
+                if (position == previousStyle[0]) return;
+                previousStyle[0] = position;
+                length.setSelection(AnswerPreferences.index(AnswerPreferences.LENGTH_VALUES,
+                        position == 0 ? "brief" : position == 2 ? "detailed" : "normal"));
+                examples.setChecked(position != 0); visuals.setChecked(position != 0);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
+        });
+        TextView result = text(connected ? "" : "Connect your laptop to change these preferences.", 12, muted); fields.addView(result);
+        TextView title = text("How answers are framed", 20, ink); title.setTypeface(null, Typeface.BOLD); title.setPadding(dp(20), dp(18), dp(20), dp(8));
+        AlertDialog dialog = new AlertDialog.Builder(this).setCustomTitle(title).setView(scroll)
+                .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(new ColorStateList(
+                    new int[][]{new int[]{android.R.attr.state_enabled}, new int[]{}}, new int[]{ink, muted}));
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(muted);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(connected);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                if (working || submitting || conversationId != id || client == null) { result.setText("The conversation changed. Close this panel and try again."); return; }
+                try {
+                    JSONObject chosen = new JSONObject().put("style", AnswerPreferences.STYLE_VALUES[style.getSelectedItemPosition()])
+                            .put("length", AnswerPreferences.LENGTH_VALUES[length.getSelectedItemPosition()])
+                            .put("level", AnswerPreferences.LEVEL_VALUES[level.getSelectedItemPosition()])
+                            .put("examples", examples.isChecked()).put("visuals", visuals.isChecked());
+                    JSONObject body = new JSONObject().put("conversation_id", id == 0 ? JSONObject.NULL : id)
+                            .put("profile", chosen).put("use_for_new_chats", defaults.isChecked());
+                    final boolean useForNew = defaults.isChecked(); final BridgeClient current = client;
+                    view.setEnabled(false); result.setText("Saving answer preferences…");
+                    dialog.setCancelable(false); dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
+                    network.execute(() -> {
+                        try { JSONObject saved = current.request("POST", "/v1/preferences", body); ui(() -> {
+                            if (current != client || conversationId != id || working || submitting) { dialog.dismiss(); return; }
+                            long updatedId = saved.optLong("conversation_id", id);
+                            if (id == 0 && updatedId > 0) conversationId = updatedId;
+                            answerPreferences = AnswerPreferences.envelope(saved);
+                            if (useForNew) cacheDefaultPreferences(saved);
+                            saveDraft(); checkpoint(true); dialog.dismiss(); showChat();
+                            if (wasAsked) { prepareFollowup("Answer my previous question"); notice("Style saved. Press Send to continue your earlier question."); }
+                            else notice("Answer style saved for this chat.");
+                        }); } catch (IOException error) { ui(() -> {
+                            if (current != client || conversationId != id) { dialog.dismiss(); return; }
+                            view.setEnabled(true); dialog.setCancelable(true);
+                            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true); result.setText(error.getMessage());
+                        }); }
+                    });
+                } catch (Exception error) { result.setText("These preferences could not be prepared."); }
+            });
+        });
+        dialog.show();
+    }
+
+    private void cacheDefaultPreferences(JSONObject value) {
+        if (offline == null) return;
+        try { offline.saveDefaultPreferences(value); }
+        catch (IOException error) { savingFailed(error); }
+    }
+
+    private void loadDefaultPreferences() {
+        if (defaultsLoaded || conversationId != 0 || client == null || working || !laptopReachable) return;
+        defaultsLoaded = true; final BridgeClient current = client;
+        network.execute(() -> {
+            try { JSONObject value = current.request("GET", "/v1/preferences", null); ui(() -> {
+                if (current != client || conversationId != 0 || working) return;
+                answerPreferences = AnswerPreferences.envelope(value); cacheDefaultPreferences(value); renderAnswerStyle(); checkpoint(true);
+            }); } catch (IOException error) { /* Existing laptop versions retain Chat compatibility. */ }
+        });
+    }
+
+    static String workStateLabel(String value) {
+        return "working".equals(value) ? "Running" : "finished".equals(value) ? "Completed"
+                : "failed".equals(value) ? "Failed" : "stopped".equals(value) ? "Stopped" : "Queued";
+    }
+
+    static boolean hasSavedWorkResult(String mode, String state, JSONArray steps) {
+        if (!"work".equals(mode) || !"finished".equals(state) || steps == null) return false;
+        for (int index = 0; index < steps.length(); index++) {
+            JSONObject step = steps.optJSONObject(index);
+            if (step != null && "Save the result".equals(step.optString("title")) && "finished".equals(step.optString("state"))) return true;
+        }
+        return false;
+    }
+
+    private void showWorkResult() {
+        if (!hasSavedWorkResult(mode, workState, workSteps) || workResultText.isEmpty()) return;
+        final String result = workResultText;
+        ScrollView scroll = new ScrollView(this); LinearLayout body = vertical(); body.setPadding(dp(20), dp(8), dp(20), dp(16));
+        body.addView(text("The file is saved on your laptop. This is its delivered text copy.", 13, muted)); gap(body, 12);
+        TextView content = text(result, 15, ink); content.setTextIsSelectable(true); body.addView(content); scroll.addView(body);
+        new AlertDialog.Builder(this).setTitle("Saved Work result").setView(scroll).setNegativeButton("Close", null)
+                .setPositiveButton("Copy result", (dialog, which) -> copy(result)).show();
+    }
+
+    private void restoreWork(JSONObject work) {
+        if (work == null || !"work".equals(work.optString("mode"))) return;
+        workState = work.optString("state", "");
+        workSteps = work.optJSONArray("steps"); if (workSteps == null) workSteps = new JSONArray();
+        workResultText = work.optBoolean("saved") && hasSavedWorkResult("work", workState, workSteps)
+                ? work.optString("result_text", "") : "";
     }
 
     private CharSequence markdown(String input) {
@@ -464,8 +683,11 @@ public final class MainActivity extends Activity {
     private void newChat() {
         if (working || pendingSubmission != null) { notice("Finish or stop this response before starting a new chat."); showChat(); return; }
         if (!draft.trim().isEmpty()) { protectDraft(() -> newChat()); return; }
-        checkpoint(true); conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
-        getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("conversation").apply(); showChat();
+        checkpoint(true); conversationId = 0; messages.clear(); activeAnswer = null; draft = ""; mode = "chat";
+        workSteps = new JSONArray(); workState = ""; workResultText = "";
+        answerPreferences = offline == null ? AnswerPreferences.envelope(null) : offline.defaultPreferences();
+        defaultsLoaded = false; preferencesLoadSerial++; cacheReadOnly = false; saveDraft(); checkpoint(true);
+        getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("conversation").putString("mode", mode).apply(); showChat(); loadDefaultPreferences();
     }
 
     private void chooseMode(String value) {
@@ -494,7 +716,8 @@ public final class MainActivity extends Activity {
                     try { current.request("DELETE", "/v1/conversations/" + id, null); ui(() -> {
                         if (current != client) return;
                         if (offline != null) try { offline.removeConversation(id); } catch (IOException error) { savingFailed(error); }
-                        if (conversationId == id) { conversationId = 0; messages.clear(); activeAnswer = null; workSteps = new JSONArray();
+                        if (conversationId == id) { conversationId = 0; messages.clear(); activeAnswer = null; workSteps = new JSONArray(); workState = ""; workResultText = "";
+                            answerPreferences = AnswerPreferences.envelope(null); preferencesLoadSerial++; defaultsLoaded = false;
                             getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("conversation").apply(); }
                         showHistory(); notice("Conversation deleted");
                     }); } catch (IOException error) { ui(() -> { if (current == client) notice(error.getMessage()); }); }
@@ -511,6 +734,7 @@ public final class MainActivity extends Activity {
         sendButton.setVisibility(!working || retry ? View.VISIBLE : View.GONE);
         stopButton.setText(activeJob == null && pendingSubmission != null ? "Cancel retry" : "Stop");
         stopButton.setVisibility(working ? View.VISIBLE : View.GONE); stopButton.setEnabled((activeJob != null || pendingSubmission != null) && !submitting);
+        renderAnswerStyle();
     }
 
     private void send() {
@@ -553,9 +777,14 @@ public final class MainActivity extends Activity {
 
     private boolean acceptJob(JSONObject result) {
         mode = result.optString("mode", mode);
-        workSteps = result.optJSONArray("steps"); if (workSteps == null) workSteps = new JSONArray();
+        if (result.optJSONObject("answer_preferences") != null) answerPreferences = AnswerPreferences.envelope(result.optJSONObject("answer_preferences"));
+        if ("work".equals(mode)) { workSteps = result.optJSONArray("steps"); if (workSteps == null) workSteps = new JSONArray(); }
         activeJob = result.optString("id", ""); conversationId = result.optLong("conversation_id", conversationId);
         String state = result.optString("state", "failed"), value = result.optString("text", "");
+        if ("work".equals(mode)) {
+            workState = state;
+            workResultText = hasSavedWorkResult(mode, state, workSteps) ? value : "";
+        }
         working = "working".equals(state) || "idle".equals(state) || "waiting".equals(state);
         if (activeAnswer == null) { activeAnswer = new Message("assistant", ""); messages.add(activeAnswer); }
         activeAnswer.text = value.isEmpty() && working ? "Request received · waiting for output…" : value;
@@ -674,7 +903,9 @@ public final class MainActivity extends Activity {
             PairingStore.savePendingRequest(this, request);
             offline.removeQueued(request.optString("request_id"));
             checkpoint(true); pendingSubmission = request; conversationId = request.optLong("conversation_id", 0);
-            mode = request.optString("mode", "chat"); messages.clear(); workSteps = new JSONArray();
+            mode = request.optString("mode", "chat"); messages.clear(); workSteps = new JSONArray(); workState = ""; workResultText = "";
+            JSONObject cached = offline.conversation(conversationId);
+            answerPreferences = AnswerPreferences.envelope(cached == null ? null : cached.optJSONObject("answer_preferences"));
             messages.add(new Message("user", request.optString("prompt")));
             activeAnswer = new Message("assistant", "Sending saved message…"); messages.add(activeAnswer);
             retryNeeded = true; working = true; showChat(); checkpoint(true); send();
@@ -739,6 +970,8 @@ public final class MainActivity extends Activity {
 
     private void loadConversation(JSONObject result, boolean cached) {
         checkpoint(true); conversationId = result.optLong("id"); messages.clear(); JSONArray rows = result.optJSONArray("messages");
+        preferencesLoadSerial++;
+        answerPreferences = AnswerPreferences.envelope(result.optJSONObject("answer_preferences"));
         if (rows != null) for (int i = 0; i < rows.length(); i++) {
             JSONObject row = rows.optJSONObject(i); if (row == null) continue;
             String value = row.optString("content"), state = row.optString("status", "finished");
@@ -746,7 +979,13 @@ public final class MainActivity extends Activity {
             messages.add(new Message(row.optString("role"), value));
         }
         if (result.optBoolean("truncated")) messages.add(0, new Message("notice", "Showing the most recent part of this conversation."));
-        activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = cached; showChat(); checkpoint(true);
+        mode = result.optString("mode", "chat");
+        workState = result.optString("work_state", result.optString("state", ""));
+        workResultText = result.optString("work_result_text", "");
+        workSteps = result.optJSONArray("steps"); if (workSteps == null) workSteps = new JSONArray();
+        JSONObject work = result.optJSONObject("work");
+        if (work != null) restoreWork(work);
+        activeAnswer = null; cacheReadOnly = cached; showChat(); checkpoint(true);
     }
 
     private LinearLayout card() {
@@ -783,7 +1022,9 @@ public final class MainActivity extends Activity {
             LinearLayout paired = card();
             String address; try { address = new URI(pairing.url).getHost(); } catch (Exception error) { address = "your laptop"; }
             TextView saved = text(laptopReachable ? "Laptop connected" : "A laptop is saved", 16, ink); saved.setTypeface(null, Typeface.BOLD); paired.addView(saved); gap(paired, 6);
-            paired.addView(text(address, 13, muted)); gap(paired, 8);
+            TextView addressDetails = text(address, 13, muted); addressDetails.setVisibility(View.GONE);
+            paired.addView(quietButton("Connection details", view -> addressDetails.setVisibility(addressDetails.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+            paired.addView(addressDetails); gap(paired, 8);
             TextView connectionResult = text(laptopReachable ? engineReady ? "Ready for Chat and Work." : "Local AI needs attention on your laptop. Saved history remains available." : connectionAdvice(new IOException(status)), 13, muted);
             paired.addView(connectionResult); gap(paired, 10);
             Button retry = button("Try again", false, view -> {
@@ -810,26 +1051,33 @@ public final class MainActivity extends Activity {
                         PairingStore.clear(this); NaadanWidgetProvider.updateAll(this); status = "Connect your laptop"; model = "Local AI on your laptop";
                         try { offline = new OfflineStore(this); savingProblem = false; } catch (IOException error) { offline = null; savingProblem = true; }
                         draft = ""; messages.clear(); conversationId = 0; cacheReadOnly = false;
+                        answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
                         laptopReachable = false; renderConnectionChip(); showConnect(null);
                     }).show();
             }));
             layout.addView(paired); gap(layout, 20);
         }
+        LinearLayout setup = vertical();
+        if (pairing != null && initialCode == null) {
+            setup.setVisibility(View.GONE);
+            layout.addView(quietButton("Pair another laptop", view -> setup.setVisibility(setup.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+        }
+        layout.addView(setup);
         LinearLayout steps = card();
         connectionStep(steps, "1", "Use the same Wi-Fi", "Connect your phone and laptop to the same network."); gap(steps, 16);
         connectionStep(steps, "2", "Prepare your laptop", "Open naadan.ai and choose Connect phone at the top. If Windows needs a repair, choose Fix Windows connection. Then copy the connection code."); gap(steps, 16);
         connectionStep(steps, "3", "Connect this phone", "Paste the code below, then tap Connect.");
-        layout.addView(steps); gap(layout, 22);
-        TextView field = text("Paste connection code", 14, ink); field.setTypeface(null, Typeface.BOLD); layout.addView(field); gap(layout, 8);
+        setup.addView(steps); gap(setup, 22);
+        TextView field = text("Paste connection code", 14, ink); field.setTypeface(null, Typeface.BOLD); setup.addView(field); gap(setup, 8);
         EditText code = new EditText(this); code.setTextColor(ink); code.setHintTextColor(muted); code.setTextSize(14);
         code.setHint("Connection code from your laptop"); code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         code.setMinLines(2); code.setMaxLines(4); code.setPadding(dp(14), dp(12), dp(14), dp(12)); code.setBackground(shape(panel, 14, true));
-        code.setSaveEnabled(false); code.setContentDescription("Laptop connection code"); if (initialCode != null) code.setText(initialCode); layout.addView(code);
-        layout.addView(quietButton("Paste from clipboard", view -> {
+        code.setSaveEnabled(false); code.setContentDescription("Laptop connection code"); if (initialCode != null) code.setText(initialCode); setup.addView(code);
+        setup.addView(quietButton("Paste from clipboard", view -> {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
             if (clipboard.hasPrimaryClip() && clipboard.getPrimaryClip().getItemCount() > 0) code.setText(clipboard.getPrimaryClip().getItemAt(0).coerceToText(this));
             else notice("Copy the connection code from your laptop first.");
-        })); gap(layout, 6);
+        })); gap(setup, 6);
         TextView resultLabel = text("Only use a code from your own laptop.", 12, muted);
         Button connect = button("Connect", true, view -> {
             if (working) { notice("Finish or stop the current response before changing laptops."); return; }
@@ -846,12 +1094,13 @@ public final class MainActivity extends Activity {
                         if (changedLaptop && offline != null) offline.clear();
                         if (client != null) client.close(); pairing = candidate; client = next; code.setText("");
                         pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
+                        answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
                         if (changedLaptop) draft = "";
                         activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
-                        setStatus(runtimeStatus(info), true); showChat();
+                        setStatus(runtimeStatus(info), true); showChat(); loadDefaultPreferences();
                     }); } catch (IOException error) { next.close(); ui(() -> {
                         view.setEnabled(true); ((Button) view).setText("Try again"); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
-                        scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, resultLabel.getTop() - dp(200))));
+                        scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, setup.getTop() + resultLabel.getTop() - dp(200))));
                     }); }
                 });
                 if (changedLaptop) new AlertDialog.Builder(this).setTitle("Change paired laptop?")
@@ -860,7 +1109,7 @@ public final class MainActivity extends Activity {
                     .setPositiveButton("Change laptop", (dialog, which) -> connectNow.run()).show();
                 else connectNow.run();
             } catch (IOException error) { resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink); }
-        }); layout.addView(connect, new LinearLayout.LayoutParams(-1, dp(48))); gap(layout, 12); layout.addView(resultLabel); gap(layout, 28);
+        }); setup.addView(connect, new LinearLayout.LayoutParams(-1, dp(48))); gap(setup, 12); setup.addView(resultLabel); gap(layout, 28);
         TextView widgetTitle = text("Add to your home screen", 20, ink); widgetTitle.setTypeface(null, Typeface.BOLD); layout.addView(widgetTitle); gap(layout, 8);
         layout.addView(text("Start a chat or open your workspace with a widget. Your private messages stay inside the app.", 13, muted)); gap(layout, 14);
         layout.addView(button("Add workspace widget", false, view -> {
@@ -887,6 +1136,7 @@ public final class MainActivity extends Activity {
                 checkingConnection = false;
                 if (current != client) return;
                 setStatus(runtimeStatus(info), true);
+                loadDefaultPreferences();
                 if (report) notice("Laptop connection verified");
                 if (activeJob != null) schedulePoll(0);
             }); } catch (IOException error) { ui(() -> {

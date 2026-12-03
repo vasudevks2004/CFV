@@ -3,7 +3,7 @@ import re
 
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 
 def _label(text: str, *, muted: bool = False, bold: bool = False) -> QLabel:
@@ -135,6 +135,10 @@ class LessonVisual(QFrame):
         self.title = _label(spec['title'], bold=True)
         self.title.setStyleSheet('font-size: 17px; font-weight: 600;')
         content.addWidget(self.title)
+        self.expanded = sum(len(flow['steps']) for flow in spec['flows']) <= 8
+        self.preview = _label(' · '.join(flow['title'] for flow in spec['flows']), muted=True)
+        self.preview.setVisible(not self.expanded)
+        content.addWidget(self.preview)
         self.strips: list[_StepStrip] = []
         self.panels: list[tuple[QFrame, QLabel, _StepStrip, QLabel | None]] = []
         for index, flow in enumerate(spec['flows']):
@@ -154,6 +158,21 @@ class LessonVisual(QFrame):
                 box.addWidget(note)
             self.panels.append((panel, heading, strip, note))
             content.addWidget(panel)
+            panel.setVisible(self.expanded)
+        self.expand_button = QPushButton('Collapse diagram' if self.expanded else 'Expand diagram')
+        self.expand_button.setObjectName('ghost')
+        self.expand_button.setMinimumHeight(30)
+        self.expand_button.clicked.connect(self.toggle_expanded)
+        content.addWidget(self.expand_button)
+
+    def toggle_expanded(self) -> None:
+        self.expanded = not self.expanded
+        self.preview.setVisible(not self.expanded)
+        for panel, *_ in self.panels:
+            panel.setVisible(self.expanded)
+        self.expand_button.setText('Collapse diagram' if self.expanded else 'Expand diagram')
+        self._fit_height()
+        self.updateGeometry()
 
     def sizeHint(self):
         hint = super().sizeHint()
@@ -164,11 +183,20 @@ class LessonVisual(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._fit_height()
+
+    def _fit_height(self) -> None:
         # Use the actual wrapped note/title heights. A plain QWidget sizeHint
         # otherwise counts a two-line note as one and can overlap the last node.
         margins = self.layout_box.contentsMargins()
         width = max(1, self.contentsRect().width() - margins.left() - margins.right())
         self.title.setMinimumHeight(_text_height(self.title, width))
+        if not self.expanded:
+            self.preview.setMinimumHeight(_text_height(self.preview, width))
+            self.setMinimumHeight(margins.top() + margins.bottom() + self.frameWidth() * 2
+                                  + self.title.minimumHeight() + self.preview.minimumHeight()
+                                  + self.expand_button.sizeHint().height() + self.layout_box.spacing() * 2)
+            return
         for panel, heading, strip, note in self.panels:
             strip.fit_width(width)
             heading.setMinimumHeight(_text_height(heading, width))
@@ -179,4 +207,5 @@ class LessonVisual(QFrame):
             panel.setMinimumHeight(height)
         self.setMinimumHeight(margins.top() + margins.bottom() + self.frameWidth() * 2
                               + self.title.minimumHeight() + sum(panel.minimumHeight() for panel, *_ in self.panels)
-                              + self.layout_box.spacing() * len(self.panels))
+                              + self.expand_button.sizeHint().height()
+                              + self.layout_box.spacing() * (len(self.panels) + 1))

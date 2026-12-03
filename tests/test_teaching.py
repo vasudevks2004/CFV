@@ -51,3 +51,29 @@ def test_policy_contains_user_requested_teaching_and_honest_output_boundaries():
 def test_requested_code_or_json_format_takes_priority_over_lesson_structure():
     assert 'requests for only code/JSON' in system_prompt()
     assert 'Explicit requests for detailed teaching still take priority' in system_prompt('concise')
+
+
+def test_brief_profile_overrides_deep_lesson_structure_at_start_and_end():
+    policy = system_prompt(profile={'style': 'deep', 'length': 'brief', 'level': 'general',
+                                    'examples': False, 'visuals': False})
+    opening, _, remainder = policy.partition('\n\n')
+    closing = policy.rsplit('\n', 1)[-1]
+    for boundary in (opening, closing):
+        assert 'under 120 words' in boundary
+        assert 'Omit review/practice sections unless explicitly requested' in boundary
+        assert 'latest' in boundary
+    assert 'Saved length overrides optional lesson structure and teaching depth' in opening
+    assert 'Skip illustrative examples unless the latest user request asks for them' in remainder
+    assert 'Do not produce diagrams' in remainder
+    assert 'naadan-visual block containing JSON' not in policy
+
+
+def test_lesson_requirements_are_conditional_and_django_facts_are_explicit():
+    policy = system_prompt()
+    assert 'requested length and saved preferences\ntake priority' in policy
+    assert 'When programming examples are requested or permitted' in policy
+    assert 'For a substantial lesson when length permits' in policy
+    assert 'two isolated minimal examples without\n   conditionals or authentication' in policy
+    assert 'render() returns an HttpResponse containing the rendered\n   template' in policy
+    assert 'redirect() returns an HttpResponseRedirect by default' in policy
+    assert 'no auth decorators or authenticate/login/logout imports' in policy

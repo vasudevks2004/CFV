@@ -79,7 +79,7 @@ public final class BridgeClient implements AutoCloseable {
 
     public JSONObject request(String method, String path, JSONObject body) throws IOException {
         if (closed) throw new IOException("The laptop connection is closed.");
-        if (!path.matches("/v1/(status|conversations(/[1-9][0-9]*)?|chat|jobs/[a-fA-F0-9-]+(/stop)?)")) {
+        if (!path.matches("/v1/(status|preferences|conversations(/[1-9][0-9]*(/preferences)?)?|chat|jobs/[a-fA-F0-9-]+(/stop)?)")) {
             throw new IOException("Unsupported phone request.");
         }
         HttpsURLConnection connection = null;
@@ -96,7 +96,7 @@ public final class BridgeClient implements AutoCloseable {
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "naadan.ai Android/1.1");
+            connection.setRequestProperty("User-Agent", "naadan.ai Android/1.3");
             // HttpsURLConnection performs the pinned TLS handshake before transmitting headers.
             connection.setRequestProperty("Authorization", "Bearer " + pairing.token);
             if (body != null) {

@@ -1,0 +1,199 @@
+{
+  "kind": "real_local_model_preference_evaluation",
+  "model": "qwen3.5:4b",
+  "scope": "Controlled local prompts; syntax and style markers do not certify factual accuracy. Generated code was not executed.",
+  "rows": [
+    {
+      "case": "framing",
+      "prompt": "Teach me Django.",
+      "model_called": false,
+      "effective_prompt": "Teach me Django.",
+      "preferences": {
+        "conversation_id": 1,
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "asked",
+        "pending_question": true
+      },
+      "raw_answer": "How would you like me to explain this?\n\n- Quick answer\n- Step by step with examples\n- Detailed lesson with visuals and practice\n\nYou can also describe your preference, or choose Skip to use the default style.",
+      "delivered_answer": "How would you like me to explain this?\n\n- Quick answer\n- Step by step with examples\n- Detailed lesson with visuals and practice\n\nYou can also describe your preference, or choose Skip to use the default style.",
+      "checks": {
+        "nonempty": true,
+        "word_count": 38,
+        "no_repeated_style_question": true,
+        "python_examples_present": false,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 0.0,
+      "semantic_accuracy_requires_review": false
+    },
+    {
+      "case": "concise continuation",
+      "prompt": "Quick answer",
+      "model_called": true,
+      "effective_prompt": "Teach me Django.",
+      "preferences": {
+        "conversation_id": 1,
+        "profile": {
+          "style": "concise",
+          "length": "brief",
+          "level": "general",
+          "examples": false,
+          "visuals": false,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "Django is a high-level web framework for Python that helps you build websites quickly by handling complex tasks like database management, user authentication, and security out of the box. Instead of writing everything from scratch, it provides pre-built tools (like \"ORM\" for databases) so you can focus on your app's logic.\n\n**Key takeaway:** Think of Django as a toolkit that gives you ready-made parts (views, templates, admin panel) to assemble your website faster and more securely than coding alone.",
+      "delivered_answer": "Django is a high-level web framework for Python that helps you build websites quickly by handling complex tasks like database management, user authentication, and security out of the box. Instead of writing everything from scratch, it provides pre-built tools (like \"ORM\" for databases) so you can focus on your app's logic.\n\n**Key takeaway:** Think of Django as a toolkit that gives you ready-made parts (views, templates, admin panel) to assemble your website faster and more securely than coding alone.",
+      "checks": {
+        "nonempty": true,
+        "word_count": 79,
+        "no_repeated_style_question": true,
+        "python_examples_present": false,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 15.73,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "remembered preference",
+      "prompt": "What does Django render() return?",
+      "model_called": true,
+      "effective_prompt": "What does Django render() return?",
+      "preferences": {
+        "conversation_id": 1,
+        "profile": {
+          "style": "concise",
+          "length": "brief",
+          "level": "general",
+          "examples": false,
+          "visuals": false,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "In Django, `render()` returns an **HttpResponse** object containing the rendered HTML template. It processes the template string with context data and sends it back as a response to the browser.\n\nUnlike `redirect()`, which returns an `HttpResponseRedirect` (a special type of HTTP redirect), `render()` delivers the actual page content directly.\n\n**Example:**\n```python\n# views.py\nfrom django.shortcuts import render\n\ndef my_view(request):\n    return render(request, 'my_template.html', {'title': 'Hello'})\n```\n*   **What it does:** Loads the template, fills in variables (`{'title': 'Hello'}`), and returns the HTML.\n*   **Why it's needed:** It simplifies view functions by combining rendering logic into one line.",
+      "delivered_answer": "In Django, `render()` returns an **HttpResponse** object containing the rendered HTML template. It processes the template string with context data and sends it back as a response to the browser.\n\nUnlike `redirect()`, which returns an `HttpResponseRedirect` (a special type of HTTP redirect), `render()` delivers the actual page content directly.\n\n**Example:**\n```python\n# views.py\nfrom django.shortcuts import render\n\ndef my_view(request):\n    return render(request, 'my_template.html', {'title': 'Hello'})\n```\n*   **What it does:** Loads the template, fills in variables (`{'title': 'Hello'}`), and returns the HTML.\n*   **Why it's needed:** It simplifies view functions by combining rendering logic into one line.",
+      "checks": {
+        "nonempty": true,
+        "word_count": 96,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 3.69,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "code lesson",
+      "prompt": "Explain a Python function with a parameter and return value. Use a small complete double_number example and explain every line.",
+      "model_called": true,
+      "effective_prompt": "Explain a Python function with a parameter and return value. Use a small complete double_number example and explain every line.",
+      "preferences": {
+        "conversation_id": 2,
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "### What is a Function?\nIn Python, a **function** is a block of code designed to perform a specific task. It helps you organize your code by breaking it down into reusable pieces. Think of it like a recipe: you define the ingredients (parameters), follow the steps (the function body), and get a final dish (return value).\n\n### The Concept\nA function takes **inputs** called **parameters**, processes them, and sends back an **output** called a **return value**. This allows you to call the same function multiple times with different inputs without rewriting the logic.\n\n### Example: `double_number`\nHere is a complete, runnable example named `double_number`. It takes one number as input and returns that number multiplied by two.\n\n```python\ndef double_number(number):\n    \"\"\"\n    Takes a number and returns it multiplied by 2.\n    \"\"\"\n    result = number * 2\n    return result\n\n# Calling the function with an input of 5\noutput = double_number(5)\n\nprint(output)\n```\n\n### Line-by-Line Explanation\n\n| Line | Code | What it does | Why it is needed |\n| :--- | :--- | :--- | :--- |\n| `1` | `def double_number(number):` | **Defines** the function. It tells Python to create a new block called `double_number` that accepts one input named `number`. | This is the blueprint for the task; without it, Python doesn't know what code belongs together. |\n| `2` | `    \"\"\"...\"\"\"` | **Docstring**. A comment describing what the function does. | Helps other developers (or you later) understand the purpose quickly. |\n| `3` | `    result = number * 2` | **Calculates** the value. It multiplies the input `number` by 2 and stores it in a new variable named `result`. | This is the core logic where the actual work happens. |\n| `4` | `    return result` | **Returns** the data. It sends the calculated `result` back to wherever the function was called. | Without this, the calculation would happen but nothing would be sent back to the user or other code. |\n| `5` | `output = double_number(5)` | **Calls** the function. It runs the function with the input `5` and saves the result into a variable named `output`. | This is how you use the function; it executes the logic defined in lines 1-4. |\n| `6` | `print(output)` | **Displays** the result. It prints the value stored in `output` to the screen. | This shows the final answer so you can verify the function worked correctly. |\n\n### Expected Output\nWhen you run this code, the terminal will display:\n```text\n10\n```\n*(Because 5 multiplied by 2 equals 10)*",
+      "delivered_answer": "### What is a Function?\nIn Python, a **function** is a block of code designed to perform a specific task. It helps you organize your code by breaking it down into reusable pieces. Think of it like a recipe: you define the ingredients (parameters), follow the steps (the function body), and get a final dish (return value).\n\n### The Concept\nA function takes **inputs** called **parameters**, processes them, and sends back an **output** called a **return value**. This allows you to call the same function multiple times with different inputs without rewriting the logic.\n\n### Example: `double_number`\nHere is a complete, runnable example named `double_number`. It takes one number as input and returns that number multiplied by two.\n\n```python\ndef double_number(number):\n    \"\"\"\n    Takes a number and returns it multiplied by 2.\n    \"\"\"\n    result = number * 2\n    return result\n\n# Calling the function with an input of 5\noutput = double_number(5)\n\nprint(output)\n```\n\n### Line-by-Line Explanation\n\n| Line | Code | What it does | Why it is needed |\n| :--- | :--- | :--- | :--- |\n| `1` | `def double_number(number):` | **Defines** the function. It tells Python to create a new block called `double_number` that accepts one input named `number`. | This is the blueprint for the task; without it, Python doesn't know what code belongs together. |\n| `2` | `    \"\"\"...\"\"\"` | **Docstring**. A comment describing what the function does. | Helps other developers (or you later) understand the purpose quickly. |\n| `3` | `    result = number * 2` | **Calculates** the value. It multiplies the input `number` by 2 and stores it in a new variable named `result`. | This is the core logic where the actual work happens. |\n| `4` | `    return result` | **Returns** the data. It sends the calculated `result` back to wherever the function was called. | Without this, the calculation would happen but nothing would be sent back to the user or other code. |\n| `5` | `output = double_number(5)` | **Calls** the function. It runs the function with the input `5` and saves the result into a variable named `output`. | This is how you use the function; it executes the logic defined in lines 1-4. |\n| `6` | `print(output)` | **Displays** the result. It prints the value stored in `output` to the screen. | This shows the final answer so you can verify the function worked correctly. |\n\n### Expected Output\nWhen you run this code, the terminal will display:\n```text\n10\n```\n*(Because 5 multiplied by 2 equals 10)*",
+      "checks": {
+        "nonempty": true,
+        "word_count": 430,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 12.02,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "Django comparison",
+      "prompt": "Explain Django render() vs redirect() with the smallest non-authentication examples. Explain every line.",
+      "model_called": true,
+      "effective_prompt": "Explain Django render() vs redirect() with the smallest non-authentication examples. Explain every line.",
+      "preferences": {
+        "conversation_id": 3,
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "In Django, `render()` and `redirect()` serve two distinct purposes in the request-response cycle: **`render()`** displays content directly to the user (like a webpage), while **`redirect()`** sends the user to a different URL without showing new content immediately.\n\n### Plain-Language Meaning\n*   **`render()`**: Takes a template and data, combines them into HTML, and sends that HTML back to the browser. It is used when you want to show information or a form result right now.\n*   **`redirect()`**: Tells the browser to go to a new URL (like a login page or home page). It does not return HTML; it returns a special response object that forces a new request.\n\n### Why Use Them?\nUse `render()` when you have data ready to display and want to finish the current task. Use `redirect()` when the current task is done but needs to be handled elsewhere (e.g., after logging in, or after submitting a form), ensuring the user doesn't see an error page directly.\n\n### Comparison Table\n\n| Feature | `render()` | `redirect()` |\n| :--- | :--- | :--- |\n| **Return Type** | `HttpResponse` (contains HTML) | `HttpResponseRedirect` (contains URL) |\n| **Browser Behavior** | Shows the new content immediately. | Reloads the browser with a new URL. |\n| **Data Handling** | Passes data directly to the template. | Usually passes no data; relies on the new page's logic. |\n| **Best For** | Displaying results, forms, or dynamic pages. | Navigation after actions (login, signup, deletion). |\n\n### Code Examples\n\nHere are two minimal examples showing exactly what each function does line-by-line.\n\n#### Example 1: Using `render()`\n**File:** `views.py`\nThis example displays a simple message using the template engine.\n\n```python\nfrom django.shortcuts import render\n\ndef show_message(request):\n    # Line 2: Import 'render' from Django's shortcuts to easily create responses.\n    # Line 3: Define the view function that handles the request.\n    # Line 4: Create a dictionary of data to pass to the template (e.g., title='Hello').\n    message = {'title': 'Welcome!'}\n    # Line 5: Call render() with the template name and our data dict.\n    # It merges the data into the template and returns an HttpResponse object.\n    return render(request, 'message.html', message)\n```\n\n**Expected Output:**\nThe browser displays the HTML content defined in `message.html` (e.g., `<h1>Welcome!</h1>`). No new URL is generated.\n\n---\n\n#### Example 2: Using `redirect()`\n**File:** `views.py`\nThis example sends the user to a specific page after an action.\n\n```python\nfrom django.shortcuts import redirect\n\ndef login_success(request):\n    # Line 2: Import 'redirect' from Django's shortcuts.\n    # Line 3: Define the view function triggered after successful login.\n    # Line 4: Call redirect() with the target URL (e.g., '/dashboard').\n    # It returns an HttpResponseRedirect object, telling the browser to go there.\n    return redirect('/dashboard')\n```\n\n**Expected Output:**\nThe browser immediately navigates to `/dashboard`. The `login_success` page itself is not shown as HTML content.\n\n### Key Takeaway\nIf you need to **show** something, use `render()`. If you need to **move** the user somewhere else, use `redirect()`.",
+      "delivered_answer": "In Django, `render()` and `redirect()` serve two distinct purposes in the request-response cycle: **`render()`** displays content directly to the user (like a webpage), while **`redirect()`** sends the user to a different URL without showing new content immediately.\n\n### Plain-Language Meaning\n*   **`render()`**: Takes a template and data, combines them into HTML, and sends that HTML back to the browser. It is used when you want to show information or a form result right now.\n*   **`redirect()`**: Tells the browser to go to a new URL (like a login page or home page). It does not return HTML; it returns a special response object that forces a new request.\n\n### Why Use Them?\nUse `render()` when you have data ready to display and want to finish the current task. Use `redirect()` when the current task is done but needs to be handled elsewhere (e.g., after logging in, or after submitting a form), ensuring the user doesn't see an error page directly.\n\n### Comparison Table\n\n| Feature | `render()` | `redirect()` |\n| :--- | :--- | :--- |\n| **Return Type** | `HttpResponse` (contains HTML) | `HttpResponseRedirect` (contains URL) |\n| **Browser Behavior** | Shows the new content immediately. | Reloads the browser with a new URL. |\n| **Data Handling** | Passes data directly to the template. | Usually passes no data; relies on the new page's logic. |\n| **Best For** | Displaying results, forms, or dynamic pages. | Navigation after actions (login, signup, deletion). |\n\n### Code Examples\n\nHere are two minimal examples showing exactly what each function does line-by-line.\n\n#### Example 1: Using `render()`\n**File:** `views.py`\nThis example displays a simple message using the template engine.\n\n```python\nfrom django.shortcuts import render\n\ndef show_message(request):\n    # Line 2: Import 'render' from Django's shortcuts to easily create responses.\n    # Line 3: Define the view function that handles the request.\n    # Line 4: Create a dictionary of data to pass to the template (e.g., title='Hello').\n    message = {'title': 'Welcome!'}\n    # Line 5: Call render() with the template name and our data dict.\n    # It merges the data into the template and returns an HttpResponse object.\n    return render(request, 'message.html', message)\n```\n\n**Expected Output:**\nThe browser displays the HTML content defined in `message.html` (e.g., `<h1>Welcome!</h1>`). No new URL is generated.\n\n---\n\n#### Example 2: Using `redirect()`\n**File:** `views.py`\nThis example sends the user to a specific page after an action.\n\n```python\nfrom django.shortcuts import redirect\n\ndef login_success(request):\n    # Line 2: Import 'redirect' from Django's shortcuts.\n    # Line 3: Define the view function triggered after successful login.\n    # Line 4: Call redirect() with the target URL (e.g., '/dashboard').\n    # It returns an HttpResponseRedirect object, telling the browser to go there.\n    return redirect('/dashboard')\n```\n\n**Expected Output:**\nThe browser immediately navigates to `/dashboard`. The `login_success` page itself is not shown as HTML content.\n\n### Key Takeaway\nIf you need to **show** something, use `render()`. If you need to **move** the user somewhere else, use `redirect()`.\n\n```naadan-visual\n{\"version\":1,\"title\":\"Django: render() vs redirect()\",\"flows\":[{\"title\":\"render() \u2014 return the page\",\"steps\":[\"Browser: GET /home/\",\"Django: template + context\",\"200: rendered HTML\"],\"note\":\"Example: render(request, \\\"home.html\\\"). The address stays /home/; no second browser request.\"},{\"title\":\"redirect() \u2014 go to another URL\",\"steps\":[\"Browser: GET /home/\",\"Django: 302 + Location: /login/\",\"Browser: GET /login/\",\"Target view returns its response\"],\"note\":\"Example: redirect(\\\"/login/\\\"). The browser makes a new request and the address changes. 302 is the default temporary redirect.\"}]}\n```",
+      "checks": {
+        "nonempty": true,
+        "word_count": 550,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": true,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 14.11,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "JSON-only",
+      "prompt": "What is 19 + 23? Reply with only JSON containing one key named answer.",
+      "model_called": true,
+      "effective_prompt": "What is 19 + 23? Reply with only JSON containing one key named answer.",
+      "preferences": {
+        "conversation_id": 4,
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "unknown",
+        "pending_question": false
+      },
+      "raw_answer": "{\n  \"answer\": 42\n}",
+      "delivered_answer": "{\n  \"answer\": 42\n}",
+      "checks": {
+        "nonempty": true,
+        "word_count": 4,
+        "no_repeated_style_question": true,
+        "python_examples_present": false,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": true
+      },
+      "seconds": 1.25,
+      "semantic_accuracy_requires_review": true
+    }
+  ]
+}

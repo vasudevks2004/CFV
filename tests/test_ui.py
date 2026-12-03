@@ -19,9 +19,18 @@ def window(qtbot, tmp_path, monkeypatch):
 
 def test_screens_and_themes(window):
     assert window.pages.count() == 7
-    for index in range(7):
+    destinations = [('Chat', 0), ('Work', 0), ('Images', 2), ('Memory', 3),
+                    ('Recipes', 4), ('Plugins', 5), ('Settings', 6)]
+    assert window.nav.count() == len(destinations)
+    for index, (title, page_index) in enumerate(destinations):
         window.nav.setCurrentRow(index)
-        assert window.pages.currentIndex() == index
+        assert window.pages.currentIndex() == page_index
+        assert window.page_title.text() == title
+        if index < 2:
+            assert window.mode.currentText() == ('Chat' if index == 0 else 'Work · Plan & draft')
+    window.show_workspace()
+    assert window.pages.currentIndex() == 1
+    assert window.page_title.text() == 'Project workspace'
     window.theme_select.setCurrentText('light')
     assert window.store.setting('theme') == 'light'
     window.theme_select.setCurrentText('dark')

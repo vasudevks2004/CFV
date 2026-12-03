@@ -18,11 +18,15 @@ import android.widget.TableRow;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /** Bounded native lesson rendering: no HTML execution, JavaScript or remote loads. */
 public final class RichMessageView extends LinearLayout {
     private final int ink, muted, panel, line;
     public RichMessageView(Context context, String source, int ink, int muted, int panel, int line) {
+        this(context, source, ink, muted, panel, line, null);
+    }
+    RichMessageView(Context context, String source, int ink, int muted, int panel, int line, Map<String, Boolean> visualStates) {
         super(context); this.ink = ink; this.muted = muted; this.panel = panel; this.line = line;
         setOrientation(VERTICAL); setContentDescription("Lesson content");
         String bounded = source.length() > 128000 ? source.substring(0, 128000) + "\n[Display shortened; use Copy message for the full response.]" : source;
@@ -43,7 +47,13 @@ public final class RichMessageView extends LinearLayout {
                         ? LessonVisualView.parse(code.toString()) : null;
                 if (visual != null) {
                     LayoutParams params = new LayoutParams(-1, -2); params.setMargins(0, dp(8), 0, dp(10));
-                    addView(new LessonVisualView(context, visual, ink, muted, panel, line), params);
+                    String key = code.toString();
+                    boolean expanded = visualStates != null && Boolean.TRUE.equals(visualStates.get(key));
+                    addView(new LessonVisualView(context, visual, ink, muted, panel, line, expanded, isExpanded -> {
+                        if (visualStates == null) return;
+                        if (visualStates.size() >= 64 && !visualStates.containsKey(key)) visualStates.remove(visualStates.keySet().iterator().next());
+                        visualStates.put(key, isExpanded);
+                    }), params);
                 } else codeBlock(code.toString(), language);
                 continue;
             }

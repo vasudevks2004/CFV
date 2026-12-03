@@ -330,6 +330,119 @@ def test_phone_visual_response_is_saved_and_reloaded_without_another_model_call(
     assert client.get('/v1/jobs/' + job['id']).json()['text'] == job['text']
 
 
+def test_preference_question_is_durable_idempotent_and_choice_resumes_topic(bridge):
+    from local_foundry.answer_preferences import QUESTION_TEXT
+    service, api, store, client, info, payload, changed, indicator = bridge
+    body = request('Teach me Django.')
+    first = terminal(client, client.post('/v1/chat', json=body).json())
+    assert first['text'] == QUESTION_TEXT and first['answer_preferences']['pending_question']
+    assert api.calls == []
+    retried = client.post('/v1/chat', json=body).json()
+    assert retried['id'] == first['id'] and api.calls == []
+    cid = first['conversation_id']
+    detail = client.get('/v1/conversations/' + str(cid)).json()
+    assert detail['answer_preferences']['state'] == 'asked'
+    selected = terminal(client, client.post('/v1/chat', json=request('Quick answer', conversation_id=cid)).json())
+    assert selected['state'] == 'finished' and selected['answer_preferences']['state'] == 'resolved'
+    assert selected['answer_preferences']['profile']['length'] == 'brief'
+    assert len(api.calls) == 1 and 'Teach me Django.' in api.calls[-1][1][-1]['content']
+    later = terminal(client, client.post('/v1/chat', json=request('Teach me Rust.', conversation_id=cid)).json())
+    assert later['text'] != QUESTION_TEXT and len(api.calls) == 2
+    assert store.rows('SELECT * FROM memories') == []
+
+
+def test_preference_editor_creates_owned_chat_and_changes_defaults_only_when_opted_in(bridge):
+    from local_foundry.answer_preferences import DEFAULT_PROFILE
+    service, api, store, client, info, payload, changed, indicator = bridge
+    before = client.get('/v1/preferences').json()
+    selected = dict(DEFAULT_PROFILE, style='concise', length='brief')
+    response = client.post('/v1/preferences', json={'conversation_id': None, 'profile': selected,
+                                                  'use_for_new_chats': False})
+    assert response.status_code == 200
+    owned = response.json()
+    assert owned['conversation_id'] > 0
+    assert client.get('/v1/preferences').json() == before
+    assert client.get('/v1/conversations/' + str(owned['conversation_id']) + '/preferences').json() == owned
+    job = terminal(client, client.post('/v1/chat', json=request('My first message', conversation_id=owned['conversation_id'])).json())
+    assert client.get('/v1/conversations/' + str(job['conversation_id'])).json()['title'] == 'My first message'
+    assert client.post('/v1/preferences', json={'conversation_id': owned['conversation_id'], 'profile': selected,
+                                               'use_for_new_chats': True}).status_code == 200
+    next_job = terminal(client, client.post('/v1/chat', json=request('Teach me Go.')).json())
+    assert next_job['answer_preferences']['profile']['style'] == 'concise'
+    assert next_job['answer_preferences']['state'] == 'resolved'
+
+
+@pytest.mark.parametrize('body', [
+    {}, {'profile': {'style': 'deep'}}, {'profile': None},
+    {'profile': {'style': 'guided', 'length': 'normal', 'level': 'general', 'examples': True, 'visuals': True},
+     'conversation_id': True},
+    {'profile': {'style': 'guided', 'length': 'normal', 'level': 'general', 'examples': True, 'visuals': True},
+     'use_for_new_chats': 'yes'},
+    {'profile': {'style': 'guided', 'length': 'normal', 'level': 'general', 'examples': True, 'visuals': True},
+     'token': 'unsupported'},
+])
+def test_invalid_preference_writes_never_create_chats_or_defaults(bridge, body):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    assert client.post('/v1/preferences', json=body).status_code == 400
+    assert store.rows('SELECT * FROM conversations') == []
+    assert store.setting('answer_preferences:default') is None
+
+
+def test_preferences_cannot_change_during_a_task(bridge):
+    from local_foundry.answer_preferences import DEFAULT_PROFILE
+    service, api, store, client, info, payload, changed, indicator = bridge
+    api.waiting = True
+    accepted = client.post('/v1/chat', json=request()).json()
+    assert api.started.wait(1)
+    assert client.post('/v1/preferences', json={'conversation_id': accepted['conversation_id'],
+                                               'profile': DEFAULT_PROFILE}).status_code == 409
+
+
+def test_work_detail_keeps_exact_result_when_a_later_chat_reply_exists(bridge):
+    from tests.test_work_tasks import DraftAPI
+    service, api, store, client, info, payload, changed, indicator = bridge
+    service.replace_api(DraftAPI())
+    job = terminal(client, client.post('/v1/chat', json=request('Write a draft', mode='work')).json())
+    cid = job['conversation_id']
+    store.message(cid, 'assistant', 'A later ordinary chat reply')
+    detail = client.get('/v1/conversations/' + str(cid)).json()
+    assert detail['work']['saved'] and detail['work']['state'] == 'finished'
+    assert detail['work']['result_text'] == job['text']
+    assert 'A later ordinary chat reply' not in detail['work']['result_text']
+
+
+def test_maximum_valid_plan_title_keeps_saved_work_result_available(bridge):
+    from tests.test_work_tasks import DraftAPI
+    class LongTitleDraftAPI(DraftAPI):
+        def structured(self, *args, **kwargs):
+            return {'steps': [{'title': 'X' * 100, 'instruction': 'Write a short draft.'}]}
+    service, api, store, client, info, payload, changed, indicator = bridge
+    service.replace_api(LongTitleDraftAPI())
+    job = terminal(client, client.post('/v1/chat', json=request('Write a draft', mode='work')).json())
+    assert job['state'] == 'finished'
+    assert any(step['title'] == 'Draft: ' + 'X' * 100 for step in job['steps'])
+    store.message(job['conversation_id'], 'assistant', 'A later ordinary chat reply')
+    work = client.get('/v1/conversations/' + str(job['conversation_id'])).json()['work']
+    assert work['saved'] and work['result_text'] == job['text']
+
+
+def test_desktop_work_detail_uses_verified_message_id_and_current_steps(bridge):
+    service, api, store, client, info, payload, changed, indicator = bridge
+    cid = store.conversation('Desktop work')
+    message = store.message(cid, 'assistant', 'The exact desktop Work result')
+    steps = [{'title': 'Draft', 'state': 'finished'}, {'title': 'Save the result', 'state': 'finished'}]
+    store.set_setting('work_steps:' + str(cid), {'message_id': message, 'steps': steps, 'state': 'finished'})
+    store.set_setting('work_result_message:' + str(cid), message)
+    store.message(cid, 'assistant', 'An unrelated later answer')
+    detail = client.get('/v1/conversations/' + str(cid)).json()
+    assert detail['work']['saved'] and detail['work']['result_text'] == 'The exact desktop Work result'
+    current = store.begin_response(cid)
+    store.set_setting('work_steps:' + str(cid), {'message_id': current,
+        'steps': [{'title': 'Make a plan', 'state': 'working'}], 'state': 'working'})
+    updated = client.get('/v1/conversations/' + str(cid)).json()['work']
+    assert not updated['saved'] and updated['result_text'] == '' and updated['state'] == 'working'
+
+
 @pytest.mark.parametrize("host", ["0.0.0.0", "8.8.8.8", "example.com", "::1", "224.0.0.1"])
 def test_public_unspecified_and_hostname_listeners_are_refused(bridge, host):
     service, api, store, client, info, payload, changed, indicator = bridge

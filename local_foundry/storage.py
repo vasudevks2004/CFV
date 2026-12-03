@@ -106,7 +106,31 @@ class Store:
             return [dict(row) for row in self.db.execute(sql, args)]
 
     def conversation(self, title: str = "New conversation") -> int:
-        return self.execute("INSERT INTO conversations(title) VALUES(?)", (title[:100],))
+        with self.lock, self.db:
+            cursor = self.db.execute("INSERT INTO conversations(title) VALUES(?)", (title[:100],))
+            assert cursor.lastrowid is not None
+            self._initialize_answer_preferences(cursor.lastrowid)
+            return cursor.lastrowid
+
+    def _initialize_answer_preferences(self, conversation_id: int) -> None:
+        # Called inside the same admission transaction. Defaults are a snapshot,
+        # so changing defaults later cannot rewrite an existing chat's choices.
+        from local_foundry.answer_preferences import DEFAULT_KEY, PROFILE_PREFIX, initial_record
+        values = {}
+        for row in self.db.execute('SELECT key,value FROM settings WHERE key IN (?,?)',
+                                    (DEFAULT_KEY, 'explanation_style')):
+            try:
+                values[row['key']] = json.loads(row['value'])
+            except (ValueError, TypeError):
+                pass
+        record = initial_record(values.get(DEFAULT_KEY), values.get('explanation_style'))
+        self.db.execute('INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)',
+                         (PROFILE_PREFIX + str(conversation_id), json.dumps(record)))
+
+    def _name_empty_conversation(self, conversation_id: int, prompt: str) -> None:
+        self.db.execute("UPDATE conversations SET title=? WHERE id=? AND title='New conversation' "
+                        "AND NOT EXISTS(SELECT 1 FROM messages WHERE conversation_id=?)",
+                        (prompt[:100], conversation_id, conversation_id))
 
     def message(self, conversation: int, role: str, content: str, status: str = "finished") -> int:
         return self.execute("INSERT INTO messages(conversation_id,role,content,status) VALUES(?,?,?,?)",
@@ -123,8 +147,10 @@ class Store:
                 cursor = self.db.execute('INSERT INTO conversations(title) VALUES(?)', (prompt[:100],))
                 assert cursor.lastrowid is not None
                 conversation_id = cursor.lastrowid
+                self._initialize_answer_preferences(conversation_id)
             elif not self.db.execute('SELECT 1 FROM conversations WHERE id=?', (conversation_id,)).fetchone():
                 raise ValueError('This conversation was deleted. Start a new chat.')
+            self._name_empty_conversation(conversation_id, prompt)
             self.db.execute('INSERT INTO messages(conversation_id,role,content,status) VALUES(?,?,?,?)',
                             (conversation_id, 'user', prompt, 'finished'))
             response = self.db.execute('INSERT INTO messages(conversation_id,role,content,status) VALUES(?,?,?,?)',
@@ -199,8 +225,11 @@ class Store:
             if conversation_id is None:
                 cursor = self.db.execute("INSERT INTO conversations(title) VALUES(?)", (prompt[:100],))
                 conversation_id = cursor.lastrowid
+                assert conversation_id is not None
+                self._initialize_answer_preferences(conversation_id)
             elif not self.db.execute("SELECT id FROM conversations WHERE id=?", (conversation_id,)).fetchone():
                 raise LookupError('This conversation was not found.')
+            self._name_empty_conversation(conversation_id, prompt)
             self.db.execute("INSERT INTO messages(conversation_id,role,content,status) VALUES(?,?,?,?)",
                             (conversation_id, 'user', prompt, 'finished'))
             response = self.db.execute("INSERT INTO messages(conversation_id,role,content,status) VALUES(?,?,?,?)",
@@ -236,6 +265,9 @@ class Store:
             self.db.execute("INSERT OR IGNORE INTO deleted_requests(request_id) SELECT request_id FROM phone_jobs "
                             "WHERE conversation_id=?", (conversation,))
             self.db.execute("DELETE FROM messages WHERE conversation_id=?", (conversation,))
+            keys = tuple(prefix + str(conversation) for prefix in
+                         ('answer_preferences:chat:', 'work_result:', 'work_steps:', 'work_result_message:'))
+            self.db.execute("DELETE FROM settings WHERE key IN (?,?,?,?)", keys)
             self.db.execute("DELETE FROM conversations WHERE id=?", (conversation,))
             return True
 

@@ -80,6 +80,16 @@ public final class OfflineStore {
 
     private JSONObject copy() throws Exception { return new JSONObject(data.toString()); }
 
+    public synchronized JSONObject defaultPreferences() {
+        return AnswerPreferences.envelope(data.optJSONObject("answer_defaults"));
+    }
+
+    public synchronized void saveDefaultPreferences(JSONObject preferences) throws IOException {
+        try { JSONObject next = copy(); next.put("answer_defaults", AnswerPreferences.envelope(preferences)); write(next); }
+        catch (IOException error) { throw error; }
+        catch (Exception error) { throw new IOException("The phone could not cache answer preferences."); }
+    }
+
     public synchronized JSONObject draft() {
         JSONObject value = data.optJSONObject("draft"); return value == null ? new JSONObject() : value;
     }

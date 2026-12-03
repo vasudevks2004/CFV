@@ -4,29 +4,59 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QTimer, SIGNAL, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+
+
+class ActivationUnconfirmed(RuntimeError):
+    """An existing owner was reached, but did not confirm the requested action."""
 
 
 class SingleInstance(QObject):
     show_requested = Signal()
 
-    def __init__(self, home: Path):
+    def __init__(self, home: Path, *, activation_timeout_ms: int = 3000):
         super().__init__()
+        if not 100 <= activation_timeout_ms <= 10000:
+            raise ValueError('Choose a bounded application activation timeout.')
+        self.activation_timeout_ms = activation_timeout_ms
         self.name = 'naadan-ai-' + hashlib.sha256(str(home.resolve()).casefold().encode()).hexdigest()[:24]
         self.server = QLocalServer(self)
         self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+        self.server.setMaxPendingConnections(16)
         self.server.newConnection.connect(self._accept)
+        self._clients: dict[QLocalSocket, bytearray] = {}
+        self._pending: set[QLocalSocket] = set()
 
-    def acquire(self) -> bool:
+    def acquire(self, *, activate: bool = True) -> bool:
         client = QLocalSocket()
         client.connectToServer(self.name)
         if client.waitForConnected(500):
-            client.write(b'show\n')
-            client.waitForBytesWritten(500)
-            client.disconnectFromServer()
-            return False
+            try:
+                request, expected = (b'show\n', b'handled\n') if activate else (b'ping\n', b'alive\n')
+                if client.write(request) != len(request):
+                    raise self._unconfirmed()
+                client.flush()
+                reply = bytearray()
+                deadline = time.monotonic() + self.activation_timeout_ms / 1000
+                while time.monotonic() < deadline:
+                    # Startup owns no profile data yet. This also permits two
+                    # guards in one Qt process to negotiate without deadlocking.
+                    QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents, 10)
+                    reply.extend(client.readAll().data())
+                    if reply == expected:
+                        return False
+                    if b'\n' in reply or len(reply) > 32:
+                        break
+                    if client.state() == QLocalSocket.LocalSocketState.UnconnectedState:
+                        break
+                    client.waitForReadyRead(min(25, max(1, int((deadline - time.monotonic()) * 1000))))
+                raise self._unconfirmed()
+            finally:
+                client.abort()
+        client.abort()
         if self.server.listen(self.name):
             return True
         # Never remove another live Windows named pipe or steal its database.
@@ -35,12 +65,87 @@ class SingleInstance(QObject):
             return self.server.listen(self.name)
         raise RuntimeError('naadan.ai is already starting. Try opening it again in a moment.')
 
+    @staticmethod
+    def _unconfirmed() -> ActivationUnconfirmed:
+        return ActivationUnconfirmed(
+            'naadan.ai is already running, but its window did not respond. '
+            'Wait a moment and try the shortcut again, or use the naadan.ai tray icon. '
+            'No additional copy was started and your chats were left unchanged.')
+
     def _accept(self):
         while self.server.hasPendingConnections():
             client = self.server.nextPendingConnection()
+            if client is None:
+                continue
+            client.setParent(self)
+            if len(self._clients) >= 16:
+                client.abort()
+                client.deleteLater()
+                continue
+            self._clients[client] = bytearray()
+            client.readyRead.connect(lambda socket=client: self._read(socket))
+            client.disconnected.connect(lambda socket=client: self._disconnected(socket))
+            timer = QTimer(client)
+            timer.setSingleShot(True)
+            timer.timeout.connect(lambda socket=client: self._drop(socket))
+            timer.start(5000)
+            self._read(client)
+
+    def _read(self, client: QLocalSocket) -> None:
+        content = self._clients.get(client)
+        if content is None:
+            return
+        if client.bytesAvailable():
+            content.extend(client.read(33).data())
+        if len(content) > 32:
+            self._drop(client)
+        elif b'\n' in content:
+            if content == b'ping\n':
+                self._ack(client, b'alive\n')
+            elif content == b'show\n':
+                self._pending.add(client)
+                self.window_ready()
+            else:
+                self._drop(client)
+
+    def window_ready(self) -> None:
+        """Drain any requests accepted while the main window was being built.
+
+        Call after connecting show_requested to the ready window. Requests are
+        acknowledged only after the owning Qt thread handles the show signal;
+        a successful pipe connection alone never claims the window reopened.
+        """
+        if not self.receivers(SIGNAL('show_requested()')):
+            return
+        for client in tuple(self._pending):
+            if client in self._clients:
+                self._pending.discard(client)
+                self.show_requested.emit()
+                self._ack(client, b'handled\n')
+
+    def _ack(self, client: QLocalSocket, reply: bytes) -> None:
+        self._clients.pop(client, None)
+        self._pending.discard(client)
+        if client.state() != QLocalSocket.LocalSocketState.UnconnectedState:
+            client.write(reply)
+            client.flush()
             client.disconnectFromServer()
+        else:
             client.deleteLater()
-            self.show_requested.emit()
+
+    def _disconnected(self, client: QLocalSocket) -> None:
+        # Older app releases send show then close immediately. Consume their
+        # final buffered request too; they do not participate in acknowledgement.
+        self._read(client)
+        self._clients.pop(client, None)
+        self._pending.discard(client)
+        client.deleteLater()
+
+    def _drop(self, client: QLocalSocket) -> None:
+        self._clients.pop(client, None)
+        self._pending.discard(client)
+        client.abort()
+        client.deleteLater()
 
 
 def launch_command(background: bool = False, executable: Path | None = None) -> list[str]:

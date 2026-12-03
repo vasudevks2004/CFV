@@ -85,7 +85,8 @@ def _format_excludes_visual(prompt: str) -> bool:
         r'(?:visuals?|diagrams?|flowcharts?|charts?)\b|'
         r'\b(?:only|just)\b.{0,32}\b(?:code|json|text|html|csv|xml)\b|'
         r'\b(?:code|json|text|html|csv|xml)[ -]only\b|'
-        r'\b(?:reply|respond|return|output)\b.{0,45}\b(?:json|code|html|csv|xml)\b',
+        r'(?:^|[;:.!?\n,]|\band\b)\s*(?:(?:please|can you|could you|would you)\s+)?'
+        r'(?:reply|respond|return|output)\b.{0,45}\b(?:json|code|html|csv|xml)\b',
         prompt, re.IGNORECASE))
 
 

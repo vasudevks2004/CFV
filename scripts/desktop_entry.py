@@ -43,10 +43,45 @@ def main() -> int:
         message = ChatMessage('assistant', visual_fence(django_request_visual()))
         visual_ok = len(message.findChildren(LessonVisual)) == 1
         message.deleteLater()
-        result = {'ok': not missing and icon_ok and visual_ok, 'frozen': bool(getattr(sys, 'frozen', False)),
+        from local_foundry.answer_preferences import initial_record, normalize_profile
+        from local_foundry.preferences_ui import AnswerPreferencesDialog, PreferenceQuestion
+        from local_foundry.work_ui import WorkStatusPanel
+        preferences = AnswerPreferencesDialog(initial_record()['profile'])
+        preferences.style_choice.setCurrentIndex(preferences.style_choice.findData('concise'))
+        selected = normalize_profile(preferences.profile())
+        preference_ok = (selected['style'] == 'concise' and selected['length'] == 'brief'
+                         and not selected['examples'] and not selected['visuals']
+                         and not preferences.for_new_chats.isChecked())
+        question = PreferenceQuestion()
+        choices = []
+        question.chosen.connect(choices.append)
+        skip = next(button for button in question.findChildren(PySide6.QtWidgets.QPushButton)
+                    if button.text() == 'Skip')
+        skip.click()
+        preference_ok = preference_ok and choices == ['Skip and answer using the default style']
+        work = WorkStatusPanel()
+        work.set_steps([{'title': 'Draft the result', 'state': 'working'},
+                        {'title': 'Save the result', 'state': 'queued'}])
+        work_ok = work.summary.text() == 'Current step: Draft the result'
+        work.finish('stopped')
+        work_ok = work_ok and work.summary.text().startswith('Work stopped.')
+        work.set_steps([{'title': 'Draft the result', 'state': 'finished'},
+                        {'title': 'Save the result', 'state': 'finished'}])
+        work.set_result('work/self-check/result.md')
+        opened = []
+        work.open_result.connect(lambda: opened.append(True))
+        work.open_button.click()
+        work_ok = (work_ok and work.summary.text() == 'Steps completed'
+                   and work.open_button.isEnabled() and opened == [True])
+        for widget in (preferences, question, work):
+            widget.deleteLater()
+        result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok,
+                  'frozen': bool(getattr(sys, 'frozen', False)),
                   'qt_version': PySide6.QtCore.qVersion(), 'missing': missing,
                   'qt_platform': application.platformName(), 'brand_icon_loaded': icon_ok,
                   'inline_visual_rendered': visual_ok,
+                  'answer_preference_controls_functional': preference_ok,
+                  'work_progress_and_result_controls_functional': work_ok,
                   'trusted_release_key_bytes': len(trusted_public_key()),
                   'optional_image_browser_runtime_bundled': False}
         if '--result' in sys.argv:

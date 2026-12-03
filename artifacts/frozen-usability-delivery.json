@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "release": "1.3.0",
+  "kind": "actual_frozen_preference_delivery",
+  "profile_isolated": true,
+  "pinned_https_ready": true,
+  "local_inference_completed": true,
+  "preferences_and_history_survive_process_restart": true,
+  "chat_preferences_isolated": true,
+  "skip_resolved": true,
+  "strict_json_model_answer_correct": true,
+  "production_conversations_touched": false,
+  "restart_note": "Only an idle isolated test process was terminated; installed app quit tested separately."
+}

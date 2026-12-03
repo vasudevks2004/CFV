@@ -52,8 +52,8 @@ class WorkRunner:
         with (folder / "plan.json").open("x", encoding="utf-8") as output:
             json.dump(plan, output, ensure_ascii=False, indent=2)
         steps[0]["state"] = "finished"
-        steps.extend({"title": item["title"], "state": "queued"} for item in plan["steps"])
-        report = "# Work result\n\n"
+        steps.extend({"title": 'Draft: ' + item["title"], "state": "queued"} for item in plan["steps"])
+        report = "# Generated work draft\n\n"
         for index, item in enumerate(plan["steps"], 1):
             cancel.check()
             steps[index]["state"] = "working"
