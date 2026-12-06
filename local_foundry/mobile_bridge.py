@@ -30,6 +30,8 @@ from local_foundry.work_tasks import WorkRunner
 from local_foundry.mobile_identity import PhoneIdentity
 from local_foundry.teaching import build_chat_messages
 from local_foundry.answer_preferences import get_preferences, set_preferences, prepare_chat, finish_chat_answer
+from local_foundry.site_jobs import SiteJobs, SiteJobError, canonical_id
+from local_foundry.security import PolicyError
 
 
 MAX_BODY_BYTES = 32 * 1024
@@ -226,6 +228,9 @@ class MobileBridge:
         self.info: ConnectionInfo | None = None
         self.identity = PhoneIdentity(self.config.home / "mobile")
         self.last_seen: float | None = None
+        self.sites = SiteJobs(config, api, store, self._lock,
+            other_busy=lambda: self.desktop_busy() or any(
+                job.thread and job.thread.is_alive() for job in self._jobs.values()), changed=self.changed)
 
     def note_phone_seen(self) -> None:
         with self._lock:
@@ -248,20 +253,21 @@ class MobileBridge:
 
     def is_busy(self) -> bool:
         with self._lock:
-            return any(job.thread and job.thread.is_alive() for job in self._jobs.values())
+            return any(job.thread and job.thread.is_alive() for job in self._jobs.values()) or self.sites.is_busy()
 
     def replace_api(self, api: Ollama) -> None:
         with self._lock:
             if self.is_busy():
                 raise RuntimeError("Wait for the phone response to finish before changing the local service.")
             self.api = api
+            self.sites.api = api
 
     def cancel_active(self) -> bool:
         with self._lock:
             jobs = [job for job in self._jobs.values() if job.thread and job.thread.is_alive()]
         for job in jobs:
             Thread(target=job.cancel.stop, name="naadan-phone-stop", daemon=True).start()
-        return bool(jobs)
+        return self.sites.cancel_active() or bool(jobs)
 
     def delete_conversation(self, conversation: int) -> bool:
         with self._lock:
@@ -362,6 +368,8 @@ class MobileBridge:
                 if self.runtime_status:
                     status.update(self.runtime_status())
                 return 200, status
+            if path == '/v1/sites' or path.startswith(('/v1/sites/', '/v1/site-jobs/')):
+                return self._route_sites(method, path, body)
             if method == "GET" and path == "/v1/conversations":
                 return 200, {"conversations": self.store.rows("SELECT id,title FROM conversations ORDER BY id DESC LIMIT 50")}
             if method == 'GET' and path == '/v1/preferences':
@@ -405,6 +413,65 @@ class MobileBridge:
                     Thread(target=job.cancel.stop, name="naadan-phone-stop", daemon=True).start()
                     return 200, self._public_job(job)
             raise _APIError(404, "This phone API path is not available.")
+
+    def _route_sites(self, method: str, path: str, body: dict | None) -> tuple[int, dict]:
+        try:
+            if path == '/v1/sites':
+                if method == 'GET':
+                    return 200, {'sites': self.sites.library.list_sites()}
+                if method == 'POST':
+                    return 202, {'job': self.sites.submit(body or {})}
+            job_match = re.fullmatch(r'/v1/site-jobs/([0-9a-f-]{36})(/cancel)?', path)
+            if job_match:
+                identifier = canonical_id(job_match[1])
+                if method == 'GET' and not job_match[2]:
+                    return 200, {'job': self.sites.get_job(identifier)}
+                if method == 'POST' and job_match[2]:
+                    if body:
+                        raise SiteJobError(400, 'Cancel does not accept extra fields.')
+                    return 200, {'job': self.sites.cancel(identifier)}
+            match = re.fullmatch(r'/v1/sites/([0-9a-f-]{36})(?:/(revisions|restore|bundle|export|versions/([0-9a-f-]{36})/(bundle|export)))?', path)
+            if match:
+                identifier = canonical_id(match[1])
+                action = match[4] or match[2]
+                version_id = canonical_id(match[3]) if match[3] else None
+                if method == 'GET' and action is None:
+                    return 200, {'site': self.sites.library.get_site(identifier)}
+                if method == 'POST' and action == 'revisions':
+                    return 202, {'job': self.sites.submit(body or {}, site_id=identifier)}
+                if method == 'POST' and action == 'restore':
+                    if not body or set(body) != {'version_id'}:
+                        raise SiteJobError(400, 'Choose one saved version to restore.')
+                    if self.is_busy() or self.desktop_busy():
+                        raise SiteJobError(409, 'Finish or stop the active task before restoring a site version.')
+                    restored = self.sites.library.restore_version(identifier, canonical_id(body['version_id']))
+                    self.changed()
+                    return 200, {'site': restored}
+                if method == 'GET' and action in {'bundle', 'export'}:
+                    record = self.sites.library.get_site(identifier)
+                    selected = version_id or record.get('current_version_id')
+                    if selected is None:
+                        raise SiteJobError(404, 'This site does not have a checked saved version yet.')
+                    if action == 'bundle':
+                        return 200, {'site_id': identifier, 'version_id': selected,
+                                     'files': self.sites.library.get_bundle(identifier, selected)}
+                    data = self.sites.library.export_zip(identifier, selected)
+                    if len(data) > 350000:
+                        raise SiteJobError(413, 'This site export exceeds the size limit.')
+                    return 200, {'filename': 'naadan-site-' + identifier[:8] + '.zip',
+                        'media_type': 'application/zip', 'bytes': len(data),
+                        'sha256': hashlib.sha256(data).hexdigest(), 'data_base64': base64.b64encode(data).decode('ascii')}
+            raise SiteJobError(404, 'This Sites API path is not available.')
+        except SiteJobError as exc:
+            raise _APIError(exc.status, str(exc)) from None
+        except (FileNotFoundError, LookupError):
+            raise _APIError(404, 'This site or saved version was not found.') from None
+        except PolicyError:
+            raise _APIError(400, 'This site contains a linked or protected file and cannot be opened safely.') from None
+        except ValueError as exc:
+            raise _APIError(400, str(exc)[:300]) from None
+        except RuntimeError as exc:
+            raise _APIError(409, str(exc)[:300]) from None
 
     def _set_preferences(self, body: dict) -> tuple[int, dict]:
         if set(body) - {'conversation_id', 'profile', 'use_for_new_chats'} or 'profile' not in body:
@@ -676,9 +743,12 @@ class MobileBridge:
         for job in jobs:
             if job.thread is not None and job.thread is not current_thread():
                 job.thread.join(timeout=STOP_TIMEOUT)
-        if self.is_busy():
+        if any(job.thread and job.thread.is_alive() for job in jobs):
             raise RuntimeError("A phone response is still stopping. Keep naadan.ai open and try again shortly.")
         self.indicator("OFFLINE · local processing")
 
     def close(self) -> None:
+        # Revoke network admission before waiting for Sites. Otherwise a phone
+        # could start a new build after Sites was joined but before store close.
         self.stop()
+        self.sites.close()

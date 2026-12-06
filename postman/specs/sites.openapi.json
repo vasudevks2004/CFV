@@ -1,0 +1,971 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "naadan.ai Sites phone API",
+    "version": "1.4.0",
+    "description": "Additive authenticated local API. Numeric private/loopback HTTPS only. Pin the paired laptop certificate. No query strings, browser Origins, public hosting or arbitrary filesystem paths. Requests share the existing single-task admission lock. Full job reports retain 64 entries; permanent request receipts prevent duplicate retries after eviction. Interrupted jobs become stopped after restart; never auto-resumed. File bounds are UTF-8 bytes, 100000/file, 300000 total. Site source runs only in separate browser context; phone preview has JavaScript disabled."
+  },
+  "servers": [
+    {
+      "url": "https://127.0.0.1:18765",
+      "description": "Isolated review fixture, not a production address"
+    }
+  ],
+  "security": [
+    {
+      "PairedLaptop": []
+    }
+  ],
+  "paths": {
+    "/v1/sites": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "sites"
+                  ],
+                  "properties": {
+                    "sites": {
+                      "type": "array",
+                      "maxItems": 200,
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        }
+      },
+      "post": {
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "prompt",
+                  "request_id"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 80,
+                    "default": "New site"
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f-]{36}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sites/{site_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site"
+                  ],
+                  "properties": {
+                    "site": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/revisions": {
+      "post": {
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "prompt",
+                  "request_id"
+                ],
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  },
+                  "request_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f-]{36}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/site-jobs/{job_id}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/site-jobs/{job_id}/cancel": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "job"
+                  ],
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/Job"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sites/{site_id}/restore": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site"
+                  ],
+                  "properties": {
+                    "site": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "version_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^[0-9a-f-]{36}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sites/{site_id}/bundle": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site_id",
+                    "version_id",
+                    "files"
+                  ],
+                  "properties": {
+                    "site_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f-]{36}$"
+                    },
+                    "version_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f-]{36}$"
+                    },
+                    "files": {
+                      "type": "object",
+                      "required": [
+                        "index.html",
+                        "style.css",
+                        "app.js"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "index.html": {
+                          "type": "string",
+                          "maxLength": 100000
+                        },
+                        "style.css": {
+                          "type": "string",
+                          "maxLength": 100000
+                        },
+                        "app.js": {
+                          "type": "string",
+                          "maxLength": 100000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/export": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "filename",
+                    "media_type",
+                    "bytes",
+                    "sha256",
+                    "data_base64"
+                  ],
+                  "properties": {
+                    "filename": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "const": "application/zip"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "maximum": 350000
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "data_base64": {
+                      "type": "string",
+                      "maxLength": 466668
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/versions/{version_id}/bundle": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "site_id",
+                    "version_id",
+                    "files"
+                  ],
+                  "properties": {
+                    "site_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f-]{36}$"
+                    },
+                    "version_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^[0-9a-f-]{36}$"
+                    },
+                    "files": {
+                      "type": "object",
+                      "required": [
+                        "index.html",
+                        "style.css",
+                        "app.js"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "index.html": {
+                          "type": "string",
+                          "maxLength": 100000
+                        },
+                        "style.css": {
+                          "type": "string",
+                          "maxLength": 100000
+                        },
+                        "app.js": {
+                          "type": "string",
+                          "maxLength": 100000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/sites/{site_id}/versions/{version_id}/export": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "filename",
+                    "media_type",
+                    "bytes",
+                    "sha256",
+                    "data_base64"
+                  ],
+                  "properties": {
+                    "filename": {
+                      "type": "string"
+                    },
+                    "media_type": {
+                      "const": "application/zip"
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "maximum": 350000
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "data_base64": {
+                      "type": "string",
+                      "maxLength": 466668
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body or identifier"
+          },
+          "401": {
+            "description": "Missing or invalid pairing token"
+          },
+          "403": {
+            "description": "Browser Origin denied"
+          },
+          "404": {
+            "description": "Unknown project/version/job"
+          },
+          "409": {
+            "description": "Another task is busy or request ID conflict"
+          },
+          "410": {
+            "description": "Request receipt already processed but full job expired"
+          },
+          "413": {
+            "description": "Bound exceeded"
+          }
+        },
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^[0-9a-f-]{36}$"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "PairedLaptop": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Job": {
+        "type": "object",
+        "required": [
+          "id",
+          "site_id",
+          "kind",
+          "state",
+          "message",
+          "error",
+          "events",
+          "created_at",
+          "updated_at",
+          "version_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f-]{36}$"
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f-]{36}$"
+          },
+          "kind": {
+            "enum": [
+              "create",
+              "revise"
+            ]
+          },
+          "state": {
+            "enum": [
+              "working",
+              "finished",
+              "failed",
+              "stopped"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "number"
+          },
+          "updated_at": {
+            "type": "number"
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "object"
+            }
+          },
+          "persistence_pending": {
+            "type": "boolean",
+            "description": "A terminal report still needs a storage retry. Continue polling; do not start another task."
+          },
+          "storage_warning": {
+            "type": "string",
+            "maxLength": 600
+          }
+        },
+        "additionalProperties": false
+      },
+      "Site": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "status",
+          "current_version_id",
+          "versions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[0-9a-f-]{36}$"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "building",
+              "ready",
+              "failed",
+              "stopped"
+            ]
+          },
+          "current_version_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  }
+}

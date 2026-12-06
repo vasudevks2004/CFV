@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private final Handler saves = new Handler(Looper.getMainLooper());
     private final Runnable saveDraftLater = this::saveDraft;
     private OfflineStore offline;
+    private SitesScreen sites;
     private boolean cacheReadOnly, savingProblem;
     private long checkpointAt;
     private long draftConversation;
@@ -130,6 +131,7 @@ public final class MainActivity extends Activity {
         if (activeJob == null && pendingSubmission == null && !draft.isEmpty()) conversationId = draftConversation;
         restoreCurrent();
         buildShell();
+        initializeSites();
         if (pairing == null) showConnect(null);
         else if (pendingSubmission != null) {
             conversationId = pendingSubmission.optLong("conversation_id", 0);
@@ -148,6 +150,24 @@ public final class MainActivity extends Activity {
         handleIntent(getIntent());
     }
 
+    private void initializeSites() {
+        sites = new SitesScreen(new SitesScreen.Host() {
+            public Activity activity() { return MainActivity.this; }
+            public BridgeClient client() { return client; }
+            public String identity() { return pairing == null ? "unpaired" : pairing.fingerprint; }
+            public boolean canStart() { return !working && !submitting && pendingSubmission == null; }
+            public void jobChanged() { updateControls(); renderPhoneState(); }
+            public int background() { return bg; } public int panel() { return panel; }
+            public int ink() { return ink; } public int muted() { return muted; } public int line() { return line; }
+        }, offline);
+    }
+
+    private void showSites() {
+        if (sites == null) return;
+        conversationLoadSerial++; saveDraft(); checkpoint(true); page = "sites"; content.removeAllViews(); updateNavigation();
+        content.addView(sites.show(), new FrameLayout.LayoutParams(-1, -1));
+    }
+
     @Override protected void onStart() {
         super.onStart(); visible = true;
         if (client != null) { laptopReachable = false; checkConnection(false); }
@@ -155,6 +175,7 @@ public final class MainActivity extends Activity {
             if (visible && client != null && activeJob == null) checkConnection(false);
         }), 20, 20, TimeUnit.SECONDS);
         if (activeJob != null) schedulePoll(0);
+        if (sites != null) sites.resume();
     }
 
     @Override protected void onStop() {
@@ -162,6 +183,7 @@ public final class MainActivity extends Activity {
         saves.removeCallbacks(saveDraftLater); saveDraft(); checkpoint(true);
         if (polling != null) polling.cancel(false);
         if (heartbeat != null) heartbeat.cancel(false);
+        if (sites != null) sites.pause();
         super.onStop();
     }
 
@@ -170,6 +192,7 @@ public final class MainActivity extends Activity {
         saves.removeCallbacksAndMessages(null);
         if (polling != null) polling.cancel(true);
         if (client != null) client.close();
+        if (sites != null) sites.close();
         network.shutdownNow();
         super.onDestroy();
     }
@@ -226,7 +249,7 @@ public final class MainActivity extends Activity {
     private void updateNavigation() {
         if (headerTitle == null) return;
         boolean chat = "chat".equals(page);
-        headerTitle.setText(chat ? "naadan.ai" : "history".equals(page) ? "Chat history" : "Connect laptop");
+        headerTitle.setText(chat ? "naadan.ai" : "history".equals(page) ? "Chat history" : "sites".equals(page) ? "Sites" : "Connect laptop");
         backButton.setVisibility(chat ? View.GONE : View.VISIBLE);
         brandLogo.setVisibility(chat ? View.VISIBLE : View.GONE);
     }
@@ -330,6 +353,7 @@ public final class MainActivity extends Activity {
         LinearLayout items = vertical(); items.setPadding(dp(12), dp(4), dp(12), dp(8)); items.setBackgroundColor(bg);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(items).setNegativeButton("Close", null).create();
         items.addView(quietButton("Search chats", view -> { dialog.dismiss(); showHistory(); }));
+        items.addView(quietButton("Sites · build a website", view -> { dialog.dismiss(); showSites(); }));
         items.addView(quietButton("Connect laptop", view -> { dialog.dismiss(); showConnect(null); }));
         if (offline != null && offline.outbox().length() > 0)
             items.addView(quietButton("Outbox (" + offline.outbox().length() + ")", view -> { dialog.dismiss(); showOutbox(); }));
@@ -337,7 +361,7 @@ public final class MainActivity extends Activity {
         boolean dark = bg == Color.parseColor("#212121");
         items.addView(quietButton(dark ? "Appearance: Dark · use Light" : "Appearance: Light · use Dark", view -> {
             dialog.dismiss(); getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().putBoolean("dark", !dark).apply();
-            buildShell(); if ("history".equals(page)) showHistory(); else if ("connect".equals(page)) showConnect(null); else showChat();
+            buildShell(); if ("history".equals(page)) showHistory(); else if ("connect".equals(page)) showConnect(null); else if ("sites".equals(page)) showSites(); else showChat();
         }));
         dialog.setOnShowListener(ignored -> {
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(bg));
@@ -371,6 +395,7 @@ public final class MainActivity extends Activity {
         boolean cached = cacheReadOnly && !messages.isEmpty();
         String label = phoneStatus(pairing != null, laptopReachable, engineReady, cached, checkingConnection,
                 searching, working, savingProblem);
+        if (sites != null && sites.isBusy() && !working && laptopReachable && engineReady && !savingProblem) label = sites.activeLabel();
         boolean refresh = cached && laptopReachable && engineReady && !working && conversationId > 0;
         if (refresh) label += " · Refresh";
         boolean action = refresh || pairing == null || !laptopReachable || !engineReady;
@@ -379,6 +404,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showChat() {
+        if (sites != null) sites.hide();
         conversationLoadSerial++;
         page = "chat"; content.removeAllViews(); updateNavigation();
         LinearLayout layout = vertical(); layout.setPadding(dp(12), 0, dp(12), dp(6));
@@ -789,7 +815,7 @@ public final class MainActivity extends Activity {
         boolean retry = pendingSubmission != null && retryNeeded && !submitting;
         composer.setEnabled(!working);
         sendButton.setText(retry ? "↻" : "↑"); sendButton.setContentDescription(retry ? "Retry the pending message" : "Send message");
-        sendButton.setEnabled(client != null && (!working || retry) && !submitting); sendButton.setAlpha(sendButton.isEnabled() ? 1f : .4f);
+        sendButton.setEnabled(client != null && (!working || retry) && !submitting && (sites == null || !sites.isBusy())); sendButton.setAlpha(sendButton.isEnabled() ? 1f : .4f);
         sendButton.setVisibility(!working || retry ? View.VISIBLE : View.GONE);
         stopButton.setText(activeJob == null && pendingSubmission != null ? "Cancel retry" : "Stop");
         stopButton.setVisibility(working ? View.VISIBLE : View.GONE); stopButton.setEnabled((activeJob != null || pendingSubmission != null) && !submitting);
@@ -797,6 +823,7 @@ public final class MainActivity extends Activity {
     }
 
     private void send() {
+        if (sites != null && sites.isBusy()) { notice("Open Sites to finish, stop or check the current website task. Your message is kept."); return; }
         if (client == null) { showConnect(null); return; }
         if (submitting || (working && pendingSubmission == null)) return;
         if (pendingSubmission == null && (!laptopReachable || !engineReady)) { offerQueue(); return; }
@@ -972,6 +999,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showHistory() {
+        if (sites != null) sites.hide();
         conversationLoadSerial++;
         page = "history"; content.removeAllViews(); updateNavigation();
         ScrollView scroll = new ScrollView(this); LinearLayout list = vertical(); list.setPadding(dp(20), dp(20), dp(20), dp(20)); scroll.addView(list);
@@ -1072,6 +1100,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showConnect(String initialCode) {
+        if (sites != null) sites.hide();
         conversationLoadSerial++;
         page = "connect"; connectionPageState = null; connectionPageDetail = null; content.removeAllViews(); updateNavigation();
         ScrollView scroll = new ScrollView(this); scroll.setClipToPadding(false);
@@ -1093,12 +1122,14 @@ public final class MainActivity extends Activity {
             paired.addView(button("Find laptop on Wi-Fi", false, view -> findLaptop(true)));
             paired.addView(text("Finds your saved laptop on the current Wi-Fi and verifies its existing identity. No messages are sent automatically.", 12, muted));
             paired.addView(quietButton("Forget this laptop", view -> {
-                if (working) { notice("Stop the current response before forgetting this laptop."); return; }
+                if (working || sites != null && sites.isBusy()) { notice("Finish or stop current Chat, Work and Sites tasks before forgetting this laptop."); return; }
                 new AlertDialog.Builder(this).setTitle("Forget this laptop?").setMessage("This removes its phone cache, drafts and queued messages. Your saved chats stay on the laptop.")
                     .setNegativeButton("Keep laptop", null).setPositiveButton("Forget", (dialog, which) -> {
                         if (client != null) client.close(); client = null; checkingConnection = false; pairing = null; pendingSubmission = null; activeJob = null;
+                        if (sites != null) sites.close();
                         PairingStore.clear(this); NaadanWidgetProvider.updateAll(this); status = "Connect your laptop"; model = "Local AI on your laptop";
                         try { offline = new OfflineStore(this); savingProblem = false; } catch (IOException error) { offline = null; savingProblem = true; }
+                        initializeSites();
                         draft = ""; messages.clear(); conversationId = 0; cacheReadOnly = false;
                         answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
                         laptopReachable = false; renderPhoneState(); showConnect(null);
@@ -1135,13 +1166,18 @@ public final class MainActivity extends Activity {
                 PairingStore.Pairing startedWith = pairing;
                 resultLabel.setText("Connecting securely to your laptop…"); resultLabel.setTextColor(muted); view.setEnabled(false);
                 boolean changedLaptop = pairing != null && !pairing.fingerprint.equals(candidate.fingerprint);
+                if (changedLaptop && sites != null && sites.isBusy()) {
+                    next.close(); view.setEnabled(true); resultLabel.setText("Finish, stop or check the Sites task before changing laptops."); return;
+                }
                 Runnable connectNow = () -> network.execute(() -> {
                     try { JSONObject info = next.request("GET", "/v1/status", null); ui(() -> {
                         if (pairing != startedWith) { next.close(); view.setEnabled(true); return; }
                         try { PairingStore.save(this, candidate); }
                         catch (IOException error) { next.close(); view.setEnabled(true); resultLabel.setText(error.getMessage()); return; }
+                        if (changedLaptop && sites != null) sites.close();
                         if (changedLaptop && offline != null) offline.clear();
                         if (client != null) client.close(); pairing = candidate; client = next; checkingConnection = false; code.setText("");
+                        if (changedLaptop) initializeSites();
                         pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
                         answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
                         if (changedLaptop) draft = "";

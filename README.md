@@ -6,11 +6,19 @@ A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop 
 
 ## Start on this laptop
 
-Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.3.1 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. This machine uses `127.0.0.1:11435`; the usual default is port 11434.
+Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.4.0 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. This machine uses `127.0.0.1:11435`; the usual default is port 11434.
 
 The [daily-use guide](docs/DAILY-RELIABILITY.md) covers drafts, task recovery, backups, trusted phone reconnection, saved connections and verified updates. The [teaching guide](docs/TEACHING-STYLE.md) describes the shared laptop/phone explanation styles. Active chat data is stored in the current user's local app-data folder; the original source-folder database is retained after migration. Optional image, browser and website-validation toolchains remain separate from the bundled Chat/Work runtime.
 
 The [1.3.1 UI release report](artifacts/UI-POLISH-RELEASE.md) records the compact layouts, verified builds and remaining acceptance limits. The [1.3.0 report](artifacts/USABILITY-RELEASE.md) retains the local-model quality evaluation.
+
+## Sites
+
+Open **Sites** on the laptop, or choose **Sites** from the phone menu. Describe a website or a small browser tool, then create it and request changes within the same project. Saved versions have a preview, check results, ZIP export and reversible version restore. Creation, revisions and Chat/Work share one task slot. Existing chats remain separate.
+
+Sites builds local HTML, CSS and JavaScript with the downloaded models. Checked versions must pass the real local file, code and browser checks, including desktop and phone layouts. A failed or stopped build keeps its request and draft files without replacing the last checked version. The phone uses the paired laptop for generation; its visual preview disables JavaScript, so interactive testing happens on the laptop. Public hosting, domains, accounts, databases and payment processing are separate capabilities and are not supplied by this local builder. ZIP export includes only the three website files.
+
+Website validation requires the existing optional Node.js and Python/browser tools. Missing tools produce a retained-draft failure with setup guidance. See the [Sites release report](artifacts/SITES-RELEASE.md) for verification and remaining limits, and the [local API contract](docs/SITES-API.md) for the phone integration.
 
 If Ollama is already running, its environment cannot be changed by the app. Set `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_NO_CLOUD=1` in the server's environment and restart it to enforce those limits at the server too. Within naadan.ai, a shared GPU lease serializes all model requests, unloads other Ollama models before switching, and verifies Ollama releases the GPU before starting image inference. Other programs using the GPU are outside this application's control.
 

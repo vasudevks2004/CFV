@@ -4,7 +4,7 @@ The Android companion provides Chat, Work, cached conversation history, confirme
 
 ## Update, connect and pair
 
-The update is **1.3.1, version code 6**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
+The update is **1.4.0, version code 7**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
 
 1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
 2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
@@ -15,6 +15,14 @@ The update is **1.3.1, version code 6**, using the existing local release signin
 Pairing survives ordinary restarts and changing laptop addresses on the same Windows account. Once enabled, phone access restarts with naadan.ai. Foreground phone discovery checks the saved port only and verifies the exact trusted TLS pin before sending a token or saving a new address. **Find trusted laptop** performs a bounded wider search. A different Wi-Fi subnet can require a new scoped Windows rule. **Pause phone access** retains trust and prevents automatic activation; choose **Connect phone → Prepare connection** to enable it again.
 
 Use **Advanced connection options → Forget paired phones…** to deliberately replace the pairing identity. A port change requires an updated connection URL. If Windows cannot unlock the protected identity, or its certificate expires, follow the reset instruction and pair again. Discovery does not bypass identity checks.
+
+## Website projects on your phone
+
+Open **⋯ → Sites · build a website** to create a project, describe revisions, inspect saved versions or restore a previous version. Generation and checks run on your laptop; real task events and **Stop** appear on the phone. Chat, Work and Sites protect each other's active tasks. Website title and revision drafts are saved in the phone's encrypted storage, separately from chat drafts. A connection interruption retains the same request identity for **Retry safely**; reopening never automatically sends an unconfirmed request.
+
+An accepted build keeps its complete request encrypted until the laptop confirms a durable result. If it fails or stops, **Describe changes** restores the request when that draft is empty. A later draft stays intact, with **Recover build request** offering the earlier text for copying. **Latest build checks** shows actual check outcomes. If the laptop cannot save its final task report, Sites shows **saving** and its storage warning, keeps new tasks blocked, and offers **Check progress** without presenting an already completed task as stoppable.
+
+**Preview** is a visual-only, offline phone view: scripts are disabled, external requests/navigation/downloads are blocked, and the preview never receives connection credentials. Test interactive behavior on the laptop. All three source files, including unchanged JavaScript, remain in **Save ZIP…**. Android asks where to save the checked export; saving a ZIP does not publish it.
 
 ## Offline drafts and learning
 

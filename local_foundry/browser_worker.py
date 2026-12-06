@@ -1,4 +1,4 @@
-"""Spawned under a Job Object; all external browser traffic is aborted."""
+"""Spawned under a Job Object; browser HTTP requests are limited to the preview origin."""
 import json
 import sys
 from pathlib import Path
@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 
 def audit(spec: dict) -> dict:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright, ViewportSize
     errors: list[str] = []
     def error(message):
         if len(errors) < 100:
@@ -14,7 +14,13 @@ def audit(spec: dict) -> dict:
     origin = urlsplit(spec["url"])
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
-        context = browser.new_context(service_workers="block")
+        viewport = spec.get('viewport', {'width': 1280, 'height': 720})
+        if (not isinstance(viewport, dict) or set(viewport) != {'width', 'height'}
+                or type(viewport['width']) is not int or type(viewport['height']) is not int
+                or not 320 <= viewport['width'] <= 1920 or not 400 <= viewport['height'] <= 1400):
+            raise ValueError('Invalid website preview dimensions')
+        size: ViewportSize = {'width': viewport['width'], 'height': viewport['height']}
+        context = browser.new_context(service_workers="block", viewport=size)
         def route(request_route):
             target = urlsplit(request_route.request.url)
             if (target.scheme, target.netloc) == (origin.scheme, origin.netloc):

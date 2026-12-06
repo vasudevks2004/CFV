@@ -34,6 +34,12 @@ public final class BridgeClient implements AutoCloseable {
     private final int connectTimeout, readTimeout;
     private final Set<HttpsURLConnection> active = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
+    private static final String SITE_UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    static boolean supportedPath(String path) {
+        return path != null && (path.matches("/v1/(status|preferences|conversations(/[1-9][0-9]*(/preferences)?)?|chat|jobs/[a-fA-F0-9-]+(/stop)?)")
+                || path.matches("/v1/sites(/" + SITE_UUID + "(/revisions|/restore|/(bundle|export)|/versions/" + SITE_UUID + "/(bundle|export))?)?")
+                || path.matches("/v1/site-jobs/" + SITE_UUID + "(/cancel)?"));
+    }
 
     public BridgeClient(PairingStore.Pairing pairing) throws IOException {
         this(pairing, null, 4000, 8000);
@@ -79,7 +85,7 @@ public final class BridgeClient implements AutoCloseable {
 
     public JSONObject request(String method, String path, JSONObject body) throws IOException {
         if (closed) throw new IOException("The laptop connection is closed.");
-        if (!path.matches("/v1/(status|preferences|conversations(/[1-9][0-9]*(/preferences)?)?|chat|jobs/[a-fA-F0-9-]+(/stop)?)")) {
+        if (!supportedPath(path)) {
             throw new IOException("Unsupported phone request.");
         }
         HttpsURLConnection connection = null;
@@ -96,7 +102,7 @@ public final class BridgeClient implements AutoCloseable {
             connection.setUseCaches(false);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "naadan.ai Android/1.3");
+            connection.setRequestProperty("User-Agent", "naadan.ai Android/1.4");
             // HttpsURLConnection performs the pinned TLS handshake before transmitting headers.
             connection.setRequestProperty("Authorization", "Bearer " + pairing.token);
             if (body != null) {

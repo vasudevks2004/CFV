@@ -13,7 +13,7 @@ import sys
 import time
 from uuid import uuid4
 
-from PySide6.QtCore import Qt, QThread, QTimer, Signal, QObject, QSize, QUrl
+from PySide6.QtCore import Qt, QThread, QTimer, Signal, QObject, QSize, QUrl, QSaveFile, QIODevice
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QColorDialog, QComboBox, QFormLayout,
@@ -35,7 +35,7 @@ from local_foundry.mobile_setup import MobileSetup
 from local_foundry.ollama import Ollama
 from local_foundry.plugins import PluginManager
 from local_foundry.plugins_ui import PluginPage
-from local_foundry.security import Approvals, FolderPolicy
+from local_foundry.security import Approvals, FolderPolicy, PolicyError
 from local_foundry.data_recovery import open_store
 from local_foundry.telemetry import sample
 from local_foundry.theme import ASSETS, TOKENS, icon, load_fonts, stylesheet
@@ -50,6 +50,8 @@ from local_foundry.teaching import STYLE_LABELS, normalize_style, build_chat_mes
 from local_foundry.answer_preferences import get_preferences, set_preferences, prepare_chat, finish_chat_answer, QUESTION_TEXT
 from local_foundry.preferences_ui import AnswerPreferencesDialog, PreferenceQuestion, STYLE_NAMES
 from local_foundry.work_ui import WorkStatusPanel
+from local_foundry.sites_ui import SitesPage
+from local_foundry.webcheck import Preview
 
 if TYPE_CHECKING:
     from local_foundry.diagrams import DiagramPanel
@@ -174,6 +176,12 @@ class Window(QMainWindow):
         self.recipe_steps: deque = deque()
         self.recipe_mode = False
         self.closing = False
+        self._sites_preview: Preview | None = None
+        self._sites_pending_drafts: dict[str, str] = {}
+        self._sites_record: dict | None = None
+        self._sites_event_keys: set[str] = set()
+        self._sites_event_job = ''
+        self._sites_image_key: tuple | None = None
         self.signals = Signals()
         self.signals.network.connect(self.network_status)
         self.signals.recipe.connect(self.recipe_due)
@@ -240,6 +248,7 @@ class Window(QMainWindow):
         QTimer.singleShot(150, self.poll_telemetry)
         QTimer.singleShot(200, self.restore_phone_access)
         QTimer.singleShot(0, self.restore_current_draft)
+        QTimer.singleShot(0, self.refresh_sites)
         if background:
             QTimer.singleShot(500, self.check_health)
             QTimer.singleShot(1500, self.automatic_backup)
@@ -279,19 +288,20 @@ class Window(QMainWindow):
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         names = [("Chat", "message-square"), ("Work", "folder-code"), ("Images", "image"),
-                 ("Memory", "brain"), ("Recipes", "sparkles"), ("Plugins", "plug"), ("Settings", "settings")]
+                 ("Memory", "brain"), ("Recipes", "sparkles"), ("Plugins", "plug"), ("Settings", "settings"),
+                 ("Sites", "folder-code")]
         for name, _ in names:
             item = QListWidgetItem(name)
             item.setSizeHint(QSize(180, 36))
             self.nav.addItem(item)
         self.nav.currentRowChanged.connect(self.navigate)
         self.nav.itemClicked.connect(lambda item: self.navigate(self.nav.row(item)))
-        for index in range(2, self.nav.count()):
+        for index in range(2, 7):
             self.nav.item(index).setHidden(True)
-        self.nav.setFixedHeight(78)
+        self.nav.setFixedHeight(116)
         side.addWidget(self.nav)
         tools_menu = QMenu(self)
-        for index in range(2, self.nav.count()):
+        for index in range(2, 7):
             action = tools_menu.addAction(self.nav.item(index).text())
             action.triggered.connect(lambda checked=False, value=index: self.nav.setCurrentRow(value))
         self.tools_button = button("Tools && settings", lambda: None, "ghost")
@@ -368,7 +378,7 @@ class Window(QMainWindow):
         main.addWidget(header_frame)
         self.pages = QStackedWidget()
         for page in [self.chat_page(), self.workspace_page(), self.image_page(), self.memory_page(),
-                     self.recipes_page(), self.plugins_panel(), self.settings_page()]:
+                     self.recipes_page(), self.plugins_panel(), self.settings_page(), self.sites_panel()]:
             page_layout = page.layout()
             if page_layout:
                 page_layout.setContentsMargins(28, 22, 28, 22)
@@ -597,6 +607,177 @@ class Window(QMainWindow):
         self.plugins_page = PluginPage(self.plugins, self.start_job)
         self.plugins_page.context_ready.connect(self.attach_plugin_context)
         return self.plugins_page
+
+    def sites_panel(self) -> QWidget:
+        self.sites_page = SitesPage()
+        for row in self.store.rows("SELECT key,value FROM settings WHERE key LIKE 'sites_draft:%'"):
+            try:
+                value = json.loads(row['value'])
+                if isinstance(value, str):
+                    self.sites_page.set_draft(row['key'].removeprefix('sites_draft:'), value)
+            except (ValueError, TypeError, RecursionError):
+                continue
+        title = self.store.setting('sites_new_title', '')
+        if isinstance(title, str):
+            self.sites_page.name.setText(title)
+        self.sites_page.draft_changed.connect(
+            lambda identifier, text: self.queue_sites_setting('sites_draft:' + identifier, text))
+        self.sites_page.name.textChanged.connect(
+            lambda text: self.queue_sites_setting('sites_new_title', text))
+        self.sites_page.create_requested.connect(self.create_site)
+        self.sites_page.revise_requested.connect(self.revise_site)
+        self.sites_page.open_requested.connect(self.open_site)
+        self.sites_page.preview_requested.connect(self.preview_site)
+        self.sites_page.export_requested.connect(self.export_site)
+        self.sites_page.restore_requested.connect(self.restore_site)
+        self.sites_page.stop_requested.connect(self.stop_task)
+        self.sites_page.viewport_changed.connect(lambda _width: self.refresh_site_image())
+        self.sites_page.version_picker.currentIndexChanged.connect(lambda _index: self.refresh_site_image())
+        return self.sites_page
+
+    def queue_sites_setting(self, key: str, text: str) -> None:
+        self._sites_pending_drafts[key] = text
+        self.save_sites_drafts()
+
+    def save_sites_drafts(self) -> bool:
+        for key, text in list(self._sites_pending_drafts.items()):
+            try:
+                self.store.set_setting(key, text)
+            except (sqlite3.Error, OSError):
+                self.sites_page.show_error('Your Sites draft is still here but could not be saved. '
+                                           'Keep this window open and check free disk space.')
+                return False
+            self._sites_pending_drafts.pop(key, None)
+        return True
+
+    def create_site(self, title: str, prompt: str) -> None:
+        if self.is_busy() or not self.save_sites_drafts():
+            self.sites_page.submission_failed('Finish the active task and save your draft before building a site.')
+            return
+        try:
+            job = self.mobile.sites.submit({'title': title, 'prompt': prompt, 'request_id': str(uuid4())})
+            self.open_site(job['site_id'])
+            self.refresh_phone()
+        except (ValueError, RuntimeError, OSError, sqlite3.Error, PolicyError) as exc:
+            self.sites_page.submission_failed(str(exc))
+
+    def revise_site(self, identifier: str, prompt: str) -> None:
+        if self.is_busy() or not self.save_sites_drafts():
+            self.sites_page.submission_failed('Finish the active task and save your draft before applying changes.')
+            return
+        try:
+            self.mobile.sites.submit({'prompt': prompt, 'request_id': str(uuid4())}, site_id=identifier)
+            self.refresh_phone()
+        except (ValueError, LookupError, RuntimeError, OSError, sqlite3.Error, PolicyError) as exc:
+            self.sites_page.submission_failed(str(exc))
+
+    def open_site(self, identifier: str) -> None:
+        try:
+            record = self.mobile.sites.library.get_site(identifier)
+            self.sites_page.set_site(record)
+            self._sites_record = record
+            self._sites_event_job = ''
+            self._sites_image_key = None
+            self.refresh_sites()
+        except (ValueError, LookupError, RuntimeError, OSError, PolicyError) as exc:
+            self.sites_page.show_error(str(exc))
+
+    def refresh_sites(self) -> None:
+        if self.closing or not hasattr(self, 'sites_page'):
+            return
+        try:
+            self.sites_page.set_sites(self.mobile.sites.library.list_sites())
+            identifier = self.sites_page.site_id
+            if identifier:
+                record = self.mobile.sites.library.get_site(identifier)
+                if record != self._sites_record:
+                    self.sites_page.set_site(record)
+                    self._sites_record = record
+                job = self.mobile.sites.latest_job(identifier)
+                if job:
+                    if self._sites_event_job != job['id']:
+                        self._sites_event_job = job['id']
+                        self._sites_event_keys.clear()
+                        self.sites_page.activity.clear()
+                    for entry in job.get('events', []):
+                        key = json.dumps(entry, sort_keys=True)
+                        if key not in self._sites_event_keys:
+                            self._sites_event_keys.add(key)
+                            self.sites_page.show_event({**entry, 'site_id': identifier})
+                    if job.get('error') or job.get('storage_warning'):
+                        self.sites_page.show_error(job.get('storage_warning') or job['error'])
+            else:
+                self._sites_record = None
+            busy = bool(self.worker and self.worker.isRunning()) or self.mobile.is_busy()
+            self.sites_page.set_busy(busy)
+            if identifier and job and job.get('persistence_pending') and job.get('state') != 'working':
+                self.sites_page.stop_button.setEnabled(False)
+                self.sites_page.state.setText('Saving site status…')
+            self.refresh_site_image()
+            if self._sites_pending_drafts:
+                self.save_sites_drafts()
+        except (ValueError, LookupError, RuntimeError, OSError, sqlite3.Error, PolicyError) as exc:
+            self.sites_page.show_error(str(exc))
+
+    def refresh_site_image(self) -> None:
+        identifier = self.sites_page.site_id
+        version = self.sites_page.selected_version_id()
+        width = self.sites_page.viewport_width
+        key = (identifier, version, width)
+        if key == self._sites_image_key:
+            return
+        self._sites_image_key = key
+        if not identifier or not version:
+            return
+        try:
+            path = self.mobile.sites.library.preview_image(identifier, version, viewport_width=width)
+            if path:
+                self.sites_page.set_preview_image(path, width)
+            else:
+                self.sites_page.show_preview_unavailable('No saved screenshot for this size · use Open preview')
+        except (ValueError, LookupError, RuntimeError, OSError, PolicyError) as exc:
+            self.sites_page.show_preview_unavailable('Screenshot unavailable · use Open preview')
+            self.sites_page.show_error(str(exc))
+
+    def preview_site(self, identifier: str, version: str = '') -> None:
+        try:
+            folder = self.mobile.sites.library.version_folder(identifier, version or None)
+            preview = Preview(folder, public_files={'index.html', 'style.css', 'app.js'})
+            if self._sites_preview is not None:
+                self._sites_preview.close()
+            self._sites_preview = preview
+            self.sites_page.set_preview(preview.url)
+            if not QDesktopServices.openUrl(QUrl(preview.url)):
+                self.sites_page.show_error('The browser could not open this local preview. Try Open preview again.')
+        except (ValueError, LookupError, RuntimeError, OSError, PolicyError) as exc:
+            self.sites_page.show_error(str(exc))
+
+    def export_site(self, identifier: str, version: str = '') -> None:
+        try:
+            data = self.mobile.sites.library.export_zip(identifier, version or None)
+            filename, _ = QFileDialog.getSaveFileName(self, 'Export site files',
+                str(Path.home() / ('naadan-site-' + identifier[:8] + '.zip')), 'ZIP archive (*.zip)')
+            if not filename:
+                return
+            output = QSaveFile(filename)
+            if (not output.open(QIODevice.OpenModeFlag.WriteOnly)
+                    or output.write(data) != len(data) or not output.commit()):
+                output.cancelWriting()
+                raise OSError('The export could not be saved. Choose a writable folder with enough free space.')
+            self.statusBar().showMessage('Site files exported. Public hosting can be connected separately.', 10000)
+        except (ValueError, LookupError, RuntimeError, OSError, PolicyError) as exc:
+            self.sites_page.show_error(str(exc))
+
+    def restore_site(self, identifier: str, version: str) -> None:
+        if self.is_busy():
+            return
+        try:
+            with self.mobile.desktop_guard():
+                self.mobile.sites.library.restore_version(identifier, version)
+            self.refresh_sites()
+            self.statusBar().showMessage('Saved version restored. Every version and your unsent request were kept.', 8000)
+        except (ValueError, LookupError, RuntimeError, OSError, PolicyError) as exc:
+            self.sites_page.show_error(str(exc))
 
     def attach_plugin_context(self, provider: str, account: str, text: str) -> None:
         if self.is_busy():
@@ -864,7 +1045,7 @@ class Window(QMainWindow):
         if mode not in {'dark', 'light'}:
             mode = 'dark'
         self.setStyleSheet(stylesheet(mode, self.store.setting("accent")))
-        for index, name in enumerate(["message-square", "folder-code", "image", "brain", "sparkles", "plug", "settings"]):
+        for index, name in enumerate(["message-square", "folder-code", "image", "brain", "sparkles", "plug", "settings", "folder-code"]):
             self.nav.item(index).setIcon(icon(name, TOKENS[mode]["muted"]))
         self.new_chat_button.setIcon(icon("message-square", TOKENS[mode]["text"]))
         for suggestion, name in zip(self.suggestion_buttons, ["folder-code", "sparkles", "brain"]):
@@ -877,6 +1058,8 @@ class Window(QMainWindow):
         self.page_title.setText(self.nav.item(index).text())
         self.conversation_title.setVisible(index < 2)
         self.delete_chat_button.setVisible(index < 2 and self.conversation_id is not None)
+        if index == 7:
+            self.refresh_sites()
 
     def show_workspace(self) -> None:
         self.nav.setCurrentRow(1)
@@ -896,8 +1079,17 @@ class Window(QMainWindow):
             self.apply_theme()
 
     def select_model(self, value: str) -> None:
-        self.config.model = value
-        self.store.set_setting("model", value)
+        try:
+            with self.mobile.desktop_guard():
+                if self.worker and self.worker.isRunning():
+                    raise RuntimeError('Finish or stop the active task before changing its model.')
+                self.store.set_setting("model", value)
+                self.config.model = value
+        except (RuntimeError, sqlite3.Error, OSError):
+            self.model.blockSignals(True)
+            self.model.setCurrentText(self.config.model)
+            self.model.blockSignals(False)
+            self.statusBar().showMessage('Finish or stop the active task before changing its model.', 5000)
 
     def save_settings(self) -> None:
         if self.is_busy():
@@ -1427,16 +1619,21 @@ class Window(QMainWindow):
             self.new_chat()
         desktop_busy = bool(self.worker and self.worker.isRunning())
         phone_busy = self.mobile.is_busy()
+        sites_busy = self.mobile.sites.is_busy()
+        site_job = self.mobile.sites.latest_job() if sites_busy else None
+        saving_site = bool(site_job and site_job.get('persistence_pending') and site_job.get('state') != 'working')
+        self.refresh_sites()
         if not desktop_busy:
-            self.stop.setEnabled(phone_busy)
+            self.stop.setEnabled(phone_busy and not saving_site)
             self.stop.setVisible(phone_busy)
             self.send_button.setEnabled(not phone_busy)
             self.model.setEnabled(not phone_busy)
             self.plugins_page.set_busy(phone_busy)
-            self.task_status.setText("Phone response…" if phone_busy else "Ready")
+            self.task_status.setText('Saving site status…' if saving_site else 'Building site…' if sites_busy
+                                     else "Phone response…" if phone_busy else "Ready")
         if phone_busy:
             QTimer.singleShot(250, self.refresh_phone)
-        elif not desktop_busy:
+        elif not desktop_busy and self.nav.currentRow() < 2:
             self.refresh_answer_style()
 
     def notify(self, text: str) -> None:
@@ -1466,6 +1663,7 @@ class Window(QMainWindow):
                 self.send_button.setEnabled(False)
                 self.model.setEnabled(False)
                 self.plugins_page.set_busy(True)
+                self.sites_page.set_busy(True)
                 self._job_serial += 1
                 self.worker.start()
         except RuntimeError as exc:
@@ -1539,6 +1737,7 @@ class Window(QMainWindow):
         self.send_button.setEnabled(True)
         self.model.setEnabled(True)
         self.plugins_page.set_busy(False)
+        self.refresh_sites()
         self.active_message = None
         self.partial = ""
         self.refresh_history()
@@ -2101,12 +2300,17 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         draft_saved = self.save_current_draft() if not self._discard_unsaved else True
+        sites_saved = self.save_sites_drafts()
         if (self.background_enabled and self.tray is not None and not self.force_quit
                 and self.store.setting('background_enabled', True)):
             self.hide()
             event.ignore()
             self.tray.showMessage('naadan.ai is still running', 'Phone access stays available. Use the tray menu to quit.',
                                   QSystemTrayIcon.MessageIcon.Information, 3000)
+            return
+        if not sites_saved:
+            event.ignore()
+            self.statusBar().showMessage('Your Sites draft is not saved yet. Keep this window open and check free disk space.', 15000)
             return
         if not self._discard_unsaved and (not draft_saved or not self.retry_unsaved_response()):
             event.ignore()
@@ -2142,6 +2346,9 @@ class Window(QMainWindow):
         self.monitor_timer.stop()
         self.recipes.close()
         self.workflow.close_preview()
+        if self._sites_preview is not None:
+            self._sites_preview.close()
+            self._sites_preview = None
         self.plugins.close()
         self.api.client.close()
         for thread in self._maintenance_threads:

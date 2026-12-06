@@ -1,0 +1,8 @@
+{
+  "kind": "actual_local_model_failed_draft",
+  "files": {
+    "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Mallow Bakery</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n    <main id=\"main-content\">\n        <h1>Mallow Bakery</h1>\n        <div class=\"intro-text\">\n            Welcome to Mallow Bakery! We specialize in delicious and warm treats.\n        </div>\n        <div id=\"special-container\" style=\"display: none;\">\n            Today: cinnamon rolls\n        </div>\n        <button type=\"button\" id=\"show-special\">Show special</button>\n    </main>\n    <script src=\"app.js\"></script>\n</body>\n</html>",
+    "style.css": "body {\n    background-color: #fffdf7;\n    font-family: Arial, sans-serif;\n    margin: 0;\n    padding: 0;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    height: 100vh;\n}\n\n#main-content {\n    text-align: center;\n}\n\nh1 {\n    color: #333;\n}\n\n.intro-text {\n    color: #666;\n    margin: 20px 0;\n}\n\n#special-container {\n    color: #333;\n    margin: 20px 0;\n}\n\nbutton {\n    padding: 10px 20px;\n    font-size: 16px;\n    cursor: pointer;\n}",
+    "app.js": "document.getElementById('show-special').addEventListener('click', function() {\n    var specialContainer = document.getElementById('special-container');\n    if (specialContainer) {\n        specialContainer.style.display = specialContainer.style.display === 'none' ? 'block' : 'none';\n    }\n});"
+  }
+}

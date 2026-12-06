@@ -1,0 +1,162 @@
+{
+  "version": "1.4.0",
+  "kind": "installed_frozen_sites_real_model_delivery",
+  "profile_isolated": true,
+  "models": [
+    "qwen3.5:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "physical_phone_tested": false,
+  "public_hosting_connected": false,
+  "installed_payload": "1.4.0-bcfd8e8c9f34cf51",
+  "create": {
+    "id": "730cbc32-89d0-4753-9839-4daa4a7ea6f7",
+    "site_id": "5d45659f-7ae9-4bdf-91d3-f4abafe5ed29",
+    "kind": "create",
+    "state": "finished",
+    "message": "Site version saved and checked.",
+    "error": "",
+    "version_id": "978c63fd-3208-4fe4-810a-e7878c92de06",
+    "events": [
+      {
+        "kind": "state",
+        "text": "Planning your website",
+        "state": "working",
+        "timestamp": 1796544733.7088206
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796544733.7244189
+      },
+      {
+        "kind": "spec",
+        "text": "Website plan prepared.",
+        "state": "working",
+        "timestamp": 1796544749.6522467
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 1/5",
+        "state": "working",
+        "timestamp": 1796544749.6557493
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796544772.4094722
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks passed \u00b7 8 of 8 checks passed.",
+        "state": "working",
+        "timestamp": 1796544785.6705215
+      },
+      {
+        "kind": "preview",
+        "text": "http://127.0.0.1:50286",
+        "state": "working",
+        "timestamp": 1796544788.7031126
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796544788.7041087
+      },
+      {
+        "kind": "state",
+        "text": "Website version passed its checks and was saved",
+        "state": "finished",
+        "timestamp": 1796544788.705613
+      }
+    ],
+    "created_at": 1796544733.60739,
+    "updated_at": 1796544788.7100403
+  },
+  "actual_capture_widths": [
+    1280,
+    390
+  ],
+  "revision": {
+    "id": "2242f5a4-b4fb-4c62-875f-9dee6e8dda44",
+    "site_id": "5d45659f-7ae9-4bdf-91d3-f4abafe5ed29",
+    "kind": "revise",
+    "state": "finished",
+    "message": "Site version saved and checked.",
+    "error": "",
+    "version_id": "5ce2e18b-2114-420f-9646-a5cbc39c6d92",
+    "events": [
+      {
+        "kind": "state",
+        "text": "Planning your website",
+        "state": "working",
+        "timestamp": 1796544789.2866228
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796544789.3058574
+      },
+      {
+        "kind": "spec",
+        "text": "Website plan prepared.",
+        "state": "working",
+        "timestamp": 1796544802.2219245
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 1/5",
+        "state": "working",
+        "timestamp": 1796544802.290901
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796544821.5338492
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks passed \u00b7 8 of 8 checks passed.",
+        "state": "working",
+        "timestamp": 1796544832.544051
+      },
+      {
+        "kind": "preview",
+        "text": "http://127.0.0.1:50476",
+        "state": "working",
+        "timestamp": 1796544833.5242114
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796544833.5264714
+      },
+      {
+        "kind": "state",
+        "text": "Website version passed its checks and was saved",
+        "state": "finished",
+        "timestamp": 1796544833.527525
+      }
+    ],
+    "created_at": 1796544789.0738358,
+    "updated_at": 1796544833.5326052
+  },
+  "revision_hours_quality": {
+    "scope": "Generated source text; does not verify visible DOM behavior",
+    "eight_am_present": true,
+    "six_pm_present": true,
+    "passed": true
+  },
+  "real_revision_and_restore_passed": true,
+  "ok": true,
+  "restart_history_preserved": true,
+  "duplicate_requests_prevented": true,
+  "export_digest_verified": true,
+  "chats_untouched": true
+}

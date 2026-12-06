@@ -94,6 +94,20 @@ public final class OfflineStore {
         JSONObject value = data.optJSONObject("draft"); return value == null ? new JSONObject() : value;
     }
 
+    public synchronized JSONObject sitesState() {
+        try { JSONObject value = data.optJSONObject("sites"); return value == null ? new JSONObject() : new JSONObject(value.toString()); }
+        catch (Exception error) { return new JSONObject(); }
+    }
+
+    public synchronized void saveSitesState(JSONObject value) throws IOException {
+        try {
+            if (value.toString().getBytes(StandardCharsets.UTF_8).length > 512000)
+                throw new IOException("Website drafts need less space. Shorten an unsent request before continuing.");
+            JSONObject next = copy(); next.put("sites", new JSONObject(value.toString())); write(next);
+        } catch (IOException error) { throw error; }
+        catch (Exception error) { throw new IOException("The phone could not save website drafts securely."); }
+    }
+
     public synchronized void saveDraft(String text, long conversation, String mode) throws IOException {
         try {
             JSONObject next = copy();

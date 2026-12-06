@@ -1,13 +1,13 @@
 {
-  "version": "1.3.1",
-  "package": "naadan-ai-desktop-1.3.1.zip",
-  "bytes": 307851477,
-  "sha256": "21851eee6c64077815c52a3f5bffbe4115b7e97360284e54e16ff3bb415ef0be",
+  "version": "1.4.0",
+  "package": "naadan-ai-desktop-1.4.0.zip",
+  "bytes": 307942540,
+  "sha256": "a1f717ec3276008ec5935fa21c67ec7b8aae39206bd12ded45b90f94054ed2d7",
   "files": 5353,
   "signature_verified": true,
   "authenticode_signed": false,
   "optional_runtime_bundled": false,
   "build_dependencies_present": true,
-  "inline_visual_modules_present": true,
-  "preference_work_modules_present": true
+  "sites_modules_present": true,
+  "browser_worker_updated": true
 }

@@ -1,0 +1,146 @@
+{
+  "version": "1.4.0",
+  "kind": "installed_frozen_sites_real_model_delivery",
+  "profile_isolated": true,
+  "models": [
+    "qwen3.5:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "physical_phone_tested": false,
+  "public_hosting_connected": false,
+  "create": {
+    "id": "4c1d2002-12c6-4b86-ba8d-364a70bfd821",
+    "site_id": "b01ea07c-3a49-4e5a-93cd-f0d2b7cd9d4a",
+    "kind": "create",
+    "state": "failed",
+    "message": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "error": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "version_id": null,
+    "events": [
+      {
+        "kind": "state",
+        "text": "Planning your website",
+        "state": "working",
+        "timestamp": 1796508776.367077
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796508776.3795743
+      },
+      {
+        "kind": "spec",
+        "text": "Website plan prepared.",
+        "state": "working",
+        "timestamp": 1796508793.5283062
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 1/5",
+        "state": "working",
+        "timestamp": 1796508793.532313
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796508815.11835
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+        "state": "working",
+        "timestamp": 1796508827.0985
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 2/5",
+        "state": "working",
+        "timestamp": 1796508827.1258786
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796508839.261843
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+        "state": "working",
+        "timestamp": 1796508845.7825475
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 3/5",
+        "state": "working",
+        "timestamp": 1796508845.8097253
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796508858.132869
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+        "state": "working",
+        "timestamp": 1796508865.6959295
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 4/5",
+        "state": "working",
+        "timestamp": 1796508866.223832
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796508878.1951244
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+        "state": "working",
+        "timestamp": 1796508883.464959
+      },
+      {
+        "kind": "log",
+        "text": "Writing and checking website version \u00b7 attempt 5/5",
+        "state": "working",
+        "timestamp": 1796508883.5066981
+      },
+      {
+        "kind": "log",
+        "text": "Checking local files, accessibility rules and browser behavior",
+        "state": "working",
+        "timestamp": 1796508896.0892584
+      },
+      {
+        "kind": "tests",
+        "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+        "state": "working",
+        "timestamp": 1796508902.032818
+      },
+      {
+        "kind": "site_status",
+        "text": "Project status updated.",
+        "state": "working",
+        "timestamp": 1796508902.1089625
+      },
+      {
+        "kind": "state",
+        "text": "Build failed; open the project checks for details. Saved versions and draft files were kept.",
+        "state": "failed",
+        "timestamp": 1796508902.11612
+      }
+    ],
+    "created_at": 1796508776.321991,
+    "updated_at": 1796508902.130133
+  },
+  "ok": false,
+  "error": "AssertionError: The site did not pass all checks. Your previous version and new draft were kept."
+}

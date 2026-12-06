@@ -34,6 +34,11 @@ public class MobileReviewInstrumentation extends Instrumentation {
         try {
             Context context = getTargetContext();
             PairingStore.Pairing pairing = PairingStore.parse(arguments.getString("pairing"));
+            if ("true".equals(arguments.getString("sites_only"))) {
+                int siteChecks = new SitesReviewChecks(this, pairing).run();
+                result.putString("stream", "Native Sites checks passed: " + siteChecks + ". Project lifecycle, versions, ZIP, drafts and isolated visual preview verified.");
+                result.putInt("checks", siteChecks); finish(Activity.RESULT_OK, result); return;
+            }
             // Read-only check of a live desktop listener, without touching chats
             // or replacing the emulator's isolated fixture pairing.
             if ("true".equals(arguments.getString("status_only"))) {

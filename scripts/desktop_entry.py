@@ -80,9 +80,20 @@ def main() -> int:
         work.open_button.click()
         work_ok = (work_ok and work.summary.text() == 'Steps completed'
                    and work.open_button.isEnabled() and opened == [True])
-        for widget in (preferences, question, work):
+        from local_foundry.sites import SOURCE_NAMES
+        from local_foundry.sites_ui import SitesPage
+        sites = SitesPage()
+        sites.new_site()
+        sites.name.setText('Desktop self-check')
+        sites.prompt.setPlainText('Create a small local website.')
+        sites_ok = (sites.site_id == '' and sites.prompt.toPlainText() == 'Create a small local website.'
+                    and set(SOURCE_NAMES) == {'index.html', 'style.css', 'app.js'})
+        sites.set_preview('https://example.invalid/')
+        sites_ok = sites_ok and not sites._preview_url
+        sites.show_preview_unavailable('No checked version yet.')
+        for widget in (preferences, question, work, sites):
             widget.deleteLater()
-        result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok and composer_ok,
+        result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok and composer_ok and sites_ok,
                   'frozen': bool(getattr(sys, 'frozen', False)),
                   'qt_version': PySide6.QtCore.qVersion(), 'missing': missing,
                   'qt_platform': application.platformName(), 'brand_icon_loaded': icon_ok,
@@ -90,6 +101,7 @@ def main() -> int:
                   'answer_preference_controls_functional': preference_ok,
                   'work_progress_and_result_controls_functional': work_ok,
                   'compact_expanding_composer_functional': composer_ok,
+                  'sites_controls_and_local_preview_boundary_functional': sites_ok,
                   'trusted_release_key_bytes': len(trusted_public_key()),
                   'optional_image_browser_runtime_bundled': False}
         if '--result' in sys.argv:

@@ -7,7 +7,7 @@ import time
 from local_foundry.config import ROOT
 from local_foundry.events import Cancellation
 from local_foundry.ollama import Ollama
-from local_foundry.processes import run_process
+from local_foundry.processes import run_process, worker_command
 from local_foundry.security import FolderPolicy
 
 IMAGE_MODELS = {"sd-turbo": "stabilityai/sd-turbo", "flux-klein-4bit": "black-forest-labs/FLUX.2-klein-4B",
@@ -21,7 +21,8 @@ def generate(api: Ollama, policy: FolderPolicy, prompt: str, output: Path, cance
     target = policy.path(output)
     if target.exists():
         raise FileExistsError("Choose a new image filename")
-    external = bool(getattr(sys, 'frozen', False) and os.environ.get('NAADAN_TOOL_PYTHON'))
+    command, environment = worker_command('local_foundry.image_worker')
+    external = bool(getattr(sys, 'frozen', False))
     if not external and (importlib.util.find_spec("torch") is None or importlib.util.find_spec("diffusers") is None):
         raise RuntimeError("Image dependencies are missing. Run scripts/setup-images.ps1 first.")
     cache = Path(os.environ.get('NAADAN_MODEL_HOME', str(ROOT / 'models'))) / model
@@ -36,8 +37,8 @@ def generate(api: Ollama, policy: FolderPolicy, prompt: str, output: Path, cance
     spec.write_text(json.dumps(payload), encoding="utf-8")
     started = time.monotonic()
     with api.lease(None, cancel):
-        result = run_process([sys.executable, "-m", "local_foundry.image_worker", str(spec)], ROOT, cancel, 600,
-                             {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+        result = run_process([*command, str(spec)], ROOT, cancel, 600,
+                             {**environment, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
     if result["returncode"]:
         raise RuntimeError(result["output"])
     if not target.is_file():

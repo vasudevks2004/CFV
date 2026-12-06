@@ -1,0 +1,47 @@
+{
+  "version": "1.4.0",
+  "date": "2026-12-06",
+  "python_tests_passed": 512,
+  "python_seconds": 212.86,
+  "ruff_passed": true,
+  "mypy_passed": true,
+  "mypy_source_files": 49,
+  "android_regression_checks": 121,
+  "android_sites_checks": 90,
+  "android_lint_errors": 0,
+  "android_lint_warnings": 48,
+  "frozen_installed_creation_revision_restore_export_restart_passed": true,
+  "real_revision_requested_hours_present": true,
+  "actual_browser_widths": [
+    1280,
+    390
+  ],
+  "desktop_themes": [
+    "dark",
+    "light"
+  ],
+  "desktop_layout_widths": [
+    1360,
+    840
+  ],
+  "android_themes": [
+    "dark",
+    "light"
+  ],
+  "android_sites_widths_dp": [
+    411,
+    320
+  ],
+  "data_preservation_verified": true,
+  "signing_identities_preserved": true,
+  "public_hosting_connected": false,
+  "physical_phone_tested": false,
+  "android_document_picker_write_tested": false,
+  "firewall_changed": false,
+  "final_user_profile_reload_required": true,
+  "evidence_notes": [
+    "Earlier test directories encountered transient filesystem-access failures; the final suite passed in a short isolated local temporary folder.",
+    "An earlier isolated frozen startup timed out. Final installed acceptance passed with an explicit short local profile path.",
+    "The final installed test used real downloaded models and real browser checks, separate from deterministic native Android fixtures."
+  ]
+}

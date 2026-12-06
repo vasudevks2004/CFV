@@ -25,6 +25,8 @@
                 <data android:scheme="naadan" android:host="pair" />
             </intent-filter>
         </activity>
+        <activity android:name=".SitePreviewActivity" android:exported="false" />
+        <activity android:name=".SiteExportActivity" android:exported="false" />
         <receiver android:name=".NaadanWidgetProvider" android:exported="false" android:label="@string/naadan_widget_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/naadan_widget_info" />
