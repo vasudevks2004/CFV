@@ -1,1 +1,1 @@
-Native phone checks passed: 121. TLS, encrypted pairing, work, history, delete and widgets verified.
+Native phone checks passed: 121. TLS, encrypted pairing, work, history, delete and widgets verified.
