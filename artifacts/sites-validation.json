@@ -38,7 +38,7 @@
   "physical_phone_tested": false,
   "android_document_picker_write_tested": false,
   "firewall_changed": false,
-  "final_user_profile_reload_required": true,
+  "final_user_profile_reload_required": false,
   "evidence_notes": [
     "Earlier test directories encountered transient filesystem-access failures; the final suite passed in a short isolated local temporary folder.",
     "An earlier isolated frozen startup timed out. Final installed acceptance passed with an explicit short local profile path.",

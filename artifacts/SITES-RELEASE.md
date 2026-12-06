@@ -50,4 +50,4 @@ Android **1.4.0 (7)** is `dist/naadan-ai-android.apk` (734,570 bytes), SHA-256 `
 
 The final installed trial passed creation, revision, restoration, ZIP integrity, both browser widths, restart persistence and duplicate prevention. The requested 8 AM and 6 PM text was independently found in the saved revision source; browser interaction checks passed separately.
 
-**Current-profile activation still needs the user:** desktop control was stopped, so the existing app was left open. Use **Settings → Quit naadan.ai**, then open the desktop shortcut. Closing its window alone may keep it in the tray. The final payload has already passed independent installed testing.
+The final payload is running in the user profile.

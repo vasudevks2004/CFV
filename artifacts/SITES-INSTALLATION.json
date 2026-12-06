@@ -48,12 +48,12 @@
   },
   "running_user_sessions": [
     {
-      "pid": 41072,
-      "executable": "C:\\Users\\vasud\\AppData\\Local\\Programs\\naadan.ai\\releases\\1.4.0-8859d81d21c0b816\\naadan.ai.exe"
+      "pid": 12316,
+      "executable": "C:\\Users\\vasud\\AppData\\Local\\Programs\\naadan.ai\\releases\\1.4.0-bcfd8e8c9f34cf51\\naadan.ai.exe"
     }
   ],
-  "final_user_profile_version_running": false,
-  "final_user_profile_reload_required": true,
-  "activation_note": "Desktop control was stopped. The existing user session was left intact; use Settings > Quit naadan.ai, then open the desktop shortcut.",
+  "final_user_profile_version_running": true,
+  "final_user_profile_reload_required": false,
+  "activation_note": "Final payload is running in the user profile.",
   "physical_phone_tested": false
 }
