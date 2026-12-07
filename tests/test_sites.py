@@ -115,7 +115,9 @@ def test_failed_edit_keeps_previous_checked_version_and_draft(library, tmp_path,
     try:
         first = service.run(site['id'], 'Build it', Task())
         previous = first['version_id']
-        monkeypatch.setattr(service, 'check', lambda *args: {'passed': False, 'errors': ['Needs repair']})
+        monkeypatch.setattr(service, 'check', lambda *args: {
+            'passed': False, 'reports': {'html_lint': {'passed': False, 'errors': ['Needs repair']}},
+            'errors': ['Needs repair']})
         task = Task()
         result = service.run(site['id'], 'Try a change that does not pass checks.', task)
         assert result['passed'] is False and task.state == State.FAILED
@@ -174,7 +176,7 @@ def test_missing_browser_or_tool_dependency_does_not_spend_model_repair_rounds(l
     service, model = builder(tmp_path, library, monkeypatch)
     monkeypatch.setattr(service, 'check', lambda *args: {'passed': False, 'reports': {
         'browser': {'passed': False, 'errors': [missing]}}})
-    with pytest.raises(RuntimeError, match='optional local browser/Python'):
+    with pytest.raises(RuntimeError, match='local browser tools'):
         service.run(site['id'], 'Keep this request while the tools are repaired.', Task())
     saved = library.get_site(site['id'])
     assert len(model.calls) == 2  # One plan and one generation, no fake source repairs.

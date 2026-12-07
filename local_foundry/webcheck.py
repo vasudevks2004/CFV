@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import unquote, urlsplit
 
-from local_foundry.events import Cancellation
+from local_foundry.events import Cancellation, Cancelled
 from local_foundry.processes import run_process, worker_command
 from local_foundry.config import ROOT
 from local_foundry.security import FolderPolicy, PolicyError
@@ -197,9 +197,21 @@ def browser_check(folder: Path, url: str, checks: list[dict], cancel: Cancellati
     try:
         command, environment = worker_command('local_foundry.browser_worker', str(spec))
     except RuntimeError as exc:
-        return {'passed': False, 'errors': [str(exc)]}
-    result = run_process(command, folder, cancel, 90, environment)
+        return {'passed': False, 'errors': [str(exc)], 'infrastructure_error': 'browser'}
     try:
-        return json.loads(result["output"].strip().splitlines()[-1])
+        result = run_process(command, folder, cancel, 90, environment)
+    except Cancelled:
+        raise
+    except Exception as exc:
+        return {'passed': False, 'errors': [str(exc)], 'infrastructure_error': 'worker'}
+    try:
+        report = json.loads(result["output"].strip().splitlines()[-1])
+        if (not isinstance(report, dict) or type(report.get('passed')) is not bool
+                or not isinstance(report.get('errors'), list)
+                or any(not isinstance(error, str) for error in report['errors'])
+                or (report['passed'] and result.get('returncode') != 0)):
+            raise ValueError('Invalid browser result')
+        return report
     except (ValueError, IndexError):
-        return {"passed": False, "errors": [result["output"] or "Browser worker returned no result"]}
+        return {"passed": False, "errors": [result["output"] or "Browser worker returned no result"],
+                'infrastructure_error': 'worker'}

@@ -21,7 +21,7 @@ def main() -> int:
         environment = os.environ.copy()
         root = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
         environment['PYTHONPATH'] = str(root / 'tool-runtime')
-        process = subprocess.run([runtime, '-m', worker, *sys.argv[3:]], env=environment,
+        process = subprocess.run([runtime, '-B', '-P', '-m', worker, *sys.argv[3:]], env=environment,
                                  creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         return process.returncode
     if '--self-check' in sys.argv:
@@ -91,6 +91,13 @@ def main() -> int:
         sites.set_preview('https://example.invalid/')
         sites_ok = sites_ok and not sites._preview_url
         sites.show_preview_unavailable('No checked version yet.')
+        sites.set_readiness(True, False, 'Self-check: website tools need setup')
+        sites_ok = (sites_ok and not sites.submit_button.isEnabled() and sites.prompt.isEnabled()
+                    and sites.image_mode.itemText(0) == 'Fit width'
+                    and sites.image_mode.itemText(1) == 'Actual size'
+                    and sites.detach_gallery() is sites.gallery_widget)
+        from local_foundry.update_activation import UpdateActivationMonitor
+        running_release = UpdateActivationMonitor().running_identity()
         for widget in (preferences, question, work, sites):
             widget.deleteLater()
         result = {'ok': not missing and icon_ok and visual_ok and preference_ok and work_ok and composer_ok and sites_ok,
@@ -102,6 +109,8 @@ def main() -> int:
                   'work_progress_and_result_controls_functional': work_ok,
                   'compact_expanding_composer_functional': composer_ok,
                   'sites_controls_and_local_preview_boundary_functional': sites_ok,
+                  'running_version': running_release.version,
+                  'running_build_id': running_release.build_id,
                   'trusted_release_key_bytes': len(trusted_public_key()),
                   'optional_image_browser_runtime_bundled': False}
         if '--result' in sys.argv:

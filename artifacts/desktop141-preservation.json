@@ -1,0 +1,17 @@
+{
+  "conversations": true,
+  "messages": true,
+  "memories": true,
+  "drafts": true,
+  "recipes": true,
+  "settings": true,
+  "phone_jobs": true,
+  "phone_identity": true,
+  "saved_app_connections": true,
+  "saved_projects": true,
+  "desktop_signing": true,
+  "android_signing": true,
+  "existing_backups": true,
+  "ok": true,
+  "scope": "After normal quit, before installation, compared after installation before reopening."
+}

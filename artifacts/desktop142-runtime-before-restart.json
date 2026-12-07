@@ -1,0 +1,116 @@
+{
+  "version": "1.4.2",
+  "installed_payload": "1.4.2-0b00d0d2a6591253",
+  "profile_isolated": true,
+  "physical_phone_tested": false,
+  "application_checks": {
+    "pinned_https_ready": true,
+    "Hello World evaluation_idempotency": true,
+    "Interactive counter evaluation_idempotency": true,
+    "isolated_chat_history_untouched": true,
+    "sites_survive_reconnection": true,
+    "signed_payload_unchanged_after_workers": true
+  },
+  "model_quality": {
+    "hello_world": {
+      "passed": false,
+      "error": "The local AI connection is unavailable. Retry the connection before building."
+    },
+    "interactive_create": {
+      "passed": false,
+      "error": "The local AI connection is unavailable. Retry the connection before building."
+    }
+  },
+  "jobs": {
+    "Hello World evaluation": {
+      "id": "0f61427b-5b99-473a-bfa5-06b7c70ee466",
+      "site_id": "8d60e826-ec34-4e98-893e-55839dbf2391",
+      "kind": "create",
+      "state": "failed",
+      "message": "The local AI connection is unavailable. Retry the connection before building.",
+      "error": "The local AI connection is unavailable. Retry the connection before building.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796583821.5201478
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796583821.5308666
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796583821.5308666
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796583836.6331985
+        },
+        {
+          "kind": "state",
+          "text": "Build failed; open the project checks for details. Saved versions and draft files were kept.",
+          "state": "failed",
+          "timestamp": 1796583836.6331985
+        }
+      ],
+      "created_at": 1796583821.476326,
+      "updated_at": 1796583836.648959
+    },
+    "Interactive counter evaluation": {
+      "id": "c70d09df-1256-4c4e-9983-a371ac615007",
+      "site_id": "ec8242e1-816a-4df8-a5ca-867a09dece25",
+      "kind": "create",
+      "state": "failed",
+      "message": "The local AI connection is unavailable. Retry the connection before building.",
+      "error": "The local AI connection is unavailable. Retry the connection before building.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796583836.9344513
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796583836.9344513
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796583836.9344513
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796583854.7616613
+        },
+        {
+          "kind": "state",
+          "text": "Build failed; open the project checks for details. Saved versions and draft files were kept.",
+          "state": "failed",
+          "timestamp": 1796583854.7616613
+        }
+      ],
+      "created_at": 1796583836.9027886,
+      "updated_at": 1796583854.7616613
+    }
+  },
+  "application_passed": false,
+  "model_quality_passed": null,
+  "model_quality_evaluated": false,
+  "classification": "Local AI runner failed before website source generation; Windows had exhausted available disk-backed memory. This is a runtime failure, not a generated-code quality result."
+}

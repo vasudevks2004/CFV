@@ -1,0 +1,23 @@
+{
+  "profile_isolated": true,
+  "kind": "source_planner_instruction_evaluation",
+  "results": {
+    "create": {
+      "checks_passed": true,
+      "rounds": 2,
+      "independent_dom": {
+        "1280": true,
+        "390": true
+      }
+    },
+    "revise": {
+      "checks_passed": true,
+      "rounds": 1,
+      "independent_dom": {
+        "1280": true,
+        "390": true
+      }
+    }
+  },
+  "passed": true
+}

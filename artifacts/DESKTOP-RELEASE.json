@@ -1,8 +1,8 @@
 {
-  "version": "1.4.0",
-  "package": "naadan-ai-desktop-1.4.0.zip",
-  "bytes": 307942540,
-  "sha256": "a1f717ec3276008ec5935fa21c67ec7b8aae39206bd12ded45b90f94054ed2d7",
+  "version": "1.4.3",
+  "package": "naadan-ai-desktop-1.4.3.zip",
+  "bytes": 307983834,
+  "sha256": "a5e2a9bf421fb7afe0a124e14372853a73407ce7ea24688f97277d0b506f2454",
   "files": 5353,
   "signature_verified": true,
   "authenticode_signed": false,

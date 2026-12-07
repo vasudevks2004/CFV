@@ -1,0 +1,323 @@
+{
+  "version": "1.4.2",
+  "installed_payload": "1.4.2-bc2970cbce1699dd",
+  "profile_isolated": true,
+  "physical_phone_tested": false,
+  "application_checks": {
+    "pinned_https_ready": true,
+    "Hello World evaluation_idempotency": true,
+    "Interactive counter evaluation_idempotency": true,
+    "Counter text revision_idempotency": true,
+    "immutable_version_history": true,
+    "verified_zip_export": true,
+    "restore_previous_version": true,
+    "isolated_chat_history_untouched": true,
+    "sites_survive_reconnection": true,
+    "signed_payload_unchanged_after_workers": true
+  },
+  "model_quality": {
+    "hello_world": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true
+      },
+      "passed": true
+    },
+    "interactive_create": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "passed": true
+    },
+    "revision_preserves_behavior": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "passed": true
+    },
+    "restored_control": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "passed": true
+    }
+  },
+  "jobs": {
+    "Hello World evaluation": {
+      "id": "e6b3bca3-3c8c-4025-9007-bb312494240a",
+      "site_id": "bacf9a0f-f12e-44aa-ab0a-7b0305ba5823",
+      "kind": "create",
+      "state": "finished",
+      "message": "Site version saved and checked.",
+      "error": "",
+      "version_id": "3f0ee197-5ac4-4d0d-b341-3766cefd075e",
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796586847.5755696
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586847.5914438
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796586847.603549
+        },
+        {
+          "kind": "spec",
+          "text": "Website plan prepared.",
+          "state": "working",
+          "timestamp": 1796586865.234428
+        },
+        {
+          "kind": "log",
+          "text": "Writing and checking website version \u00b7 attempt 1/5",
+          "state": "working",
+          "timestamp": 1796586865.2354329
+        },
+        {
+          "kind": "log",
+          "text": "Checking local files, accessibility rules and browser behavior",
+          "state": "working",
+          "timestamp": 1796586886.0844471
+        },
+        {
+          "kind": "tests",
+          "text": "Website checks passed \u00b7 8 of 8 checks passed.",
+          "state": "working",
+          "timestamp": 1796586898.1514716
+        },
+        {
+          "kind": "preview",
+          "text": "http://127.0.0.1:51290",
+          "state": "working",
+          "timestamp": 1796586898.2638614
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586898.2638614
+        },
+        {
+          "kind": "state",
+          "text": "Website version passed its checks and was saved",
+          "state": "finished",
+          "timestamp": 1796586898.2694492
+        }
+      ],
+      "created_at": 1796586847.5313652,
+      "updated_at": 1796586898.2705975
+    },
+    "Interactive counter evaluation": {
+      "id": "48f1904c-9a49-4287-afcc-09b7d4f3f2d4",
+      "site_id": "c7b9ea42-7935-46fe-8a9f-1f6cb3ec5377",
+      "kind": "create",
+      "state": "finished",
+      "message": "Site version saved and checked.",
+      "error": "",
+      "version_id": "9c0901f2-12fe-4c62-b9c8-98fd9fb96d27",
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796586901.312832
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586901.3159392
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796586901.3177502
+        },
+        {
+          "kind": "spec",
+          "text": "Website plan prepared.",
+          "state": "working",
+          "timestamp": 1796586914.4173086
+        },
+        {
+          "kind": "log",
+          "text": "Writing and checking website version \u00b7 attempt 1/5",
+          "state": "working",
+          "timestamp": 1796586914.4183466
+        },
+        {
+          "kind": "log",
+          "text": "Checking local files, accessibility rules and browser behavior",
+          "state": "working",
+          "timestamp": 1796586929.2232459
+        },
+        {
+          "kind": "tests",
+          "text": "Website checks need changes \u00b7 6 of 7 checks passed.",
+          "state": "working",
+          "timestamp": 1796586935.5076473
+        },
+        {
+          "kind": "log",
+          "text": "Writing and checking website version \u00b7 attempt 2/5",
+          "state": "working",
+          "timestamp": 1796586935.5356348
+        },
+        {
+          "kind": "log",
+          "text": "Checking local files, accessibility rules and browser behavior",
+          "state": "working",
+          "timestamp": 1796586944.386661
+        },
+        {
+          "kind": "tests",
+          "text": "Website checks passed \u00b7 8 of 8 checks passed.",
+          "state": "working",
+          "timestamp": 1796586950.2456324
+        },
+        {
+          "kind": "preview",
+          "text": "http://127.0.0.1:61918",
+          "state": "working",
+          "timestamp": 1796586950.3394578
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586950.3419876
+        },
+        {
+          "kind": "state",
+          "text": "Website version passed its checks and was saved",
+          "state": "finished",
+          "timestamp": 1796586950.3419876
+        }
+      ],
+      "created_at": 1796586900.7703786,
+      "updated_at": 1796586950.3434937
+    },
+    "Counter text revision": {
+      "id": "2d2bcd62-1b93-443a-a21a-bc18ea25fad8",
+      "site_id": "c7b9ea42-7935-46fe-8a9f-1f6cb3ec5377",
+      "kind": "revise",
+      "state": "finished",
+      "message": "Site version saved and checked.",
+      "error": "",
+      "version_id": "1b842d40-92af-46ce-8dce-9a7b2cb95711",
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796586953.4235027
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586953.4265995
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796586953.4265995
+        },
+        {
+          "kind": "spec",
+          "text": "Website plan prepared.",
+          "state": "working",
+          "timestamp": 1796586967.3556056
+        },
+        {
+          "kind": "log",
+          "text": "Writing and checking website version \u00b7 attempt 1/5",
+          "state": "working",
+          "timestamp": 1796586967.3561442
+        },
+        {
+          "kind": "log",
+          "text": "Checking local files, accessibility rules and browser behavior",
+          "state": "working",
+          "timestamp": 1796586982.3354654
+        },
+        {
+          "kind": "tests",
+          "text": "Website checks passed \u00b7 8 of 8 checks passed.",
+          "state": "working",
+          "timestamp": 1796586989.2503324
+        },
+        {
+          "kind": "preview",
+          "text": "http://127.0.0.1:51240",
+          "state": "working",
+          "timestamp": 1796586989.3782253
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796586989.3794076
+        },
+        {
+          "kind": "state",
+          "text": "Website version passed its checks and was saved",
+          "state": "finished",
+          "timestamp": 1796586989.3809867
+        }
+      ],
+      "created_at": 1796586953.014782,
+      "updated_at": 1796586989.3814178
+    }
+  },
+  "application_passed": true,
+  "model_quality_passed": true
+}

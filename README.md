@@ -6,7 +6,20 @@ A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop 
 
 ## Start on this laptop
 
-Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.4.0 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. This machine uses `127.0.0.1:11435`; the usual default is port 11434.
+Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.4.3 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. Settings identifies the running version and build; an installed update shows **Update installed — restart to finish**. Restart saves drafts and waits for active work. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. This machine uses `127.0.0.1:11435`; the usual default is port 11434.
+
+## Source checkout
+
+This repository contains the desktop and Android source, tests, bundled offline UI assets and build scripts. Installers, model weights, chats, saved projects, backups, credentials and private signing keys stay outside Git. The checked-in desktop release key is a **public verification key**, not a signing secret.
+
+For development, follow the setup instructions below, then use a separate local profile so the source app does not write to an installed app's chats:
+
+```powershell
+$env:NAADAN_DATA_DIR = Join-Path (Get-Location) '.runtime/dev-profile'
+.venv\Scripts\python.exe -m local_foundry.app
+```
+
+Release builds use the existing maintainer signing identity kept outside the repository. A source checkout cannot sign an official update without that identity; do not replace the trusted verification key to work around a missing private key. See [the desktop build script](scripts/build-desktop.py) and [Android instructions](mobile/README.md).
 
 The [daily-use guide](docs/DAILY-RELIABILITY.md) covers drafts, task recovery, backups, trusted phone reconnection, saved connections and verified updates. The [teaching guide](docs/TEACHING-STYLE.md) describes the shared laptop/phone explanation styles. Active chat data is stored in the current user's local app-data folder; the original source-folder database is retained after migration. Optional image, browser and website-validation toolchains remain separate from the bundled Chat/Work runtime.
 
@@ -17,6 +30,8 @@ The [1.3.1 UI release report](artifacts/UI-POLISH-RELEASE.md) records the compac
 Open **Sites** on the laptop, or choose **Sites** from the phone menu. Describe a website or a small browser tool, then create it and request changes within the same project. Saved versions have a preview, check results, ZIP export and reversible version restore. Creation, revisions and Chat/Work share one task slot. Existing chats remain separate.
 
 Sites builds local HTML, CSS and JavaScript with the downloaded models. Checked versions must pass the real local file, code and browser checks, including desktop and phone layouts. A failed or stopped build keeps its request and draft files without replacing the last checked version. The phone uses the paired laptop for generation; its visual preview disables JavaScript, so interactive testing happens on the laptop. Public hosting, domains, accounts, databases and payment processing are separate capabilities and are not supplied by this local builder. ZIP export includes only the three website files.
+
+The generated asset inventory is limited to `index.html`, `style.css` and `app.js`. Missing photos, resumes and contact details must be clearly labelled placeholders, and unavailable downloads or contact submissions must not be presented as working features. Failed checks explain the missing file or check category; detailed checks remain available in **History & details**.
 
 Website validation requires the existing optional Node.js and Python/browser tools. Missing tools produce a retained-draft failure with setup guidance. See the [Sites release report](artifacts/SITES-RELEASE.md) for verification and remaining limits, and the [local API contract](docs/SITES-API.md) for the phone integration.
 

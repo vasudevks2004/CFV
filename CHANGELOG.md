@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.3 — Desktop Sites recovery
+
+- Clarified the three-file website asset contract during planning, generation and repair; missing assets require honest placeholders.
+- Showed actionable Sites check failures while retaining requests, failed drafts and the previous checked version.
+- Kept unavailable downloads and backend/contact actions from appearing functional.
+
+## 1.4.2 — Desktop reliability and navigation
+
+- Made Sites use the main sidebar for its own project list, with a larger saved preview and grouped history/check controls.
+- Added per-feature readiness, retained-source check retries and draft-only request recovery.
+- Separated model, runtime and worker failures from generated-source repairs.
+- Added running/installed build identities and safe update restart that saves drafts and waits for active tasks.
+- Prevented external workers from writing unsigned bytecode into installed releases.
+- Clarified generated browser checks and preserved existing controls during revisions.
+
 ## Phone, widgets and Chat / Work
 
 - Added a signed native Android companion with encrypted laptop pairing, chat, history, Stop and confirmed chat deletion.

@@ -1,10 +1,14 @@
 """Native Sites controls: explicit actions, durable-draft hooks and truthful previews."""
 from copy import deepcopy
+from datetime import datetime, timezone
 
 import pytest
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from local_foundry.sites_ui import SitesPage
+import local_foundry.sites_ui as sites_ui
+from local_foundry.sites_ui import SitesPage, _local_date
 from local_foundry.theme import load_fonts, stylesheet
 
 
@@ -196,3 +200,275 @@ def test_narrow_workspace_keeps_actions_accessible_without_wide_chrome(page, qtb
     assert page.state.text() == 'Build failed'
     assert '<script>untrusted text</script>' in page.activity.toPlainText()
     assert page.prompt.toPlainText() == 'An unsent change'
+
+
+def test_contextual_gallery_moves_without_losing_drafts(page, qtbot):
+    page.set_sites([site()])
+    page.set_draft('', 'My separate new site draft')
+    host = QWidget()
+    layout = QHBoxLayout(host)
+    gallery = page.detach_gallery()
+    layout.addWidget(gallery)
+    layout.addWidget(page, 1)
+    qtbot.addWidget(host)
+    host.resize(840, 660)
+    host.show()
+    qtbot.wait(30)
+    assert gallery is page.gallery_widget and page.splitter.count() == 1
+    assert page.prompt.toPlainText() == 'My separate new site draft'
+    opened = []
+    page.open_requested.connect(opened.append)
+    page.gallery.setCurrentRow(0)
+    assert opened == ['site-a']
+    page.set_site(site())
+    page.new_site()
+    assert page.prompt.toPlainText() == 'My separate new site draft'
+    # The fixture owns this page; the temporary shell must not destroy it first.
+    page.setParent(None)
+    gallery.setParent(page)
+
+
+def test_readiness_prevents_generation_without_hiding_or_sending_drafts(page):
+    created, retried, setup = [], [], []
+    page.create_requested.connect(lambda *args: created.append(args))
+    page.retry_connection_requested.connect(lambda: retried.append(True))
+    page.setup_tools_requested.connect(lambda: setup.append(True))
+    page.prompt.setPlainText('Keep all of this request')
+    page.set_readiness(generation=False, tools=True, detail='<script>network details</script>')
+    assert not page.submit_button.isEnabled() and page.prompt.isEnabled()
+    assert page.retry_connection_button.isVisible() and not page.setup_tools_button.isVisible()
+    assert '&lt;script' in page.readiness_label.toolTip()
+    page._submit()
+    page.retry_connection_button.click()
+    assert retried == [True] and not created
+    page.set_readiness(generation=True, tools=False)
+    page.setup_tools_button.click()
+    assert setup == [True] and not page.submit_button.isEnabled()
+    page.set_readiness(generation=True, tools=True)
+    assert page.submit_button.isEnabled() and page.prompt.toPlainText() == 'Keep all of this request'
+    assert not created  # Readiness recovery never automatically submits.
+
+
+def test_recovery_is_explicit_and_keeps_last_good_version_and_later_draft(page):
+    record = site(status='failed')
+    record['last_attempt'] = {'status': 'failed', 'error': 'Checks were interrupted.'}
+    page.set_site(record)
+    page.prompt.setPlainText('A later unsent change')
+    checks, recovered, previews = [], [], []
+    page.retry_checks_requested.connect(lambda *args: checks.append(args))
+    page.recover_request_requested.connect(recovered.append)
+    page.preview_requested.connect(lambda *args: previews.append(args))
+    assert page.recovery_actions.isVisible()
+    assert 'previous saved version' in page.next_step.text()
+    page.retry_checks_button.click()
+    page.recover_button.click()
+    page.preview_button.click()
+    assert checks == [('site-a', 'v1')] and recovered == ['site-a']
+    assert previews == [('site-a', 'v1')]
+    assert page.prompt.toPlainText() == 'A later unsent change'
+    page.set_busy(True)
+    assert not page.retry_checks_button.isEnabled() and not page.recover_button.isEnabled()
+
+
+def test_recovery_offers_only_service_confirmed_actions(page):
+    page.set_site(site(status='failed'))
+    page.set_recovery_options(can_retry_checks=False, can_recover_request=True)
+    assert not page.retry_checks_button.isVisible() and not page.retry_checks_button.isEnabled()
+    assert page.recover_button.isVisible() and page.recover_button.isEnabled()
+    page.set_recovery_options(can_retry_checks=False, can_recover_request=False)
+    assert not page.recovery_actions.isVisible()
+
+
+@pytest.mark.parametrize('theme', ['dark', 'light'])
+def test_detached_laptop_workspace_fits_with_recovery_controls(page, qtbot, theme):
+    gallery = page.detach_gallery()
+    qtbot.addWidget(gallery)
+    page.setStyleSheet(stylesheet(theme))
+    page.set_site(site(status='failed'))
+    page.set_readiness(generation=False, tools=False)
+    page.show_error('This request could not finish. Your saved version is kept.')
+    page.resize(552, 552)
+    qtbot.wait(30)
+    assert page.size() == QSize(552, 552)
+    for control in (page.prompt, page.preview_button, page.submit_button, page.image_mode,
+                    page.expand_button, page.retry_checks_button, page.recover_button,
+                    page.retry_connection_button, page.setup_tools_button, page.details_button):
+        origin = control.mapTo(page, control.rect().topLeft())
+        assert 0 <= origin.x() and origin.x()+control.width() <= page.width()
+        assert 0 <= origin.y() and origin.y()+control.height() <= page.height()
+
+
+def test_saved_screenshot_fit_actual_size_and_inert_expansion(page, qtbot, tmp_path):
+    page.set_site(site())
+    image = QImage(1280, 900, QImage.Format.Format_RGB32)
+    image.fill(QColor('#256b62'))
+    capture = tmp_path/'safe.png'
+    assert image.save(str(capture))
+    page.set_preview_image(capture, 1280)
+    qtbot.wait(30)
+    assert 'saved screenshot' in page.preview_caption.text()
+    assert page.expand_button.isEnabled()
+    assert page.preview_image.pixmap().width() < 1280
+    page.image_mode.setCurrentIndex(1)
+    qtbot.wait(30)
+    assert page.preview_image.size() == QSize(1280, 900)
+    assert page.preview_scroll.horizontalScrollBar().maximum() > 0
+    page.expand_button.click()
+    expanded = page._expanded
+    assert expanded is not None and expanded.isVisible()
+    assert 'Saved image only' in expanded.findChildren(sites_ui.QLabel)[1].text()
+    expanded.zoom.setCurrentIndex(1)
+    assert expanded.image.pixmap().size() == image.size()
+    qtbot.keyClick(expanded, Qt.Key.Key_Escape)
+    assert not expanded.isVisible()
+    page.image_mode.setCurrentIndex(0)
+    qtbot.wait(30)
+    assert page.preview_image.pixmap().width() < 1280
+    page.phone_button.click()
+    assert not page.expand_button.isEnabled()  # Never expand a mislabeled desktop image.
+
+
+def test_image_header_bounds_are_checked_before_decoding(page, monkeypatch, tmp_path):
+    capture = tmp_path/'giant.png'
+    capture.write_bytes(b'image header')
+
+    class HugeImage:
+        def __init__(self, _path):
+            pass
+
+        def size(self):
+            return QSize(16000, 16000)
+
+        def read(self):
+            raise AssertionError('Unbounded image must not be decoded')
+
+    monkeypatch.setattr(sites_ui, 'QImageReader', HugeImage)
+    page.set_preview_image(capture)
+    assert page._pixmap is None and 'could not be loaded' in page.problem.text()
+
+
+def test_history_uses_local_readable_dates_and_project_actions_are_grouped(page):
+    page.set_site(site())
+    date = datetime(2026, 12, 5, 10, tzinfo=timezone.utc).astimezone()
+    expected = f'{date.day} {date:%b %Y}'
+    assert expected in _local_date('2026-12-05T10:00:00Z')
+    assert expected in page.versions_list.item(0).text()
+    assert 'T10:' not in page.versions_list.item(0).text()
+    assert not page.export_button.isVisible() and not page.restore_button.isVisible()
+    page.details_button.click()
+    assert page.details_dialog.isVisible()
+    assert page.export_button.isVisible() and page.tabs.count() == 3
+    assert 'Inspect the page' in page.details_dialog.findChildren(sites_ui.QLabel)[0].text()
+
+
+def test_oversized_draft_survives_readiness_recovery_and_details(page):
+    draft = 'Full request ' + 'x' * 9000
+    page.set_draft('site-a', draft)
+    page.set_site(site(status='stopped'))
+    page.set_readiness(generation=False, tools=False)
+    page.details_button.click()
+    page.set_readiness(generation=True, tools=True)
+    page.submit_button.click()
+    assert page.prompt.toPlainText() == draft
+    assert '8,000' in page.problem.text()
+
+
+def test_long_multiline_project_metadata_cannot_crowd_out_composer(page, qtbot):
+    gallery = page.detach_gallery()
+    qtbot.addWidget(gallery)
+    record = site()
+    record['title'] = ('Long title\n' * 30)[:100]
+    record['description'] = 'A detailed project description. ' * 30
+    page.set_site(record)
+    page.resize(552, 552)
+    qtbot.wait(30)
+    assert '\n' not in page.site_title.text()
+    assert page.description.height() <= 38
+    assert page.submit_button.mapTo(page, page.submit_button.rect().bottomRight()).y() < page.height()
+
+
+def test_build_error_explains_actual_missing_portfolio_asset_and_retains_draft(page):
+    record = site(current='', versions=[], status='failed')
+    record['last_attempt'] = {'status': 'failed', 'checks': {
+        'passed': False, 'checks': {'static': False},
+        'errors': ["static: ['Broken link: images/vasudev.jpg']"]}}
+    page.set_site(record)
+    page.prompt.setPlainText('My later unsent revision')
+    page.show_build_error('The repair limit was reached.')
+    text = page.problem.text()
+    assert 'missing local file: images/vasudev.jpg' in text
+    assert 'clearly labelled placeholder' in text
+    assert 'Your request and draft are kept' in text
+    assert 'This draft has not been saved as a checked version' in text
+    assert 'previous checked version' not in text
+    assert 'upload' not in text and 'backend' not in text
+    assert page.prompt.toPlainText() == 'My later unsent revision'
+    assert not page.preview_button.isEnabled()
+    assert page.retry_checks_button.isEnabled() and page.recover_button.isEnabled()
+
+
+def test_build_error_keeps_previous_checked_version_available(page):
+    record = site(status='failed')
+    record['last_attempt'] = {'checks': {'passed': False, 'errors': ['js_types: private checker output']}}
+    page.set_site(record)
+    page.show_build_error('The latest change did not finish.')
+    assert 'JavaScript code error' in page.problem.text()
+    assert 'previous checked version is still available' in page.problem.text()
+    assert 'private checker output' not in page.problem.text()
+    assert page.preview_button.isEnabled() and page.export_button.isEnabled()
+
+
+@pytest.mark.parametrize('attempt', [None, [], 'invalid', {'checks': None},
+    {'checks': {'errors': 'not a list'}}, {'checks': {'errors': [None, 42, {}]}},
+    {'checks': {'errors': ['unknown: C:/private/secrets'] }},
+    {'checks': {'passed': True, 'errors': ["static: ['Broken link: old-photo.jpg']"]}}])
+def test_build_error_uses_public_fallback_for_malformed_or_irrelevant_reports(page, attempt):
+    record = site(status='failed')
+    record['last_attempt'] = attempt
+    page.set_site(record)
+    page.show_build_error('The request could not finish. Please retry.')
+    assert page.problem.text() == 'The request could not finish. Please retry.'
+    assert 'C:/private' not in page.problem.text()
+
+
+def test_build_error_bounds_untrusted_details_and_keeps_markup_inert(page):
+    record = site(current='', versions=[], status='failed')
+    asset = 'images/<b>portrait</b>.jpg'
+    record['last_attempt'] = {'checks': {'errors': [f'static: {["Broken link: " + asset]!r}']}}
+    page.set_site(record)
+    page.show_build_error('The build did not finish.')
+    assert asset in page.problem.text()
+    assert page.problem.textFormat() == Qt.TextFormat.PlainText
+    record['last_attempt'] = {'checks': {'errors': ['css_lint: C:/private/token ' + 'x' * 100000]}}
+    page.set_site(record)
+    page.show_build_error('The build did not finish.')
+    assert 'styles need repair' in page.problem.text()
+    assert 'C:/private' not in page.problem.text() and len(page.problem.text()) < 500
+    page.set_site(None)
+    page.show_build_error('<b>Public fallback</b>')
+    assert page.problem.text() == '<b>Public fallback</b>'
+    assert page.problem.textFormat() == Qt.TextFormat.PlainText
+
+
+@pytest.mark.parametrize('detail', ["static: ['Broken link: C:/private/portrait.jpg']",
+                                   "static: ['Broken link: ../../private/photo.jpg']"])
+def test_build_error_does_not_copy_absolute_or_traversing_asset_paths(page, detail):
+    record = site(status='failed')
+    record['last_attempt'] = {'checks': {'errors': [detail]}}
+    page.set_site(record)
+    page.show_build_error('The build failed.')
+    assert 'not available locally' in page.problem.text()
+    assert 'private' not in page.problem.text()
+
+
+def test_build_error_preserves_runtime_failure_over_stale_check_details(page):
+    record = site(status='failed')
+    record['last_attempt'] = {'checks': {'errors': ["static: ['Broken link: stale.jpg']"]}}
+    page.set_site(record)
+    message = ('Local AI could not load because memory is full. Free model memory or close other heavy tasks, '
+               'then retry. Your request and saved versions are kept.')
+    page.show_build_error(message + '\nDiagnostic: C:/private/trace')
+    assert page.problem.text() == message
+    page.show_error('Website files could not be saved. Check free space and folder access, then retry checks.')
+    assert 'Website files could not be saved' in page.problem.text()
+    assert 'stale.jpg' not in page.problem.text()

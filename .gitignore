@@ -16,3 +16,24 @@ mobile/android/build/
 mobile/android/app/build/
 mobile/android/local.properties
 dist/
+
+# Local credentials and signing identities (the verification key is public).
+.env
+.env.*
+!.env.example
+!.env.template
+*.dpapi
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+!scripts/desktop-release-public.key
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+
+# User-specific recovery material is not application source.
+artifacts/recovery/
+artifacts/VASUDEV-SITE-RECOVERY.json

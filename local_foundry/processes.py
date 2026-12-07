@@ -25,7 +25,7 @@ def worker_command(module: str, *args: str) -> tuple[list[str], dict[str, str]]:
     if module not in _WORKERS:
         raise ValueError('Only the browser and image workers can use the optional runtime.')
     if not getattr(sys, 'frozen', False):
-        return [sys.executable, '-m', module, *args], {}
+        return [sys.executable, '-B', '-m', module, *args], {}
     runtime = Path(os.environ.get('NAADAN_TOOL_PYTHON', ''))
     try:
         valid = (runtime.is_absolute() and runtime.is_file()
@@ -39,9 +39,9 @@ def worker_command(module: str, *args: str) -> tuple[list[str], dict[str, str]]:
     worker = root / 'local_foundry' / (module.rsplit('.', 1)[1] + '.py')
     if not worker.is_file():
         raise RuntimeError(_RUNTIME_HELP + ' The installed worker files are missing; repair the desktop installation.')
-    # -P prevents the generated project's working directory from shadowing the
-    # installed local_foundry package while retaining this fixed PYTHONPATH.
-    return [str(runtime), '-P', '-m', module, *args], {'PYTHONPATH': str(root)}
+    # -P prevents generated code from shadowing the trusted package. -B keeps
+    # workers from adding unsigned bytecode caches to the installed release.
+    return [str(runtime), '-B', '-P', '-m', module, *args], {'PYTHONPATH': str(root)}
 
 
 def run_process(argv: list[str], cwd: Path, cancel: Cancellation, timeout: float = 60,

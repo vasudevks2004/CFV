@@ -49,7 +49,7 @@ def test_source_worker_command_preserves_existing_interpreter_and_import_behavio
     monkeypatch.delattr(sys, 'frozen', raising=False)
     monkeypatch.setenv('NAADAN_TOOL_PYTHON', 'ignored-source-setting')
     command, environment = worker_command('local_foundry.browser_worker', 'request with spaces.json')
-    assert command == [sys.executable, '-m', 'local_foundry.browser_worker', 'request with spaces.json']
+    assert command == [sys.executable, '-B', '-m', 'local_foundry.browser_worker', 'request with spaces.json']
     assert environment == {}
 
 
@@ -88,10 +88,11 @@ def test_frozen_external_browser_result_is_captured_and_project_cannot_shadow_wo
     poison.mkdir(parents=True)
     (poison / '__init__.py').write_text("raise RuntimeError('Generated project was imported')", encoding='utf-8')
     command, environment = worker_command('local_foundry.browser_worker', 'request.json')
-    assert command[:4] == [CONSOLE_PYTHON, '-P', '-m', 'local_foundry.browser_worker']
+    assert command[:5] == [CONSOLE_PYTHON, '-B', '-P', '-m', 'local_foundry.browser_worker']
     assert environment['PYTHONPATH'] == str(tmp_path / 'installed' / 'tool-runtime')
     result = browser_check(project, 'http://127.0.0.1:12345', [], Cancellation(), viewport=(390, 844))
     assert result == {'passed': True, 'errors': [], 'viewport': {'width': 390, 'height': 844}}
+    assert not (tmp_path / 'installed/tool-runtime/local_foundry/__pycache__').exists()
 
 
 def test_frozen_missing_browser_runtime_returns_failed_prerequisite_report(tmp_path, monkeypatch):

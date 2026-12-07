@@ -5,15 +5,42 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+class BrowserUnavailable(RuntimeError):
+    pass
+
+
+def probe() -> dict:
+    """Fixed inert page proves the installed worker can actually launch Chromium."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
+        try:
+            page = browser.new_page(service_workers='block')
+            page.route('**/*', lambda route: route.abort())
+            page.set_content('<!doctype html><html lang="en"><title>Local readiness</title>'
+                             '<body><main>Browser ready</main></body></html>')
+            if page.locator('main').inner_text() != 'Browser ready':
+                raise RuntimeError('Browser readiness content did not match')
+        finally:
+            browser.close()
+    return {'passed': True, 'probe': 'browser-ready'}
+
+
 def audit(spec: dict) -> dict:
-    from playwright.sync_api import sync_playwright, ViewportSize
+    try:
+        from playwright.sync_api import sync_playwright, ViewportSize
+    except ImportError as exc:
+        raise BrowserUnavailable(str(exc)) from exc
     errors: list[str] = []
     def error(message):
         if len(errors) < 100:
             errors.append(str(message)[:1000])
     origin = urlsplit(spec["url"])
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
+        try:
+            browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
+        except Exception as exc:
+            raise BrowserUnavailable(str(exc)) from exc
         viewport = spec.get('viewport', {'width': 1280, 'height': 720})
         if (not isinstance(viewport, dict) or set(viewport) != {'width', 'height'}
                 or type(viewport['width']) is not int or type(viewport['height']) is not int
@@ -68,12 +95,17 @@ def audit(spec: dict) -> dict:
 
 
 if __name__ == "__main__":
-    path = Path(sys.argv[1])
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        payload["artifact_dir"] = str(path.parent)
-        result = audit(payload)
+        if sys.argv[1] == '--probe':
+            result = probe()
+        else:
+            path = Path(sys.argv[1])
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["artifact_dir"] = str(path.parent)
+            result = audit(payload)
     except Exception as exc:
         result = {"passed": False, "errors": [str(exc)]}
+        if isinstance(exc, BrowserUnavailable) or sys.argv[1:] == ['--probe']:
+            result['infrastructure_error'] = 'browser'
     print(json.dumps(result))
     raise SystemExit(0 if result["passed"] else 1)

@@ -163,7 +163,7 @@ def login_start_enabled() -> bool:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
             return bool(winreg.QueryValueEx(key, 'naadan.ai')[0])
-    except FileNotFoundError:
+    except OSError:
         return False
 
 

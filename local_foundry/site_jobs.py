@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 
 from local_foundry.config import Config
 from local_foundry.events import Cancelled, Task
+from local_foundry.feature_readiness import InfrastructureError
 from local_foundry.ollama import Ollama
 from local_foundry.sites import SiteBuilder, SiteLibrary
 from local_foundry.storage import Store
@@ -37,6 +38,10 @@ def _failure_message(exc: Exception) -> str:
     # Only stable messages emitted by our prerequisite boundary may cross into
     # the public job. Model/server exceptions can contain private endpoint data.
     message = str(exc)
+    if isinstance(exc, InfrastructureError):
+        return exc.user_message
+    if isinstance(exc, OSError):
+        return str(InfrastructureError('storage'))
     if isinstance(exc, RuntimeError):
         if message.startswith('Website checks need Node.js.'):
             return 'Website checks need Node.js. Install the optional website tools, then retry this saved site.'
@@ -194,6 +199,57 @@ class SiteJobs:
             return self._public(max(selected, key=lambda item: item['created_at'])) if selected else None
 
     def submit(self, body: dict, *, site_id: str | None = None) -> dict:
+        return self._submit(body, site_id=site_id)
+
+    def recover_request(self, site_id: str) -> str:
+        """Desktop-only: return full accepted text for an explicit draft action."""
+        site_id = canonical_id(site_id)
+        with self.lock:
+            latest = self.latest_job(site_id)
+            if latest is not None:
+                request = self._get_record(latest['id']).get('_request')
+                if isinstance(request, dict) and isinstance(request.get('prompt'), str):
+                    prompt = request['prompt']
+                    if prompt.strip() and len(prompt) <= 8000 and len(prompt.encode('utf-8')) <= 32000:
+                        return prompt
+            return self.library.retained_request(site_id)
+
+    def recovery_options(self, site_id: str) -> dict:
+        site_id = canonical_id(site_id)
+        with self.lock:
+            try:
+                self.library.retained_attempt(site_id)
+                can_check = True
+            except Exception:
+                can_check = False
+            try:
+                can_recover = bool(self.recover_request(site_id))
+            except Exception:
+                can_recover = False
+            return {'can_retry_checks': can_check, 'can_recover_request': can_recover}
+
+    def retry_checks(self, site_id: str, *, request_id: str | None = None) -> dict:
+        """Desktop-only idempotent admission; retained files are never regenerated."""
+        site_id = canonical_id(site_id)
+        request_id = canonical_id(request_id) if request_id is not None else str(uuid4())
+        digest = hashlib.sha256(json.dumps(['retry_checks', site_id]).encode()).hexdigest()
+        with self.lock:
+            previous = self.store.setting('sites_request:' + request_id)
+            if isinstance(previous, dict):
+                if previous.get('digest') != digest:
+                    raise SiteJobError(409, 'This request identifier was already used for a different Sites request.')
+                try:
+                    return self.get_job(previous['job_id'])
+                except SiteJobError:
+                    raise SiteJobError(410, 'This old check request was already accepted. Open its saved site.') from None
+            if self.is_busy() or self.other_busy():
+                raise SiteJobError(409, 'Finish or stop the current laptop task before retrying website checks.')
+            material = self.library.retained_attempt(site_id)
+            return self._submit({'request_id': request_id, 'prompt': material['prompt']}, site_id=site_id,
+                                operation='checks', attempt_id=material['attempt_id'], digest_override=digest)
+
+    def _submit(self, body: dict, *, site_id: str | None = None, operation: str = 'build',
+                attempt_id: str | None = None, digest_override: str | None = None) -> dict:
         allowed = {'title', 'prompt', 'request_id'} if site_id is None else {'prompt', 'request_id'}
         if not isinstance(body, dict) or set(body) - allowed:
             raise SiteJobError(400, 'This Sites request has unsupported fields.')
@@ -213,7 +269,7 @@ class SiteJobs:
             raise SiteJobError(400, 'Use valid text within the website request size limit.') from None
         if site_id is not None:
             site_id = canonical_id(site_id)
-        digest = hashlib.sha256(json.dumps([site_id, title, prompt], ensure_ascii=False).encode()).hexdigest()
+        digest = digest_override or hashlib.sha256(json.dumps([site_id, title, prompt], ensure_ascii=False).encode()).hexdigest()
         with self.lock:
             previous = self.store.setting('sites_request:' + request_id)
             if isinstance(previous, dict):
@@ -233,6 +289,9 @@ class SiteJobs:
                    'events': [], 'created_at': now, 'updated_at': now,
                    '_request': {'title': title.strip(), 'prompt': prompt.strip(), 'request_id': request_id,
                                 'previous_version_id': previous_version}}
+            if operation == 'checks':
+                job['_request'].update(operation='checks', attempt_id=attempt_id)
+                job['message'] = 'Preparing checks for retained website files'
             with self.store.lock, self.store.db:
                 for key, value in [('sites_job:' + job['id'], job),
                                    ('sites_request:' + request_id, {'digest': digest, 'job_id': job['id']})]:
@@ -311,7 +370,11 @@ class SiteJobs:
                 self._builder.close_preview()
             self._builder = SiteBuilder(self.config, self.api, self.library)
             job = self._get_record(identifier)
-            result = self._builder.run(job['site_id'], prompt, task)
+            request = job.get('_request', {})
+            if request.get('operation') == 'checks':
+                result = self._builder.retry_checks(job['site_id'], request['attempt_id'], task)
+            else:
+                result = self._builder.run(job['site_id'], prompt, task)
             # A checked version already promoted to immutable storage wins a
             # late Stop request. The builder checks cancellation before saving.
             state = 'finished' if result.get('passed') else 'failed'
@@ -322,6 +385,11 @@ class SiteJobs:
             error = ('Stopped. Saved versions and retained draft files are available.' if state == 'stopped'
                      else _failure_message(exc))
             version_id = None
+            with self.lock:
+                job = self._get_record(identifier)
+                job['_diagnostic'] = exc.private_message() if isinstance(exc, InfrastructureError) else str(exc)[:6000]
+                job['_failure_code'] = exc.code if isinstance(exc, InfrastructureError) else 'storage' if isinstance(exc, OSError) else ''
+                self._save(job)
         with self.lock:
             job = self._get_record(identifier)
             job.update(state=state, error=error, version_id=version_id, updated_at=time.time(),

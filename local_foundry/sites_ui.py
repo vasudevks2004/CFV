@@ -1,8 +1,10 @@
 """Sites workspace controls. Generated code is previewed in a separate browser."""
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 from html import escape
+from datetime import datetime, timezone
 import ipaddress
 import json
 from urllib.parse import urlsplit
@@ -10,10 +12,12 @@ from urllib.parse import urlsplit
 from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QImageReader, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QComboBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QTabWidget,
     QVBoxLayout, QWidget,
 )
+
+from local_foundry.feature_readiness import safe_infrastructure_message
 
 
 def _label(text: str, name: str = '') -> QLabel:
@@ -42,8 +46,95 @@ def _tooltip(value: str) -> str:
     return '<qt>' + escape(value).replace('\n', '<br>') + '</qt>'
 
 
+def _local_date(value: object) -> str:
+    """Saved timestamps are UTC; show a readable date in the laptop's timezone."""
+    try:
+        date = datetime.fromisoformat(_value(value, 80).replace('Z', '+00:00'))
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=timezone.utc)
+        date = date.astimezone()
+        return f'{date.day} {date:%b %Y} · {date:%I:%M %p}'.replace('· 0', '· ')
+    except (ValueError, OverflowError, OSError):
+        return 'Date unavailable' if value else ''
+
+
+class ScreenshotDialog(QDialog):
+    """An inert, bounded image viewer. It never loads HTML or image URLs."""
+
+    def __init__(self, pixmap: QPixmap, caption: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Saved screenshot')
+        self.setAccessibleName('Expanded saved website screenshot')
+        self.setMinimumSize(440, 320)
+        self._pixmap = pixmap
+        layout = QVBoxLayout(self)
+        heading = QHBoxLayout()
+        heading.addWidget(_label(caption, 'componentTitle'), 1)
+        self.zoom = QComboBox()
+        self.zoom.addItems(['Fit', 'Actual size'])
+        self.zoom.setAccessibleName('Screenshot display size')
+        self.zoom.currentIndexChanged.connect(self._render)
+        heading.addWidget(self.zoom)
+        layout.addLayout(heading)
+        layout.addWidget(_label('Saved image only. Use Open preview to test the interactive page.', 'muted'))
+        self.image_scroll = QScrollArea()
+        self.image_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.image_scroll.viewport().installEventFilter(self)
+        self.image = _label('')
+        self.image.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image.setAccessibleName('Saved website screenshot')
+        self.image_scroll.setWidget(self.image)
+        layout.addWidget(self.image_scroll, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        screen = self.screen()
+        available = screen.availableGeometry() if screen else self.geometry()
+        self.resize(min(1100, max(440, available.width()-80)), min(800, max(320, available.height()-80)))
+
+    def _render(self, *_):
+        _display_image(self.image_scroll, self.image, self._pixmap, self.zoom.currentIndex() == 1)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._render()
+
+    def eventFilter(self, watched, event):
+        if watched is self.image_scroll.viewport() and event.type() == QEvent.Type.Resize:
+            self._render()
+        return super().eventFilter(watched, event)
+
+
+def _display_image(scroll: QScrollArea, label: QLabel, pixmap: QPixmap, actual: bool,
+                   fit_width: bool = False) -> None:
+    scroll.setWidgetResizable(not (actual or fit_width))
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    label.setMinimumSize(0, 0)
+    label.setMaximumSize(16777215, 16777215)
+    if actual:
+        label.setFixedSize(pixmap.size())
+        label.setPixmap(pixmap)
+    elif fit_width:
+        scaled = pixmap.scaledToWidth(max(1, scroll.viewport().width()-12),
+                                     Qt.TransformationMode.SmoothTransformation)
+        label.setFixedSize(scaled.size())
+        label.setPixmap(scaled)
+    else:
+        size = scroll.viewport().size() - QSize(12, 12)
+        size = QSize(max(1, size.width()), max(1, size.height()))
+        label.setPixmap(pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation))
+
+
 class SitesPage(QWidget):
-    """Selection and draft UI only; the owning window performs every operation."""
+    """Selection/draft UI; the owning window performs every operation.
+
+    ``detach_gallery()`` returns ``gallery_widget`` for a contextual app sidebar.
+    Without that call the same widget remains in this page for standalone use.
+    ``set_readiness`` accepts independent generation/tool availability; None means
+    unknown. Only known unavailability blocks submission, never draft editing.
+    Recovery signals request explicit actions and never submit drafts themselves.
+    """
 
     create_requested = Signal(str, str)
     revise_requested = Signal(str, str)
@@ -54,6 +145,10 @@ class SitesPage(QWidget):
     stop_requested = Signal()
     draft_changed = Signal(str, str)
     viewport_changed = Signal(int)
+    retry_connection_requested = Signal()
+    setup_tools_requested = Signal()
+    retry_checks_requested = Signal(str, str)
+    recover_request_requested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -69,6 +164,11 @@ class SitesPage(QWidget):
         self._preview_width = 1280
         self._image_width: int | None = None
         self._pixmap: QPixmap | None = None
+        self._generation_ready: bool | None = None
+        self._tools_ready: bool | None = None
+        self._failure = False
+        self._recovery_options: tuple[bool, bool] | None = None
+        self._expanded: ScreenshotDialog | None = None
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -77,13 +177,13 @@ class SitesPage(QWidget):
         self.splitter.setChildrenCollapsible(False)
         outer.addWidget(self.splitter, 1)
 
-        gallery_panel = QWidget()
+        gallery_panel = self.gallery_widget = QWidget()
         gallery_panel.setMinimumWidth(150)
         gallery_panel.setMaximumWidth(240)
         gallery = QVBoxLayout(gallery_panel)
         gallery.setContentsMargins(0, 0, 10, 0)
         gallery.setSpacing(8)
-        self.new_button = _button('New site', self.new_site, 'primary')
+        self.new_button = _button('New site', self.new_site, 'sidebarButton')
         gallery.addWidget(self.new_button)
         self.search = QLineEdit()
         self.search.setPlaceholderText('Search sites…')
@@ -104,19 +204,35 @@ class SitesPage(QWidget):
         self.splitter.addWidget(gallery_panel)
 
         details = QWidget()
-        details.setMinimumWidth(320)
+        details.setMinimumWidth(0)
         detail = QVBoxLayout(details)
-        detail.setContentsMargins(4, 0, 0, 0)
+        detail.setContentsMargins(0, 0, 0, 0)
         detail.setSpacing(8)
         heading = QHBoxLayout()
         self.site_title = _label('Create a site', 'title')
+        self.site_title.setWordWrap(False)
         self.site_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         heading.addWidget(self.site_title, 1)
         self.state = _label('Local draft', 'badge')
         heading.addWidget(self.state)
         detail.addLayout(heading)
         self.description = _label('Describe a website or a small interactive page. Build, preview and revise it here.', 'muted')
+        self.description.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.description.setMaximumHeight(38)
         detail.addWidget(self.description)
+
+        readiness_row = QHBoxLayout()
+        readiness_row.setSpacing(6)
+        self.readiness_label = _label('Site generation: Not checked · Website tools: Not checked', 'muted')
+        self.readiness_label.setAccessibleName('Site generation and website tools readiness')
+        readiness_row.addWidget(self.readiness_label, 1)
+        self.retry_connection_button = _button('Retry connection', self.retry_connection_requested.emit)
+        self.setup_tools_button = _button('Set up tools', self.setup_tools_requested.emit)
+        readiness_row.addWidget(self.retry_connection_button)
+        readiness_row.addWidget(self.setup_tools_button)
+        self.retry_connection_button.hide()
+        self.setup_tools_button.hide()
+        detail.addLayout(readiness_row)
 
         self.version_controls = QWidget()
         version_row = QHBoxLayout(self.version_controls)
@@ -124,18 +240,43 @@ class SitesPage(QWidget):
         version_row.setSpacing(6)
         self.version_picker = QComboBox()
         self.version_picker.setAccessibleName('Saved site version')
-        self.version_picker.setMinimumContentsLength(11)
+        self.version_picker.setMinimumContentsLength(8)
         self.version_picker.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.version_picker.currentIndexChanged.connect(self._version_changed)
         version_row.addWidget(self.version_picker, 1)
-        self.desktop_button = _button('Desktop', lambda: self._choose_viewport(1280), 'modeButton')
-        self.phone_button = _button('Phone', lambda: self._choose_viewport(390), 'modeButton')
-        for control in (self.desktop_button, self.phone_button):
-            control.setCheckable(True)
-            version_row.addWidget(control)
-        self.desktop_button.setChecked(True)
         detail.addWidget(self.version_controls)
 
+        preview_panel = QFrame()
+        preview_panel.setObjectName('setupCard')
+        preview_layout = QVBoxLayout(preview_panel)
+        preview_layout.setContentsMargins(10, 10, 10, 10)
+        preview_layout.setSpacing(6)
+        preview_toolbar = QHBoxLayout()
+        preview_toolbar.setSpacing(4)
+        self.desktop_button = _button('Desktop', lambda: self._choose_viewport(1280))
+        self.phone_button = _button('Phone', lambda: self._choose_viewport(390))
+        for control in (self.desktop_button, self.phone_button):
+            control.setCheckable(True)
+            preview_toolbar.addWidget(control)
+        self.desktop_button.setChecked(True)
+        preview_toolbar.addStretch()
+        self.image_mode = QComboBox()
+        self.image_mode.addItems(['Fit width', 'Actual size'])
+        self.image_mode.setAccessibleName('Saved screenshot display size')
+        self.image_mode.currentIndexChanged.connect(self._render_image)
+        preview_toolbar.addWidget(self.image_mode)
+        self.expand_button = _button('Expand', self._expand_image)
+        self.expand_button.setAccessibleName('Expand saved screenshot')
+        preview_toolbar.addWidget(self.expand_button)
+        preview_layout.addLayout(preview_toolbar)
+
+        # Occasional project actions live together in a details window.
+        self.details_dialog = QDialog(self)
+        self.details_dialog.setWindowTitle('Site history and details')
+        self.details_dialog.setMinimumSize(400, 360)
+        self.details_dialog.resize(700, 540)
+        details_layout = QVBoxLayout(self.details_dialog)
+        details_layout.addWidget(_label('Automated checks help find problems. Inspect the page before sharing.', 'muted'))
         self.version_actions = QWidget()
         action_row = QHBoxLayout(self.version_actions)
         action_row.setContentsMargins(0, 0, 0, 0)
@@ -146,18 +287,11 @@ class SitesPage(QWidget):
         self.export_button.setToolTip('Export the website files; private project notes are excluded.')
         self.restore_button = _button('Restore version', self._request_restore)
         self.restore_button.setToolTip('Make this saved version current. Every saved version is retained.')
-        for control in (self.preview_button, self.export_button, self.restore_button):
+        for control in (self.export_button, self.restore_button):
             action_row.addWidget(control)
         action_row.addStretch()
-        detail.addWidget(self.version_actions)
-
         self.tabs = QTabWidget()
-        preview_panel = QFrame()
-        preview_panel.setObjectName('setupCard')
-        preview_layout = QVBoxLayout(preview_panel)
-        preview_layout.setContentsMargins(10, 10, 10, 10)
-        preview_layout.setSpacing(6)
-        self.preview_caption = _label('Local preview · no public link yet', 'muted')
+        self.preview_caption = _label('Saved screenshot · no public link yet', 'muted')
         preview_layout.addWidget(self.preview_caption)
         self.preview_scroll = QScrollArea()
         self.preview_scroll.setWidgetResizable(True)
@@ -166,11 +300,15 @@ class SitesPage(QWidget):
         self.preview_scroll.viewport().installEventFilter(self)
         self.preview_image = _label('Your saved site preview will appear here.\n\nDescribe what you want below to begin.', 'muted')
         self.preview_image.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_image.setMinimumHeight(150)
+        self.preview_image.setMinimumHeight(100)
         self.preview_image.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.preview_scroll.setWidget(self.preview_image)
         preview_layout.addWidget(self.preview_scroll, 1)
-        self.tabs.addTab(preview_panel, 'Preview')
+        preview_footer = QHBoxLayout()
+        preview_footer.addWidget(_label('Saved image · open the preview to try interactions.', 'muted'), 1)
+        preview_footer.addWidget(self.preview_button)
+        preview_layout.addLayout(preview_footer)
+        detail.addWidget(preview_panel, 1)
         self.versions_list = QListWidget()
         self.versions_list.setAccessibleName('Site version history')
         self.versions_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -189,11 +327,32 @@ class SitesPage(QWidget):
         self.activity.document().setMaximumBlockCount(500)
         self.activity.setPlaceholderText('Actual build steps and check results appear here.')
         self.tabs.addTab(self.activity, 'Activity')
-        detail.addWidget(self.tabs, 1)
+        details_layout.addWidget(self.tabs, 1)
+        details_layout.addWidget(self.version_actions)
+        close_details = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        close_details.rejected.connect(self.details_dialog.reject)
+        details_layout.addWidget(close_details)
+
+        self.details_button = _button('History && details', self._open_details)
+        self.details_button.setAccessibleName('Site history and details')
+        version_row.addWidget(self.details_button)
+        self.next_step = _label('Describe your site below to begin.', 'muted')
+        self.next_step.setAccessibleName('Next site action')
+        detail.addWidget(self.next_step)
 
         self.problem = _label('', 'problem')
         self.problem.hide()
         detail.addWidget(self.problem)
+        self.recovery_actions = QWidget()
+        recovery_row = QHBoxLayout(self.recovery_actions)
+        recovery_row.setContentsMargins(0, 0, 0, 0)
+        self.retry_checks_button = _button('Retry last checks', self._request_checks)
+        self.recover_button = _button('Recover request', self._request_recovery)
+        recovery_row.addWidget(self.retry_checks_button)
+        recovery_row.addWidget(self.recover_button)
+        recovery_row.addStretch()
+        detail.addWidget(self.recovery_actions)
+        self.recovery_actions.hide()
         request_card = QFrame()
         request_card.setObjectName('composerCard')
         request = QVBoxLayout(request_card)
@@ -208,11 +367,11 @@ class SitesPage(QWidget):
         self.prompt.setAccessibleName('Site request')
         self.prompt.setPlaceholderText('Describe the site you want to build…')
         self.prompt.setMinimumHeight(54)
-        self.prompt.setMaximumHeight(90)
+        self.prompt.setMaximumHeight(72)
         self.prompt.textChanged.connect(self._draft_edited)
         request.addWidget(self.prompt)
         submit_row = QHBoxLayout()
-        self.local_note = _label('Local website files · public hosting is separate', 'muted')
+        self.local_note = _label('Saved on this laptop · publishing is separate', 'muted')
         submit_row.addWidget(self.local_note, 1)
         self.stop_button = _button('Stop', self.stop_requested.emit, 'stop')
         self.stop_button.hide()
@@ -226,6 +385,58 @@ class SitesPage(QWidget):
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setSizes([180, 700])
         self.set_site(None)
+
+    def detach_gallery(self) -> QWidget:
+        """Move this widget into the app's contextual sidebar; drafts stay here."""
+        self.gallery_widget.setParent(None)
+        self.gallery_widget.setMinimumWidth(0)
+        self.gallery_widget.setMaximumWidth(16777215)
+        layout = self.gallery_widget.layout()
+        if layout is not None:
+            layout.setContentsMargins(0, 0, 0, 0)
+        return self.gallery_widget
+
+    def set_readiness(self, generation: bool | None = None, tools: bool | None = None,
+                      detail: str = '') -> None:
+        """Show independently observed model and tool readiness, without probing."""
+        self._generation_ready = generation if isinstance(generation, bool) else None
+        self._tools_ready = tools if isinstance(tools, bool) else None
+        labels = {True: 'Ready', False: 'Unavailable', None: 'Not checked'}
+        self.readiness_label.setText('Site generation: ' + labels[self._generation_ready]
+                                     + ' · Website tools: ' + labels[self._tools_ready])
+        self.readiness_label.setToolTip(_tooltip(_value(detail, 1600)))
+        self.retry_connection_button.setVisible(self._generation_ready is False)
+        self.setup_tools_button.setVisible(self._tools_ready is False)
+        self._show_next_step()
+        self._sync_controls()
+
+    def _open_details(self) -> None:
+        self.details_dialog.show()
+        self.details_dialog.raise_()
+        self.details_dialog.activateWindow()
+
+    def set_recovery_options(self, can_retry_checks: bool, can_recover_request: bool) -> None:
+        """Use the owning service's observed recovery capabilities for this site."""
+        self._recovery_options = (bool(can_retry_checks), bool(can_recover_request))
+        self._sync_controls()
+
+    def _expand_image(self) -> None:
+        if self._pixmap is None or self._image_width != self._preview_width:
+            return
+        if self._expanded is not None:
+            self._expanded.close()
+            self._expanded.deleteLater()
+        self._expanded = ScreenshotDialog(self._pixmap, self.preview_caption.text(), self)
+        self._expanded.show()
+        self._expanded.raise_()
+
+    def _request_checks(self) -> None:
+        if self.retry_checks_button.isEnabled():
+            self.retry_checks_requested.emit(self.site_id, self.selected_version_id())
+
+    def _request_recovery(self) -> None:
+        if self.recover_button.isEnabled():
+            self.recover_request_requested.emit(self.site_id)
 
     @property
     def site_id(self) -> str:
@@ -289,6 +500,8 @@ class SitesPage(QWidget):
         selected_version = self.selected_version_id()
         self._remember_draft()
         self._site = dict(site) if isinstance(site, dict) else None
+        if self.site_id != previous_id:
+            self._recovery_options = None
         self._pending_site = ''
         current_version = _value(self._site.get('current_version_id'), 64) if self._site else ''
         adopting_creation = bool(self._submitted and self._submitted[0] == '' and not previous_id and self.site_id)
@@ -311,9 +524,12 @@ class SitesPage(QWidget):
         self.prompt.setPlainText(self._drafts.get(self.site_id, ''))
         self._loading = False
         self.name.setVisible(self._site is None)
-        self.site_title.setText(_value(self._site.get('title'), 100) if self._site else 'Create a site')
+        title = _value(self._site.get('title'), 100) if self._site else 'Create a site'
+        self.site_title.setText(' '.join(title.splitlines()))
+        self.site_title.setToolTip(_tooltip(title))
         self.description.setText(_value(self._site.get('description'), 240) if self._site else
                                  'Describe a website or a small interactive page. Build, preview and revise it here.')
+        self.description.setToolTip(_tooltip(self.description.text()))
         self.prompt.setPlaceholderText('Describe what you want to change…' if self._site else
                                        'Describe the site you want to build…')
         self.submit_button.setText('Apply changes' if self._site else 'Create site')
@@ -324,7 +540,7 @@ class SitesPage(QWidget):
         versions = self._versions()
         for number, version in reversed(list(enumerate(versions, 1))):
             identifier = _value(version.get('id'), 64)
-            date = _value(version.get('created_at'), 16).replace('T', ' ')
+            date = _local_date(version.get('created_at'))
             current = identifier == current_version
             title = f'Version {number}' + (' · Current' if current else '')
             self.version_picker.addItem(title, identifier)
@@ -341,7 +557,7 @@ class SitesPage(QWidget):
         self.version_picker.setCurrentIndex(max(0, index))
         self.version_picker.blockSignals(False)
         self.versions_list.blockSignals(False)
-        self.version_controls.setVisible(bool(versions))
+        self.version_controls.setVisible(True)
         self.version_actions.setVisible(bool(versions))
         self.problem.hide()
         if previous_id != self.site_id or selected_version != self.selected_version_id():
@@ -430,6 +646,9 @@ class SitesPage(QWidget):
     def _submit(self) -> None:
         if self._busy or self._pending_site:
             return
+        if self._generation_ready is False or self._tools_ready is False:
+            self.show_error('The required AI connection or website tools are unavailable. Your draft is kept.')
+            return
         prompt = self.prompt.toPlainText().strip()
         if not prompt:
             self.show_error('Describe the site or the change you want first.')
@@ -452,6 +671,7 @@ class SitesPage(QWidget):
         self.stop_button.setEnabled(self._busy)
         if not self._busy:
             self._show_site_state()
+        self._show_next_step()
         self._sync_controls()
 
     def _sync_controls(self) -> None:
@@ -461,7 +681,7 @@ class SitesPage(QWidget):
         self.new_button.setEnabled(not self._busy)
         self.gallery.setEnabled(not self._busy)
         self.search.setEnabled(not self._busy)
-        self.submit_button.setEnabled(ready)
+        self.submit_button.setEnabled(ready and self._generation_ready is not False and self._tools_ready is not False)
         self.name.setEnabled(ready)
         self.version_picker.setEnabled(ready and bool(self._versions()))
         self.versions_list.setEnabled(ready)
@@ -471,6 +691,18 @@ class SitesPage(QWidget):
         self.restore_button.setEnabled(ready and checked and self.selected_version_id() != current)
         self.desktop_button.setEnabled(ready and checked)
         self.phone_button.setEnabled(ready and checked)
+        image_available = self._pixmap is not None and self._image_width == self._preview_width
+        self.image_mode.setEnabled(image_available)
+        self.expand_button.setEnabled(image_available)
+        self.details_button.setEnabled(bool(self._site or self.activity.toPlainText()))
+        can_check, can_recover = self._recovery_options or (bool(self.site_id), bool(self.site_id))
+        self.recovery_actions.setVisible(self._failure and bool(self.site_id) and (can_check or can_recover))
+        self.retry_checks_button.setVisible(can_check)
+        self.recover_button.setVisible(can_recover)
+        self.retry_checks_button.setEnabled(ready and bool(self.site_id) and can_check and self._tools_ready is not False)
+        self.recover_button.setEnabled(ready and bool(self.site_id) and can_recover)
+        self.retry_connection_button.setEnabled(ready)
+        self.setup_tools_button.setEnabled(ready)
 
     def _show_site_state(self) -> None:
         status = _value(self._site.get('status'), 40) if self._site else 'draft'
@@ -478,6 +710,25 @@ class SitesPage(QWidget):
                   'building': 'Building…', 'working': 'Building…', 'failed': 'Last build failed',
                   'stopped': 'Build stopped', 'finished': 'Build finished'}
         self.state.setText(labels.get(status, 'Local draft'))
+        self._failure = status in ('failed', 'stopped')
+        self._show_next_step()
+
+    def _show_next_step(self) -> None:
+        if self._busy:
+            text = 'Working on your request. You can write your next change below.'
+        elif self._generation_ready is False:
+            text = 'Retry the local AI connection to create or change a site. Your draft is kept.'
+        elif self._tools_ready is False:
+            text = 'Set up the website tools before creating or checking a site. Your draft is kept.'
+        elif self._failure:
+            text = 'Your request is kept. Recover it to review, or retry checks on saved files.'
+            if self._selected_version():
+                text += ' The previous saved version is still available.'
+        elif self._selected_version():
+            text = 'Saved locally. Open preview to try it, or describe your next change below.'
+        else:
+            text = 'Describe your site below to create local website files.'
+        self.next_step.setText(text)
 
     def show_event(self, event: dict) -> None:
         if not isinstance(event, dict):
@@ -508,15 +759,88 @@ class SitesPage(QWidget):
             labels = {'working': 'Building…', 'waiting': 'Needs attention', 'finished': 'Build finished',
                       'failed': 'Build failed', 'stopped': 'Build stopped', 'idle': 'Local draft'}
             self.state.setText(labels.get(state, 'Local draft'))
+            self._failure = state in ('failed', 'stopped')
+            self._show_next_step()
         if text:
             self.activity.appendPlainText(('Saved a project file' if kind == 'file' else text))
+        self._sync_controls()
 
     def show_error(self, message: str) -> None:
         self.problem.setText(_value(message, 1200) or 'This action could not be completed. Your draft is safe.')
         self.problem.show()
         self._pending_site = ''
+        self._failure = bool(self.site_id)
+        self._show_next_step()
         self._render_gallery()
         self._sync_controls()
+
+    def show_build_error(self, message: str) -> None:
+        """Explain a saved check failure without displaying raw checker diagnostics."""
+        # A new runtime/storage problem must not be hidden by an older check report.
+        infrastructure = safe_infrastructure_message(message)
+        if infrastructure:
+            self.show_error(infrastructure)
+            return
+        attempt = self._site.get('last_attempt') if self._site else None
+        report = attempt.get('checks') if isinstance(attempt, dict) else None
+        reason = self._build_check_reason(report)
+        if not reason:
+            self.show_error(message)
+            return
+        text = reason + ' Your request and draft are kept.'
+        current = _value(self._site.get('current_version_id'), 64) if self._site else ''
+        if any(_value(version.get('id'), 64) == current and version.get('checks_passed') is True
+               for version in self._versions()):
+            text += ' Your previous checked version is still available.'
+        else:
+            text += ' This draft has not been saved as a checked version.'
+        self.show_error(text)
+
+    @staticmethod
+    def _build_check_reason(report: object) -> str:
+        if not isinstance(report, dict) or report.get('passed') is True:
+            return ''
+        errors = report.get('errors')
+        if not isinstance(errors, list):
+            return ''
+        first = next((item[:1200] for item in errors[:8] if isinstance(item, str) and item.strip()), '')
+        category, separator, detail = first.partition(':')
+        if not separator:
+            return ''
+        category, detail = category.strip(), detail.strip()
+        if category == 'static':
+            # Saved summaries represent the original error list as a Python literal.
+            # Parse bounded inert data only; never copy arbitrary diagnostics to the banner.
+            if detail.startswith('['):
+                try:
+                    values = ast.literal_eval(detail)
+                except (SyntaxError, ValueError, TypeError, RecursionError):
+                    values = None
+                detail = values[0] if isinstance(values, list) and values and isinstance(values[0], str) else ''
+            if detail.startswith('Broken link: '):
+                asset = detail.removeprefix('Broken link: ').strip()
+                safe_asset = (0 < len(asset) <= 160 and not asset.startswith('/')
+                              and not any(character in asset for character in ('\\', ':', '?', '#'))
+                              and not any(ord(character) < 32 for character in asset)
+                              and all(part not in ('', '.', '..') for part in asset.split('/')))
+                missing = f'The draft links to a missing local file: {asset}.' if safe_asset else (
+                    'The draft links to a file that is not available locally.')
+                return missing + ' Replace the missing asset with a clearly labelled placeholder.'
+            if detail.startswith('Missing anchor: '):
+                return 'A page navigation link points to a section that does not exist. Repair the link or section.'
+            if detail.startswith(('External resource is not offline:', 'External host is not offline:')):
+                return 'The draft uses an external resource. Replace it with local content or a labelled placeholder.'
+        labels = {
+            'static': 'Local files or navigation links need repair.',
+            'js_policy': 'The generated code uses features that are not allowed in a local site.',
+            'js_syntax': 'The page has a JavaScript syntax error that needs repair.',
+            'js_types': 'The page has a JavaScript code error that needs repair.',
+            'html_lint': 'The page’s HTML structure needs repair.',
+            'css_lint': 'The page’s styles need repair.',
+            'browser': 'The page did not pass its desktop browser checks.',
+            'browser_phone': 'The page did not pass its phone layout checks.',
+        }
+        return labels.get(category, '')
 
     def submission_failed(self, message: str) -> None:
         self._submitted = None
@@ -548,11 +872,12 @@ class SitesPage(QWidget):
         self._pixmap = None
         self._image_width = None
         self.preview_image.clear()
-        self.preview_image.setMinimumHeight(150)
-        self.preview_image.setMaximumHeight(16777215)
+        self.preview_scroll.setWidgetResizable(True)
+        self.preview_image.setMinimumSize(0, 100)
+        self.preview_image.setMaximumSize(16777215, 16777215)
         self.preview_image.setText('Open a saved version to preview it.' if self._versions() else
                                    'Your saved site preview will appear here.\n\nDescribe what you want below to begin.')
-        self.preview_caption.setText('Local preview · no public link yet')
+        self.preview_caption.setText('Saved screenshot · no public link yet')
 
     def set_preview(self, url: str) -> None:
         if not url:
@@ -569,7 +894,7 @@ class SitesPage(QWidget):
             self.show_error('Only the local site preview can be opened here.')
             return
         self._preview_url = url
-        self.preview_caption.setText('Local browser preview ready · not published')
+        self.preview_caption.setText('Saved screenshot · local browser preview ready · not published')
 
     def set_preview_image(self, path: str | Path, viewport_width: int | None = None) -> None:
         try:
@@ -584,40 +909,41 @@ class SitesPage(QWidget):
             if pixmap.isNull():
                 raise ValueError('Preview image unavailable')
         except (OSError, ValueError):
+            self._reset_preview()
             self.show_error('The preview image could not be loaded. You can still open the saved local preview.')
             return
         self._pixmap = pixmap
         self._image_width = viewport_width if viewport_width in (390, 1280) else 1280
         self._render_image()
+        self._sync_controls()
 
     def show_preview_unavailable(self, message: str) -> None:
         if self._pixmap is None or self._image_width != self._preview_width:
             self._pixmap = None
             self._image_width = None
             self.preview_image.clear()
-            self.preview_image.setMinimumHeight(150)
-            self.preview_image.setMaximumHeight(16777215)
+            self.preview_scroll.setWidgetResizable(True)
+            self.preview_image.setMinimumSize(0, 100)
+            self.preview_image.setMaximumSize(16777215, 16777215)
             self.preview_image.setText('No saved screenshot for this size. Use Open preview to view the site.')
         self.preview_caption.setText(_value(message, 300) or 'Screenshot unavailable · local preview is still available')
         self._sync_controls()
 
-    def _render_image(self) -> None:
+    def _render_image(self, *_) -> None:
         if self._pixmap is None:
             return
         if self._image_width != self._preview_width:
             self.preview_image.clear()
             self.preview_image.setText('Preparing phone preview…' if self._preview_width == 390 else 'Preparing desktop preview…')
-            self.preview_image.setMinimumHeight(150)
-            self.preview_image.setMaximumHeight(16777215)
+            self.preview_scroll.setWidgetResizable(True)
+            self.preview_image.setMinimumSize(0, 100)
+            self.preview_image.setMaximumSize(16777215, 16777215)
+            self._sync_controls()
             return
-        width = max(1, self.preview_scroll.viewport().width() - 12)
-        if self._preview_width == 390:
-            width = min(width, 390)
-        scaled = self._pixmap.scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
-        self.preview_image.setPixmap(scaled)
-        self.preview_image.setFixedHeight(max(150, scaled.height()))
-        self.preview_caption.setText(('Phone preview · 390 px' if self._preview_width == 390 else
-                                      'Desktop preview · 1280 px') + ' · not published')
+        _display_image(self.preview_scroll, self.preview_image, self._pixmap,
+                       self.image_mode.currentIndex() == 1, fit_width=True)
+        self.preview_caption.setText(('Phone preview · saved screenshot · 390 px' if self._preview_width == 390 else
+                                      'Desktop preview · saved screenshot · 1280 px') + ' · not published')
 
     def eventFilter(self, watched, event):
         if watched is self.preview_scroll.viewport() and event.type() == QEvent.Type.Resize:

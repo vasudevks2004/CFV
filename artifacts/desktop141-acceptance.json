@@ -1,0 +1,115 @@
+{
+  "version": "1.4.1",
+  "installed_payload": "1.4.1-bd000566293e5312",
+  "profile_isolated": true,
+  "physical_phone_tested": false,
+  "application_checks": {
+    "pinned_https_ready": true,
+    "Hello World evaluation_idempotency": true,
+    "Interactive counter evaluation_idempotency": true,
+    "isolated_chat_history_untouched": true,
+    "sites_survive_reconnection": true
+  },
+  "model_quality": {
+    "hello_world": {
+      "passed": false,
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept."
+    },
+    "interactive_create": {
+      "passed": false,
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept."
+    }
+  },
+  "jobs": {
+    "Hello World evaluation": {
+      "id": "422ef008-4362-4164-8932-0ead86f26f7b",
+      "site_id": "7ef3f887-8e91-42c6-8890-25110e3370f1",
+      "kind": "create",
+      "state": "failed",
+      "message": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796582746.7680342
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796582746.778739
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796582746.778739
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796582770.864606
+        },
+        {
+          "kind": "state",
+          "text": "Build failed; open the project checks for details. Saved versions and draft files were kept.",
+          "state": "failed",
+          "timestamp": 1796582770.8783348
+        }
+      ],
+      "created_at": 1796582746.6986597,
+      "updated_at": 1796582770.8783348
+    },
+    "Interactive counter evaluation": {
+      "id": "4263d660-1f6f-4c06-841a-25065cb92e19",
+      "site_id": "a6190662-19fa-4c9e-8b8f-f70d718cb89e",
+      "kind": "create",
+      "state": "failed",
+      "message": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "Planning your website",
+          "state": "working",
+          "timestamp": 1796582771.2893028
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796582771.296302
+        },
+        {
+          "kind": "log",
+          "text": "Checking local models and website tools before generation",
+          "state": "working",
+          "timestamp": 1796582771.2972991
+        },
+        {
+          "kind": "site_status",
+          "text": "Project status updated.",
+          "state": "working",
+          "timestamp": 1796582774.9575746
+        },
+        {
+          "kind": "state",
+          "text": "Build failed; open the project checks for details. Saved versions and draft files were kept.",
+          "state": "failed",
+          "timestamp": 1796582774.9585767
+        }
+      ],
+      "created_at": 1796582771.2595627,
+      "updated_at": 1796582774.9647384
+    }
+  },
+  "application_passed": false,
+  "model_quality_passed": null,
+  "model_quality_evaluated": false,
+  "classification": "Local-model runtime failed to allocate memory before source was generated. Not a generated-code quality failure."
+}
