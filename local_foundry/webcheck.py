@@ -1,33 +1,61 @@
 import json
 import os
-import shutil
 import re
+import shutil
+import socket
 from functools import partial
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import BaseServer
 from threading import Thread
 from urllib.parse import unquote, urlsplit
 
+from local_foundry.config import ROOT
 from local_foundry.events import Cancellation, Cancelled
 from local_foundry.processes import run_process, worker_command
-from local_foundry.config import ROOT
 from local_foundry.security import FolderPolicy, PolicyError
+
+MIN_VIEWPORT_WIDTH = 320
+MAX_VIEWPORT_WIDTH = 1920
+MIN_VIEWPORT_HEIGHT = 400
+MAX_VIEWPORT_HEIGHT = 1400
 
 
 def lint_commands(folder: Path) -> dict[str, list[str]]:
     node = shutil.which("node") or "node"
-    root = Path(os.environ.get('NAADAN_TOOL_HOME', str(ROOT)))
+    root = Path(os.environ.get("NAADAN_TOOL_HOME", str(ROOT)))
     tooling = root / "node_modules"
     return {
         "js_policy": [node, str(root / "web-tools/source-guard.cjs"), str(folder / "app.js")],
         "js_syntax": [node, "--check", str(folder / "app.js")],
-        "js_types": [node, str(tooling / "typescript/bin/tsc"), "--noEmit", "--allowJs", "--checkJs",
-                     "--strict", "--lib", "es2022,dom", "--typeRoots", str(root / "web-tools/empty-types"), str(folder / "app.js")],
-        "html_lint": [node, str(tooling / "html-validate/bin/html-validate.mjs"), "--config",
-                      str(root / "web-tools/htmlvalidate.json"), str(folder / "index.html")],
-        "css_lint": [node, str(tooling / "stylelint/bin/stylelint.mjs"), "--config",
-                     str(root / "web-tools/stylelint.json"), str(folder / "style.css")],
+        "js_types": [
+            node,
+            str(tooling / "typescript/bin/tsc"),
+            "--noEmit",
+            "--allowJs",
+            "--checkJs",
+            "--strict",
+            "--lib",
+            "es2022,dom",
+            "--typeRoots",
+            str(root / "web-tools/empty-types"),
+            str(folder / "app.js"),
+        ],
+        "html_lint": [
+            node,
+            str(tooling / "html-validate/bin/html-validate.mjs"),
+            "--config",
+            str(root / "web-tools/htmlvalidate.json"),
+            str(folder / "index.html"),
+        ],
+        "css_lint": [
+            node,
+            str(tooling / "stylelint/bin/stylelint.mjs"),
+            "--config",
+            str(root / "web-tools/stylelint.json"),
+            str(folder / "style.css"),
+        ],
     }
 
 
@@ -45,11 +73,23 @@ def source_guard(folder: Path) -> dict:
             continue
         source = path.read_text(encoding="utf-8-sig").replace("\ufeff", "")
         lowered = source.lower()
-        if any(marker in lowered for marker in ("@ts-ignore", "@ts-nocheck", "@ts-expect-error",
-                                                "stylelint-disable", "html-validate-disable")):
+        if any(
+            marker in lowered
+            for marker in (
+                "@ts-ignore",
+                "@ts-nocheck",
+                "@ts-expect-error",
+                "stylelint-disable",
+                "html-validate-disable",
+            )
+        ):
             errors.append(f"Checker suppression is forbidden: {name}")
-        if name == "app.js" and (re.search(r"\bimport\b|\brequire\s*\(", source) or re.search(r"^\s*///", source, re.M)):
-            errors.append("Self-contained JavaScript only: imports, require and compiler references are forbidden")
+        if name == "app.js" and (
+            re.search(r"\bimport\b|\brequire\s*\(", source) or re.search(r"^\s*///", source, re.M)
+        ):
+            errors.append(
+                "Self-contained JavaScript only: imports, require and compiler references are forbidden"
+            )
     return {"passed": not errors, "errors": errors}
 
 
@@ -60,10 +100,11 @@ class HTMLAudit(HTMLParser):
         self.ids: set[str] = set()
         self.errors: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
-        if attributes.get("id"):
-            self.ids.add(attributes["id"])
+        element_id = attributes.get("id")
+        if element_id:
+            self.ids.add(element_id)
         for key in ("src", "href"):
             value = attributes.get(key)
             if value:
@@ -84,10 +125,10 @@ def static_check(folder: Path) -> dict:
     index = folder / "index.html"
     if not index.is_file():
         return {"passed": False, "errors": ["Missing index.html"]}
-    for file in folder.glob("*.html"):
+    for candidate in folder.glob("*.html"):
         policy = FolderPolicy([folder])
         try:
-            file = policy.path(file)
+            file = policy.path(candidate)
         except PolicyError as exc:
             errors.append(str(exc))
             continue
@@ -123,14 +164,23 @@ def static_check(folder: Path) -> dict:
 
 
 class SafeHandler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, public_files: set[str] | None = None, **kwargs):
+    def __init__(
+        self,
+        request: socket.socket,
+        client_address: tuple[str, int],
+        server: BaseServer,
+        *,
+        public_files: set[str] | None = None,
+        directory: str | None = None,
+    ) -> None:
         self.public_files = public_files
-        super().__init__(*args, **kwargs)
-    def log_message(self, *args):
+        super().__init__(request, client_address, server, directory=directory)
+
+    def log_message(self, format: str, *args: object) -> None:
         pass
 
     def _allowed_target(self) -> bool:
-        path = unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
+        path = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
         if self.public_files is not None and path not in self.public_files:
             self.send_error(404)
             return False
@@ -138,11 +188,13 @@ class SafeHandler(SimpleHTTPRequestHandler):
         try:
             target = FolderPolicy([root]).path(Path(self.translate_path(self.path)))
             if self.public_files is not None and target == root:
-                target = FolderPolicy([root]).path(Path(self.directory) / 'index.html')
+                target = FolderPolicy([root]).path(Path(self.directory) / "index.html")
         except PolicyError:
             self.send_error(403)
             return False
-        if not target.is_relative_to(root) or any(part.startswith(".") for part in target.relative_to(root).parts):
+        if not target.is_relative_to(root) or any(
+            part.startswith(".") for part in target.relative_to(root).parts
+        ):
             self.send_error(403)
             return False
         if self.public_files is not None and target.relative_to(root).as_posix() not in self.public_files:
@@ -153,25 +205,30 @@ class SafeHandler(SimpleHTTPRequestHandler):
             return False
         return True
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         if self._allowed_target():
             super().do_GET()
 
-    def do_HEAD(self):
+    def do_HEAD(self) -> None:
         if self._allowed_target():
             super().do_HEAD()
 
-    def end_headers(self):
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; "
-                         "form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
+    def end_headers(self) -> None:
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; "
+            "form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+        )
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
 
 class Preview:
     def __init__(self, folder: Path, *, public_files: set[str] | None = None) -> None:
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SafeHandler, directory=str(folder), public_files=public_files))
+        self.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(SafeHandler, directory=str(folder), public_files=public_files)
+        )
         self.thread = Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         self.url = f"http://127.0.0.1:{self.server.server_port}"
@@ -182,36 +239,54 @@ class Preview:
         self.thread.join(timeout=2)
 
 
-def browser_check(folder: Path, url: str, checks: list[dict], cancel: Cancellation, *,
-                  viewport: tuple[int, int] | None = None, artifact_dir: Path | None = None) -> dict:
+def browser_check(
+    folder: Path,
+    url: str,
+    checks: list[dict],
+    cancel: Cancellation,
+    *,
+    viewport: tuple[int, int] | None = None,
+    artifact_dir: Path | None = None,
+) -> dict:
     target = artifact_dir or folder
     target.mkdir(parents=True, exist_ok=True)
     payload: dict = {"url": url, "checks": checks}
     if viewport is not None:
         width, height = viewport
-        if type(width) is not int or type(height) is not int or not 320 <= width <= 1920 or not 400 <= height <= 1400:
-            raise ValueError('Choose a bounded website preview size.')
-        payload['viewport'] = {'width': width, 'height': height}
+        if (
+            type(width) is not int
+            or type(height) is not int
+            or not MIN_VIEWPORT_WIDTH <= width <= MAX_VIEWPORT_WIDTH
+            or not MIN_VIEWPORT_HEIGHT <= height <= MAX_VIEWPORT_HEIGHT
+        ):
+            raise ValueError("Choose a bounded website preview size.")
+        payload["viewport"] = {"width": width, "height": height}
     spec = target / "browser-checks.json"
     spec.write_text(json.dumps(payload), encoding="utf-8")
     try:
-        command, environment = worker_command('local_foundry.browser_worker', str(spec))
+        command, environment = worker_command("local_foundry.browser_worker", str(spec))
     except RuntimeError as exc:
-        return {'passed': False, 'errors': [str(exc)], 'infrastructure_error': 'browser'}
+        return {"passed": False, "errors": [str(exc)], "infrastructure_error": "browser"}
     try:
         result = run_process(command, folder, cancel, 90, environment)
     except Cancelled:
         raise
     except Exception as exc:
-        return {'passed': False, 'errors': [str(exc)], 'infrastructure_error': 'worker'}
+        return {"passed": False, "errors": [str(exc)], "infrastructure_error": "worker"}
     try:
         report = json.loads(result["output"].strip().splitlines()[-1])
-        if (not isinstance(report, dict) or type(report.get('passed')) is not bool
-                or not isinstance(report.get('errors'), list)
-                or any(not isinstance(error, str) for error in report['errors'])
-                or (report['passed'] and result.get('returncode') != 0)):
-            raise ValueError('Invalid browser result')
+        if (
+            not isinstance(report, dict)
+            or type(report.get("passed")) is not bool
+            or not isinstance(report.get("errors"), list)
+            or any(not isinstance(error, str) for error in report["errors"])
+            or (report["passed"] and result.get("returncode") != 0)
+        ):
+            raise ValueError("Invalid browser result")
         return report
     except (ValueError, IndexError):
-        return {"passed": False, "errors": [result["output"] or "Browser worker returned no result"],
-                'infrastructure_error': 'worker'}
+        return {
+            "passed": False,
+            "errors": [result["output"] or "Browser worker returned no result"],
+            "infrastructure_error": "worker",
+        }
