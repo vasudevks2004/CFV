@@ -1,0 +1,2 @@
+# Optional image pins remain separate from the base application environment.
+-r requirements-images.lock

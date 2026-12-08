@@ -123,10 +123,12 @@ Settings also retains **Advanced API requests** for one-time GitHub `/repos/` or
 
 ## Checks and laptop acceptance
 
+For the pinned development environment, CI matrix, coverage floor and secret
+checks, follow [Quality gates](docs/QUALITY.md). Keep the optional image backend
+in its existing environment; the quality environment uses a newer build tool.
+
 ```powershell
-.venv\Scripts\python.exe -m ruff check local_foundry tests scripts
-.venv\Scripts\python.exe -m mypy local_foundry
-.venv\Scripts\python.exe -m pytest -q
+python scripts/check.py
 # With Wi-Fi/Ethernet disabled:
 .venv\Scripts\python.exe scripts/verify_runtime.py --url http://127.0.0.1:11435 --portfolio --image sd-turbo
 ```

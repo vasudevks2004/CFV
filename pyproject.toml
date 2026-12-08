@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -15,7 +15,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-qt", "ruff", "mypy", "types-jsonschema", "types-psutil", "types-Pygments"]
+dev = [
+  "pytest", "pytest-qt", "pytest-cov", "ruff", "mypy", "types-jsonschema", "types-psutil",
+  "types-Pygments", "pip-audit", "pre-commit", "pre-commit-hooks", "detect-secrets",
+]
 images = ["diffusers==0.39.0", "transformers==4.57.6", "huggingface-hub==0.36.2", "accelerate==1.16.0",
           "safetensors", "Pillow", "sentencepiece", "protobuf", "bitsandbytes==0.50.2"]
 
@@ -31,16 +34,47 @@ local_foundry = ["assets/**/*"]
 
 [tool.ruff]
 line-length = 110
+target-version = "py312"
+extend-exclude = [".runtime", "dist", "projects", "models", "data", "node_modules"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "E501", "F", "B", "UP", "SIM", "C4", "PL", "S", "RET", "PTH", "I"]
+# Optional Windows/Qt imports are deliberately lazy. Large existing coordinators
+# retain their control flow; correctness rules remain enabled during this phase.
+ignore = ["PLC0415", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004"]
+# This is an executable integration-test harness, not application authorization.
+"postman/run_plugins.py" = ["S101"]
+# UI dimensions and layout indexes read more clearly beside the widgets they size.
+"local_foundry/*_ui.py" = ["PLR2004"]
+"local_foundry/app.py" = ["PLR2004"]
+"local_foundry/chat_widgets.py" = ["PLR2004"]
+"local_foundry/diagrams.py" = ["PLR2004"]
+"local_foundry/lesson_visual_widgets.py" = ["PLR2004"]
+"local_foundry/theme.py" = ["PLR2004"]
 
 [tool.mypy]
 python_version = "3.12"
+platform = "win32"
 check_untyped_defs = true
+disallow_untyped_defs = true
+warn_return_any = true
 ignore_missing_imports = true
 exclude = [".venv", ".runtime", "projects"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
+
+[tool.coverage.run]
+source = ["local_foundry"]
+relative_files = true
+
+[tool.coverage.report]
+# Complete Windows baseline: 81.04% (8225/10149), with all gates and tests present.
+# scripts/check_coverage_floor.py rejects reductions against the base commit.
+fail_under = 81.04
+precision = 2
+show_missing = true
