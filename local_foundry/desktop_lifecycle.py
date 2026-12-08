@@ -1,13 +1,20 @@
 """Single user session, visible tray controls and optional Windows login launch."""
+
+import contextlib
 import hashlib
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QTimer, SIGNAL, Signal
+from PySide6.QtCore import SIGNAL, QCoreApplication, QEventLoop, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+
+MIN_ACTIVATION_TIMEOUT_MS = 100
+MAX_ACTIVATION_TIMEOUT_MS = 10000
+MAX_ACTIVATION_MESSAGE_BYTES = 32
+MAX_ACTIVATION_CLIENTS = 16
 
 
 class ActivationUnconfirmed(RuntimeError):
@@ -19,10 +26,10 @@ class SingleInstance(QObject):
 
     def __init__(self, home: Path, *, activation_timeout_ms: int = 3000):
         super().__init__()
-        if not 100 <= activation_timeout_ms <= 10000:
-            raise ValueError('Choose a bounded application activation timeout.')
+        if not MIN_ACTIVATION_TIMEOUT_MS <= activation_timeout_ms <= MAX_ACTIVATION_TIMEOUT_MS:
+            raise ValueError("Choose a bounded application activation timeout.")
         self.activation_timeout_ms = activation_timeout_ms
-        self.name = 'naadan-ai-' + hashlib.sha256(str(home.resolve()).casefold().encode()).hexdigest()[:24]
+        self.name = "naadan-ai-" + hashlib.sha256(str(home.resolve()).casefold().encode()).hexdigest()[:24]
         self.server = QLocalServer(self)
         self.server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
         self.server.setMaxPendingConnections(16)
@@ -35,7 +42,7 @@ class SingleInstance(QObject):
         client.connectToServer(self.name)
         if client.waitForConnected(500):
             try:
-                request, expected = (b'show\n', b'handled\n') if activate else (b'ping\n', b'alive\n')
+                request, expected = (b"show\n", b"handled\n") if activate else (b"ping\n", b"alive\n")
                 if client.write(request) != len(request):
                     raise self._unconfirmed()
                 client.flush()
@@ -48,7 +55,7 @@ class SingleInstance(QObject):
                     reply.extend(client.readAll().data())
                     if reply == expected:
                         return False
-                    if b'\n' in reply or len(reply) > 32:
+                    if b"\n" in reply or len(reply) > MAX_ACTIVATION_MESSAGE_BYTES:
                         break
                     if client.state() == QLocalSocket.LocalSocketState.UnconnectedState:
                         break
@@ -60,25 +67,26 @@ class SingleInstance(QObject):
         if self.server.listen(self.name):
             return True
         # Never remove another live Windows named pipe or steal its database.
-        if os.name != 'nt':
+        if os.name != "nt":
             QLocalServer.removeServer(self.name)
             return self.server.listen(self.name)
-        raise RuntimeError('naadan.ai is already starting. Try opening it again in a moment.')
+        raise RuntimeError("naadan.ai is already starting. Try opening it again in a moment.")
 
     @staticmethod
     def _unconfirmed() -> ActivationUnconfirmed:
         return ActivationUnconfirmed(
-            'naadan.ai is already running, but its window did not respond. '
-            'Wait a moment and try the shortcut again, or use the naadan.ai tray icon. '
-            'No additional copy was started and your chats were left unchanged.')
+            "naadan.ai is already running, but its window did not respond. "
+            "Wait a moment and try the shortcut again, or use the naadan.ai tray icon. "
+            "No additional copy was started and your chats were left unchanged."
+        )
 
-    def _accept(self):
+    def _accept(self) -> None:
         while self.server.hasPendingConnections():
             client = self.server.nextPendingConnection()
             if client is None:
                 continue
             client.setParent(self)
-            if len(self._clients) >= 16:
+            if len(self._clients) >= MAX_ACTIVATION_CLIENTS:
                 client.abort()
                 client.deleteLater()
                 continue
@@ -97,12 +105,12 @@ class SingleInstance(QObject):
             return
         if client.bytesAvailable():
             content.extend(client.read(33).data())
-        if len(content) > 32:
+        if len(content) > MAX_ACTIVATION_MESSAGE_BYTES:
             self._drop(client)
-        elif b'\n' in content:
-            if content == b'ping\n':
-                self._ack(client, b'alive\n')
-            elif content == b'show\n':
+        elif b"\n" in content:
+            if content == b"ping\n":
+                self._ack(client, b"alive\n")
+            elif content == b"show\n":
                 self._pending.add(client)
                 self.window_ready()
             else:
@@ -115,13 +123,13 @@ class SingleInstance(QObject):
         acknowledged only after the owning Qt thread handles the show signal;
         a successful pipe connection alone never claims the window reopened.
         """
-        if not self.receivers(SIGNAL('show_requested()')):
+        if not self.receivers(SIGNAL("show_requested()")):
             return
         for client in tuple(self._pending):
             if client in self._clients:
                 self._pending.discard(client)
                 self.show_requested.emit()
-                self._ack(client, b'handled\n')
+                self._ack(client, b"handled\n")
 
     def _ack(self, client: QLocalSocket, reply: bytes) -> None:
         self._clients.pop(client, None)
@@ -149,33 +157,42 @@ class SingleInstance(QObject):
 
 
 def launch_command(background: bool = False, executable: Path | None = None) -> list[str]:
-    args = [str(executable)] if executable else [sys.executable] if getattr(sys, 'frozen', False) else [str(Path(sys.executable).with_name('pythonw.exe')),
-                                                               '-m', 'local_foundry.desktop']
+    args = (
+        [str(executable)]
+        if executable
+        else [sys.executable]
+        if getattr(sys, "frozen", False)
+        else [str(Path(sys.executable).with_name("pythonw.exe")), "-m", "local_foundry.desktop"]
+    )
     if background:
-        args.append('--background')
+        args.append("--background")
     return args
 
 
 def login_start_enabled() -> bool:
-    if os.name != 'nt':
+    if os.name != "nt":
         return False
     import winreg
+
     try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
-            return bool(winreg.QueryValueEx(key, 'naadan.ai')[0])
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"
+        ) as key:
+            return bool(winreg.QueryValueEx(key, "naadan.ai")[0])
     except OSError:
         return False
 
 
 def set_login_start(enabled: bool, executable: Path | None = None) -> None:
-    if os.name != 'nt':
-        raise RuntimeError('Automatic login startup is available on Windows.')
+    if os.name != "nt":
+        raise RuntimeError("Automatic login startup is available on Windows.")
     import winreg
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Run') as key:
+
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
         if enabled:
-            winreg.SetValueEx(key, 'naadan.ai', 0, winreg.REG_SZ, subprocess.list2cmdline(launch_command(True, executable)))
+            winreg.SetValueEx(
+                key, "naadan.ai", 0, winreg.REG_SZ, subprocess.list2cmdline(launch_command(True, executable))
+            )
         else:
-            try:
-                winreg.DeleteValue(key, 'naadan.ai')
-            except FileNotFoundError:
-                pass
+            with contextlib.suppress(FileNotFoundError):
+                winreg.DeleteValue(key, "naadan.ai")
