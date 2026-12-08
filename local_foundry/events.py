@@ -1,3 +1,4 @@
+import contextlib
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -42,10 +43,8 @@ class Cancellation:
             callbacks = self._callbacks[:]
             self._callbacks.clear()
         for callback in callbacks:
-            try:
+            with contextlib.suppress(Exception):
                 callback()
-            except Exception:
-                pass
 
     def check(self) -> None:
         if self.event.is_set():

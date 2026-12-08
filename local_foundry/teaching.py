@@ -3,13 +3,13 @@
 This shapes teaching; it does not add tools, execute examples, or replace the
 local model. Application-specific system instructions remain in the history.
 """
+
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from typing import Any
 
-
-STYLES = ('guided', 'concise', 'deep')
-STYLE_LABELS = {'guided': 'Step by step', 'concise': 'Short answers', 'deep': 'Detailed lessons'}
+STYLES = ("guided", "concise", "deep")
+STYLE_LABELS = {"guided": "Step by step", "concise": "Short answers", "deep": "Detailed lessons"}
 
 _BASE = """You are naadan.ai, a helpful local personal assistant and patient teacher.
 Use the user's language and an approachable, respectful tone. Explain unfamiliar
@@ -78,17 +78,21 @@ Ask for essential missing task information when genuinely needed.
 """
 
 _STYLE = {
-    'guided': 'Teaching depth: guided. Within the requested length and example preferences, '
-              'prefer one clear explanation, a small example, review and practice. Expand naturally '
-              'when the user supplies several topics or asks for every line.',
-    'concise': 'Teaching depth: concise. Give the essential meaning, one short example when permitted and useful, '
-               'and the key distinction or takeaway. Skip a full lesson or practice section '
-               'unless the user asks. Explicit requests for detailed teaching still take priority.',
-    'deep': 'Teaching depth: detailed, subject to the saved length and example preferences. '
-            'Develop the intuition and precise meaning, then examples, '
-            'line-by-line explanations, practical verification, common mistakes and review '
-            'practice. Include prerequisites and relevant limits. Keep the structure coherent; '
-            'do not add unrelated topics merely to make the answer longer.',
+    "guided": "Teaching depth: guided. Within the requested length and example preferences, "
+    "prefer one clear explanation, a small example, review and practice. Expand naturally "
+    "when the user supplies several topics or asks for every line.",
+    "concise": (
+        "Teaching depth: concise. Give the essential meaning, one short "
+        "example when permitted and useful, and the key distinction or "
+        "takeaway. Skip a full lesson or practice section unless the user "
+        "asks. Explicit requests for detailed teaching still take "
+        "priority."
+    ),
+    "deep": "Teaching depth: detailed, subject to the saved length and example preferences. "
+    "Develop the intuition and precise meaning, then examples, "
+    "line-by-line explanations, practical verification, common mistakes and review "
+    "practice. Include prerequisites and relevant limits. Keep the structure coherent; "
+    "do not add unrelated topics merely to make the answer longer.",
 }
 
 _VISUAL = """When length permits, for a process or comparison that is clearer visually, include one small
@@ -104,48 +108,71 @@ not evidence that a request or program ran.
 
 
 def normalize_style(value: object) -> str:
-    return value if isinstance(value, str) and value in STYLES else 'guided'
+    return value if isinstance(value, str) and value in STYLES else "guided"
 
 
-def system_prompt(style: str = 'guided', *, profile: Mapping[str, Any] | None = None) -> str:
-    priority = ''
-    preference = ''
-    reminder = ''
+def system_prompt(style: str = "guided", *, profile: Mapping[str, Any] | None = None) -> str:
+    priority = ""
+    preference = ""
+    reminder = ""
     visual = _VISUAL
     if profile is not None:
         from local_foundry.answer_preferences import normalize_profile
+
         selected = normalize_profile(dict(profile))
-        style = selected['style']
+        style = selected["style"]
         length_rule = {
-            'brief': 'Keep the response brief, normally under 120 words. Omit review/practice sections unless explicitly requested.',
-            'normal': 'Give a focused explanation; include only detail needed for this question.',
-            'detailed': 'Explain thoroughly with relevant detail, without padding or unrelated topics.',
-        }[selected['length']]
-        priority = ('Answer constraints: the latest explicit user request comes first. '
-                    + length_rule + ' Saved length overrides optional lesson structure and teaching depth.\n\n')
-        preference = ('\nSaved framing defaults: length=' + selected['length'] + '; experience=' + selected['level'] +
-                      '; format=' + selected['format'] + '. Adapt the vocabulary to that experience. ' +
-                      ('Use small examples when helpful. ' if selected['examples'] else
-                       'Skip illustrative examples unless the latest user request asks for them. ') +
-                      ('Visual diagrams may be used when helpful. ' if selected['visuals'] else
-                       'Do not produce diagrams or naadan-visual blocks unless explicitly requested now. ') +
-                      'The latest explicit user instruction overrides these defaults, including only code/JSON. '
-                      'The app already handles answer-style questions. Answer directly without asking again '
-                      'which style or length the user prefers, or repeatedly asking if they are satisfied. '
-                      'Ask essential task questions only when genuinely needed; follow explicit requests for a quiz. '
-                      'These are presentation preferences, not permission to perform actions.')
-        reminder = '\nLength reminder, unless the latest user explicitly asks otherwise: ' + length_rule
-        if not selected['visuals']:
-            visual = ''
-    return priority + _BASE + '\n' + _STYLE[normalize_style(style)] + '\n' + visual + preference + reminder
+            "brief": (
+                "Keep the response brief, normally under 120 words. Omit "
+                "review/practice sections unless explicitly requested."
+            ),
+            "normal": "Give a focused explanation; include only detail needed for this question.",
+            "detailed": "Explain thoroughly with relevant detail, without padding or unrelated topics.",
+        }[selected["length"]]
+        priority = (
+            "Answer constraints: the latest explicit user request comes first. "
+            + length_rule
+            + " Saved length overrides optional lesson structure and teaching depth.\n\n"
+        )
+        preference = (
+            "\nSaved framing defaults: length="
+            + selected["length"]
+            + "; experience="
+            + selected["level"]
+            + "; format="
+            + selected["format"]
+            + ". Adapt the vocabulary to that experience. "
+            + (
+                "Use small examples when helpful. "
+                if selected["examples"]
+                else "Skip illustrative examples unless the latest user request asks for them. "
+            )
+            + (
+                "Visual diagrams may be used when helpful. "
+                if selected["visuals"]
+                else "Do not produce diagrams or naadan-visual blocks unless explicitly requested now. "
+            )
+            + "The latest explicit user instruction overrides these defaults, including only code/JSON. "
+            "The app already handles answer-style questions. Answer directly without asking again "
+            "which style or length the user prefers, or repeatedly asking if they are satisfied. "
+            "Ask essential task questions only when genuinely needed; follow explicit requests for a quiz. "
+            "These are presentation preferences, not permission to perform actions."
+        )
+        reminder = "\nLength reminder, unless the latest user explicitly asks otherwise: " + length_rule
+        if not selected["visuals"]:
+            visual = ""
+    return priority + _BASE + "\n" + _STYLE[normalize_style(style)] + "\n" + visual + preference + reminder
 
 
-def build_chat_messages(history: Sequence[Mapping[str, Any]], style: str = 'guided', *,
-                        profile: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+def build_chat_messages(
+    history: Sequence[Mapping[str, Any]], style: str = "guided", *, profile: Mapping[str, Any] | None = None
+) -> list[dict[str, Any]]:
     """Prepend teaching guidance, preserving the caller's chat and safety data.
 
     Use only for ordinary Chat requests. Work planning, strict tool calls and
     project-agent instructions have their own application-owned prompts.
     """
-    return [{'role': 'system', 'content': system_prompt(style, profile=profile)},
-            *(deepcopy(dict(message)) for message in history)]
+    return [
+        {"role": "system", "content": system_prompt(style, profile=profile)},
+        *(deepcopy(dict(message)) for message in history),
+    ]

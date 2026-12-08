@@ -1,9 +1,13 @@
 """Optional read-only providers; no startup calls, redirects, background polling or saved secrets."""
-from collections.abc import Callable
-from urllib.parse import urlsplit
-import re
-import httpx
+
 import json
+import re
+from collections.abc import Callable
+from typing import cast
+from urllib.parse import urlsplit
+
+import httpx
+
 from local_foundry.events import Cancellation
 from local_foundry.security import Approvals, PolicyError
 
@@ -13,8 +17,16 @@ class Integrations:
         self.approvals, self.indicator = approvals, indicator
         self.enabled = {"github": False, "supabase": False}
 
-    def request(self, provider: str, url: str, token: str, *, api_key: str = "", bearer: str = "",
-                cancel: Cancellation | None = None) -> dict | list:
+    def request(
+        self,
+        provider: str,
+        url: str,
+        token: str,
+        *,
+        api_key: str = "",
+        bearer: str = "",
+        cancel: Cancellation | None = None,
+    ) -> dict | list:
         if not self.enabled.get(provider, False):
             raise PolicyError("Integration is off")
         parts = urlsplit(url)
@@ -23,7 +35,9 @@ class Integrations:
         if provider == "github":
             valid = parts.hostname == "api.github.com" and parts.path.startswith("/repos/")
         else:
-            valid = bool(re.fullmatch(r"[a-z0-9-]+\.supabase\.co", parts.hostname or "")) and parts.path.startswith("/rest/v1/")
+            valid = bool(
+                re.fullmatch(r"[a-z0-9-]+\.supabase\.co", parts.hostname or "")
+            ) and parts.path.startswith("/rest/v1/")
             if not api_key.startswith("sb_publishable_"):
                 raise PolicyError("Use a Supabase publishable key; secret/service-role keys are forbidden")
         if not valid:
@@ -51,7 +65,7 @@ class Integrations:
                             data.extend(chunk)
                             if len(data) > 2**21:
                                 raise PolicyError("Provider response exceeds the 2 MB limit")
-                        return json.loads(data)
+                        return cast(dict | list, json.loads(data))
                 finally:
                     if cancel:
                         cancel.remove(client.close)
