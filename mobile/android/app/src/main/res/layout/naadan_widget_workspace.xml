@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Compact widget dimensions are unchanged; SmallSp applies only to the existing secondary labels. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/naadan_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/naadan_widget_background"
-    android:contentDescription="naadan.ai workspace. Open connection settings."
+    android:contentDescription="@string/widget_workspace_description"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -16,7 +18,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:contentDescription=""
+            android:contentDescription="@null"
             android:importantForAccessibility="no"
             android:src="@drawable/naadan_widget_mark" />
         <TextView
@@ -27,15 +29,16 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:singleLine="true"
-            android:text="naadan.ai"
+            android:text="@string/app_name"
             android:textColor="#ECEAE5"
             android:textSize="16sp" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="LOCAL AI"
+            android:text="@string/widget_local_ai"
             android:textColor="#A2A29D"
-            android:textSize="9sp" />
+            android:textSize="9sp"
+            tools:ignore="SmallSp" />
     </LinearLayout>
     <TextView
         android:id="@+id/naadan_widget_status"
@@ -44,7 +47,7 @@
         android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:singleLine="true"
-        android:text="Connect your laptop"
+        android:text="@string/widget_connect_laptop"
         android:textColor="#ECEAE5"
         android:textSize="13sp" />
     <TextView
@@ -54,7 +57,7 @@
         android:layout_marginTop="1dp"
         android:ellipsize="end"
         android:singleLine="true"
-        android:text="AI runs on your laptop"
+        android:text="@string/widget_model_default"
         android:textColor="#A2A29D"
         android:textSize="11sp" />
     <TextView
@@ -64,14 +67,17 @@
         android:layout_marginTop="1dp"
         android:ellipsize="end"
         android:singleLine="true"
-        android:text="No connection check yet"
+        android:text="@string/widget_not_checked"
         android:textColor="#A2A29D"
-        android:textSize="10sp" />
+        android:textSize="10sp"
+        tools:ignore="SmallSp" />
+    <!-- RemoteViews-compatible flexible spacer; its weight is intentional. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:orientation="horizontal" />
+        android:orientation="horizontal"
+        tools:ignore="UselessLeaf" />
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="32dp"
@@ -83,11 +89,11 @@
             android:layout_height="match_parent"
             android:layout_weight="1.35"
             android:background="@drawable/naadan_widget_primary"
-            android:contentDescription="Start a new naadan.ai chat"
+            android:contentDescription="@string/widget_new_chat_description"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:singleLine="true"
-            android:text="New chat"
+            android:text="@string/widget_new_chat"
             android:textColor="#252627"
             android:textSize="12sp" />
         <TextView
@@ -97,10 +103,10 @@
             android:layout_marginStart="7dp"
             android:layout_weight="1"
             android:background="@drawable/naadan_widget_action"
-            android:contentDescription="Open recent naadan.ai chats"
+            android:contentDescription="@string/widget_chats_description"
             android:gravity="center"
             android:singleLine="true"
-            android:text="Chats"
+            android:text="@string/widget_chats"
             android:textColor="#ECEAE5"
             android:textSize="12sp" />
         <TextView
@@ -110,10 +116,10 @@
             android:layout_marginStart="7dp"
             android:layout_weight="1"
             android:background="@drawable/naadan_widget_action"
-            android:contentDescription="Check the laptop connection"
+            android:contentDescription="@string/widget_connection_description"
             android:gravity="center"
             android:singleLine="true"
-            android:text="Laptop"
+            android:text="@string/widget_laptop"
             android:textColor="#ECEAE5"
             android:textSize="12sp" />
     </LinearLayout>

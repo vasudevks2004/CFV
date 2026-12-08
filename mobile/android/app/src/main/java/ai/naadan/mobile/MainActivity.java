@@ -565,7 +565,7 @@ public final class MainActivity extends Activity {
 
     private void renderAnswerStyle() {
         if (answerStyleButton == null) return;
-        answerStyleButton.setText("Answer style ▾");
+        answerStyleButton.setText(R.string.answer_style_button);
         answerStyleButton.setContentDescription("Answer style: " + AnswerPreferences.label(answerPreferences) + ". Change this chat's answer style");
         answerStyleButton.setEnabled(!working && !submitting);
     }
@@ -655,7 +655,7 @@ public final class MainActivity extends Activity {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(muted);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(connected);
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                if (working || submitting || conversationId != id || client == null) { result.setText("The conversation changed. Close this panel and try again."); return; }
+                if (working || submitting || conversationId != id || client == null) { result.setText(R.string.answer_preferences_changed); return; }
                 try {
                     JSONObject chosen = new JSONObject().put("style", AnswerPreferences.STYLE_VALUES[style.getSelectedItemPosition()])
                             .put("length", AnswerPreferences.LENGTH_VALUES[length.getSelectedItemPosition()])
@@ -664,7 +664,7 @@ public final class MainActivity extends Activity {
                     JSONObject body = new JSONObject().put("conversation_id", id == 0 ? JSONObject.NULL : id)
                             .put("profile", chosen).put("use_for_new_chats", defaults.isChecked());
                     final boolean useForNew = defaults.isChecked(); final BridgeClient current = client;
-                    view.setEnabled(false); result.setText("Saving answer preferences…");
+                    view.setEnabled(false); result.setText(R.string.answer_preferences_saving);
                     dialog.setCancelable(false); dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(false);
                     network.execute(() -> {
                         try { JSONObject saved = current.request("POST", "/v1/preferences", body); ui(() -> {
@@ -682,7 +682,7 @@ public final class MainActivity extends Activity {
                             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true); result.setText(error.getMessage());
                         }); }
                     });
-                } catch (Exception error) { result.setText("These preferences could not be prepared."); }
+                } catch (Exception error) { result.setText(R.string.answer_preferences_unavailable); }
             });
         });
         dialog.show();
@@ -1009,7 +1009,7 @@ public final class MainActivity extends Activity {
         LinearLayout rows = vertical(); list.addView(rows);
         renderHistoryRows(rows, offline == null ? new JSONArray() : offline.history(), true);
         content.addView(scroll);
-        if (client == null) { note.setText("Cached on phone · connect your laptop to refresh"); gap(list, 20); list.addView(button("Connect laptop", true, view -> showConnect(null))); return; }
+        if (client == null) { note.setText(R.string.history_connect_refresh); gap(list, 20); list.addView(button("Connect laptop", true, view -> showConnect(null))); return; }
         BridgeClient current = client;
         network.execute(() -> {
             try { JSONObject result = current.request("GET", "/v1/conversations", null); ui(() -> {
@@ -1018,7 +1018,7 @@ public final class MainActivity extends Activity {
                 note.setText(conversations == null || conversations.length() == 0 ? "Your saved chats will appear here." : "Saved on your laptop");
                 if (conversations != null && offline != null) try { offline.saveHistory(conversations); } catch (IOException error) { savingFailed(error); }
                 setStatus(engineReady ? "Laptop history refreshed" : "History refreshed · local AI unavailable", true); renderHistoryRows(rows, conversations == null ? new JSONArray() : conversations, false);
-            }); } catch (IOException error) { ui(() -> { if (current != client) return; if ("history".equals(page)) note.setText("Offline · cached titles shown. Recent cached chats are available on this phone."); setStatus(error.getMessage(), false); }); }
+            }); } catch (IOException error) { ui(() -> { if (current != client) return; if ("history".equals(page)) note.setText(R.string.history_offline_cached); setStatus(error.getMessage(), false); }); }
         });
     }
 
@@ -1164,10 +1164,10 @@ public final class MainActivity extends Activity {
             try {
                 PairingStore.Pairing candidate = PairingStore.parse(code.getText().toString()); BridgeClient next = new BridgeClient(candidate);
                 PairingStore.Pairing startedWith = pairing;
-                resultLabel.setText("Connecting securely to your laptop…"); resultLabel.setTextColor(muted); view.setEnabled(false);
+                resultLabel.setText(R.string.connection_connecting); resultLabel.setTextColor(muted); view.setEnabled(false);
                 boolean changedLaptop = pairing != null && !pairing.fingerprint.equals(candidate.fingerprint);
                 if (changedLaptop && sites != null && sites.isBusy()) {
-                    next.close(); view.setEnabled(true); resultLabel.setText("Finish, stop or check the Sites task before changing laptops."); return;
+                    next.close(); view.setEnabled(true); resultLabel.setText(R.string.connection_sites_busy); return;
                 }
                 Runnable connectNow = () -> network.execute(() -> {
                     try { JSONObject info = next.request("GET", "/v1/status", null); ui(() -> {
@@ -1184,7 +1184,7 @@ public final class MainActivity extends Activity {
                         activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
                         setStatus(runtimeStatus(info), true); showChat(); loadDefaultPreferences();
                     }); } catch (IOException error) { next.close(); ui(() -> {
-                        view.setEnabled(true); ((Button) view).setText("Try again"); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
+                        view.setEnabled(true); ((Button) view).setText(R.string.try_again); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
                         scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, setup.getTop() + resultLabel.getTop() - dp(200))));
                     }); }
                 });

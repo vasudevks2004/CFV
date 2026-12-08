@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Compact widget dimensions are unchanged; SmallSp applies only to the existing secondary labels. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/quick_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/naadan_widget_background"
-    android:contentDescription="Ask naadan.ai. Open a new chat."
+    android:contentDescription="@string/widget_quick_description"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:padding="12dp">
     <ImageView
         android:layout_width="28dp"
         android:layout_height="28dp"
-        android:contentDescription=""
+        android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:src="@drawable/naadan_widget_mark" />
     <LinearLayout
@@ -26,7 +28,7 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:singleLine="true"
-            android:text="Ask naadan.ai"
+            android:text="@string/widget_ask"
             android:textColor="#ECEAE5"
             android:textSize="14sp" />
         <TextView
@@ -36,8 +38,9 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:singleLine="true"
-            android:text="Start a new chat"
+            android:text="@string/widget_start_chat"
             android:textColor="#A2A29D"
-            android:textSize="10sp" />
+            android:textSize="10sp"
+            tools:ignore="SmallSp" />
     </LinearLayout>
 </LinearLayout>

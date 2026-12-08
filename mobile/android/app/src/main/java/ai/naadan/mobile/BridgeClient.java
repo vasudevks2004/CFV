@@ -1,5 +1,6 @@
 package ai.naadan.mobile;
 
+import android.annotation.SuppressLint;
 import org.json.JSONObject;
 import android.net.Network;
 import java.io.ByteArrayOutputStream;
@@ -45,6 +46,9 @@ public final class BridgeClient implements AutoCloseable {
         this(pairing, null, 4000, 8000);
     }
 
+    // The paired self-signed leaf is the trust anchor: validate its expiry and
+    // compare its exact SHA-256 pin before sending the pairing credential.
+    @SuppressLint("CustomX509TrustManager")
     BridgeClient(PairingStore.Pairing pairing, Network network, int connectTimeout, int readTimeout) throws IOException {
         this.pairing = pairing;
         this.network = network; this.connectTimeout = connectTimeout; this.readTimeout = readTimeout;

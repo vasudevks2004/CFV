@@ -39,9 +39,9 @@ public final class SitePreviewActivity extends Activity {
         int background = dark ? Color.rgb(33, 33, 33) : Color.WHITE, ink = dark ? 0xffececec : 0xff202123;
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(background);
         root.setFitsSystemWindows(true);
-        Button back = new Button(this); back.setText("Back to Sites"); back.setAllCaps(false); back.setTextColor(ink);
+        Button back = new Button(this); back.setText(R.string.sites_back); back.setAllCaps(false); back.setTextColor(ink);
         back.setBackgroundColor(background); back.setMinHeight(dp(48)); back.setOnClickListener(view -> finish()); root.addView(back);
-        TextView label = new TextView(this); label.setText("Visual preview only · test interactions on your laptop");
+        TextView label = new TextView(this); label.setText(R.string.sites_preview_explanation);
         label.setTextSize(12); label.setTextColor(ink); label.setPadding(dp(12), dp(4), dp(12), dp(8)); root.addView(label);
         try {
             bundleKey = getIntent().getStringExtra("bundle_key");
@@ -63,7 +63,7 @@ public final class SitePreviewActivity extends Activity {
             root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
             setContentView(root); web.loadUrl(assets.origin + "/index.html");
         } catch (Exception error) {
-            TextView message = new TextView(this); message.setText("This preview is unavailable. Return to Sites and open it again.");
+            TextView message = new TextView(this); message.setText(R.string.sites_preview_unavailable);
             message.setTextColor(ink); message.setPadding(dp(16), dp(16), dp(16), dp(16)); root.addView(message); setContentView(root);
         }
     }

@@ -1,5 +1,6 @@
 package ai.naadan.mobile;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
@@ -166,11 +167,15 @@ public final class PairingStore {
         } catch (Exception error) { return null; }
     }
 
+    // A cleared outbox entry must reach storage before a later retry/restart.
+    @SuppressLint("ApplySharedPref")
     public static void clearPendingRequest(Context context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove("pending_ciphertext").remove("pending_iv").commit();
     }
 
+    // Forgetting credentials is synchronous; apply() could retain them on crash.
+    @SuppressLint("ApplySharedPref")
     public static void clear(Context context) {
         OfflineStore.forget(context);
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit();

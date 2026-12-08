@@ -1,35 +1,43 @@
 plugins { id 'com.android.application' }
 
 android {
-    namespace 'ai.naadan.mobile'
-    compileSdk 36
+    namespace = 'ai.naadan.mobile'
+    compileSdk = 36
     defaultConfig {
-        applicationId 'ai.naadan.mobile'
-        minSdk 26
-        targetSdk 36
-        versionCode 7
-        versionName '1.4.0'
-        testInstrumentationRunner 'ai.naadan.mobile.MobileReviewInstrumentation'
+        applicationId = 'ai.naadan.mobile'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 7
+        versionName = '1.4.0'
+        testInstrumentationRunner = 'ai.naadan.mobile.MobileReviewInstrumentation'
     }
     signingConfigs {
         localRelease {
-            storeFile rootProject.file('../../data/android-signing/naadan-ai.p12')
-            storePassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
-            keyAlias 'naadan-ai'
-            keyPassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
-            storeType 'PKCS12'
+            storeFile = rootProject.file('../../data/android-signing/naadan-ai.p12')
+            storePassword = System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            keyAlias = 'naadan-ai'
+            keyPassword = System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            storeType = 'PKCS12'
         }
     }
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig signingConfigs.localRelease
+            minifyEnabled = false
+            signingConfig = signingConfigs.localRelease
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    lint { abortOnError true }
-    testBuildType 'release'
+    lint {
+        lintConfig = rootProject.file('lint.xml')
+        abortOnError = true
+        warningsAsErrors = true
+    }
+    testBuildType = 'release'
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

@@ -1,5 +1,6 @@
 package ai.naadan.mobile;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +22,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /** Bounded, declarative lesson flows. Every label is literal native text. */
+// Constructed with validated diagram data, never inflated from an XML layout.
+@SuppressLint("ViewConstructor")
 public final class LessonVisualView extends LinearLayout {
     private LinearLayout detail, summary;
     private Button expandButton;

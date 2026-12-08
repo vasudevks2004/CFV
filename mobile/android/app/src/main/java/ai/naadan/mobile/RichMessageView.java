@@ -1,5 +1,6 @@
 package ai.naadan.mobile;
 
+import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /** Bounded native lesson rendering: no HTML execution, JavaScript or remote loads. */
+// Constructed with message data and theme colors, never inflated from XML.
+@SuppressLint("ViewConstructor")
 public final class RichMessageView extends LinearLayout {
     private final int ink, muted, panel, line;
     public RichMessageView(Context context, String source, int ink, int muted, int panel, int line) {
@@ -75,7 +78,7 @@ public final class RichMessageView extends LinearLayout {
             addView(text, new LayoutParams(-1, -2)); cursor++;
         }
         if (cursor < rows.length) addView(label("More content is available using Copy message.", 12, muted));
-        Button copyMessage = new Button(getContext()); copyMessage.setText("Copy message"); copyMessage.setAllCaps(false);
+        Button copyMessage = new Button(getContext()); copyMessage.setText(R.string.copy_message); copyMessage.setAllCaps(false);
         copyMessage.setTextSize(12); copyMessage.setContentDescription("Copy complete message");
         copyMessage.setOnClickListener(view -> ((ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE))
             .setPrimaryClip(ClipData.newPlainText("naadan.ai message", source)));
@@ -101,7 +104,7 @@ public final class RichMessageView extends LinearLayout {
         frame.setPadding(dp(12), dp(6), dp(12), dp(10));
         LinearLayout header = new LinearLayout(getContext());
         header.addView(label(language.isEmpty() ? "Code" : language.substring(0, Math.min(32, language.length())), 12, muted), new LayoutParams(0, -2, 1));
-        Button copy = new Button(getContext()); copy.setText("Copy code"); copy.setAllCaps(false); copy.setTextSize(12);
+        Button copy = new Button(getContext()); copy.setText(R.string.copy_code); copy.setAllCaps(false); copy.setTextSize(12);
         copy.setMinHeight(dp(44)); copy.setContentDescription("Copy code example");
         copy.setOnClickListener(view -> ((ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE))
             .setPrimaryClip(ClipData.newPlainText("naadan.ai code", value)));
