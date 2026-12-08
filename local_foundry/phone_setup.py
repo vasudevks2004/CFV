@@ -1,19 +1,39 @@
 """Guided phone pairing with actual network checks and recoverable trust."""
+
+import contextlib
+import time
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from threading import Thread
-import time
 
-from PySide6.QtCore import QObject, Qt, Signal, QTimer, QUrl
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout,
-    QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 from local_foundry.mobile_bridge import MobileBridge
 from local_foundry.phone_discovery import lan_addresses, pinned_status
 from local_foundry.phone_network import inspect_network, repair_network
+
+PHONE_RECENTLY_SEEN_SECONDS = 60
 
 
 class _Signals(QObject):
@@ -29,7 +49,7 @@ def caption(text: str, style: str = "muted") -> QLabel:
 
 
 class MobileSetup(QDialog):
-    def __init__(self, bridge: MobileBridge, root: Path, parent=None) -> None:
+    def __init__(self, bridge: MobileBridge, root: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.bridge, self.root = bridge, root
         self.stopping = False
@@ -54,7 +74,9 @@ class MobileSetup(QDialog):
         layout.addWidget(caption("Chat on your phone. Let your laptop do the thinking.", "welcomeSubtitle"))
         self.status = caption("Preparing your connection…", "success")
         layout.addWidget(self.status)
-        self.details = caption("Keep both devices on the same Wi-Fi. Phone access can continue while naadan.ai is in the tray.")
+        self.details = caption(
+            "Keep both devices on the same Wi-Fi. Phone access can continue while naadan.ai is in the tray."
+        )
         layout.addWidget(self.details)
         self.progress = QProgressBar()
         self.progress.setRange(0, 0)
@@ -71,7 +93,10 @@ class MobileSetup(QDialog):
         self.repair.clicked.connect(self.fix)
         self.repair.hide()
         layout.addWidget(self.repair)
-        self.permission = caption("Windows may ask for administrator permission. This only allows naadan.ai's phone port from your Wi-Fi subnet.")
+        self.permission = caption(
+            "Windows may ask for administrator permission. This only allows "
+            "naadan.ai's phone port from your Wi-Fi subnet."
+        )
         self.permission.hide()
         layout.addWidget(self.permission)
         self.qr = QLabel()
@@ -81,8 +106,14 @@ class MobileSetup(QDialog):
         instructions.setObjectName("setupCard")
         steps = QVBoxLayout(instructions)
         steps.setSpacing(10)
-        for number, title, detail in [("1", "Open naadan.ai on your phone", "Use the latest Android installer below."),
-                ("2", "Connect your laptop", "Scan this QR with your camera, or open Connect in the phone app and paste the copied code.")]:
+        for number, title, detail in [
+            ("1", "Open naadan.ai on your phone", "Use the latest Android installer below."),
+            (
+                "2",
+                "Connect your laptop",
+                "Scan this QR with your camera, or open Connect in the phone app and paste the copied code.",
+            ),
+        ]:
             row = QHBoxLayout()
             badge = caption(number, "stepNumber")
             badge.setFixedSize(26, 26)
@@ -137,21 +168,24 @@ class MobileSetup(QDialog):
         self.timer.start()
         self.refresh()
 
-    def _work(self, action: str, operation) -> None:
+    def _work(self, action: str, operation: Callable[[], dict]) -> None:
         if self.busy:
             return
         self.busy = True
         self.phase = action
         self.refresh()
-        def run():
+
+        def run() -> None:
             try:
                 result = operation()
             except Exception:
-                result = {"ok": False, "error": "Could not complete the connection check. Check your Wi-Fi and try again."}
-            try:
+                result = {
+                    "ok": False,
+                    "error": "Could not complete the connection check. Check your Wi-Fi and try again.",
+                }
+            with contextlib.suppress(RuntimeError):
                 self.signals.completed.emit(action, result)
-            except RuntimeError:
-                pass
+
         Thread(target=run, name="naadan-phone-check", daemon=True).start()
 
     def prepare_if_needed(self) -> None:
@@ -182,15 +216,18 @@ class MobileSetup(QDialog):
         address = info.url.split("//", 1)[1].rsplit(":", 1)[0]
         port = int(info.url.rsplit(":", 1)[1])
         self.bridge.store.set_setting("phone_connection", {"host": address, "port": port})
-        def check():
+
+        def check() -> dict:
             import base64
             import json
+
             token = json.loads(base64.urlsafe_b64decode(info.pairing_code.split(":", 1)[1] + "=="))["token"]
             pinned_status(info.url, token, info.fingerprint, self.bridge.config.home / "mobile/cert.pem")
             result = inspect_network(self.root, address, port)
             result["service_ok"] = True
             result["checked_url"] = info.url
             return result
+
         self._work("inspect", check)
 
     def fix(self) -> None:
@@ -218,8 +255,13 @@ class MobileSetup(QDialog):
         info = self.bridge.info
         blocked = self.network.get("blocked", False)
         needs_repair = blocked or self.network.get("repair_needed", False)
-        verified = bool(info and self.network.get("checked_url") == info.url and self.network.get("ok")
-                        and self.network.get("service_ok") and not needs_repair)
+        verified = bool(
+            info
+            and self.network.get("checked_url") == info.url
+            and self.network.get("ok")
+            and self.network.get("service_ok")
+            and not needs_repair
+        )
         self.progress.setVisible(self.busy)
         self.enable.setVisible(not running)
         self.enable.setEnabled(not self.busy)
@@ -237,8 +279,13 @@ class MobileSetup(QDialog):
             self.status.style().unpolish(self.status)
             self.status.style().polish(self.status)
         if self.busy:
-            self.status.setText({"repair": "Waiting for Windows permission, then repairing this connection…",
-                "stop": "Pausing phone access…", "reset": "Forgetting paired phones…"}.get(self.phase, "Checking your connection…"))
+            self.status.setText(
+                {
+                    "repair": "Waiting for Windows permission, then repairing this connection…",
+                    "stop": "Pausing phone access…",
+                    "reset": "Forgetting paired phones…",
+                }.get(self.phase, "Checking your connection…")
+            )
         elif self.network.get("ok") is False:
             self.status.setText(self.network.get("error", "The connection needs attention."))
         elif blocked:
@@ -249,7 +296,11 @@ class MobileSetup(QDialog):
             self.status.setText("Connection check needed. Close and reopen Connect phone to try again.")
         elif running and self.bridge.last_seen:
             checked = datetime.fromtimestamp(self.bridge.last_seen).strftime("%H:%M")
-            state = "Phone connected" if time.time() - self.bridge.last_seen < 60 else "Ready · phone last seen"
+            state = (
+                "Phone connected"
+                if time.time() - self.bridge.last_seen < PHONE_RECENTLY_SEEN_SECONDS
+                else "Ready · phone last seen"
+            )
             self.status.setText(f"{state} · last checked {checked}")
         elif running:
             self.status.setText("Ready to connect your phone")
@@ -257,14 +308,21 @@ class MobileSetup(QDialog):
             self.status.setText("Phone access is paused")
         if info:
             address = info.url.split("//", 1)[1].rsplit(":", 1)[0]
-            self.details.setText("This address works over USB only. Choose Wi-Fi in Advanced options." if address == "127.0.0.1"
-                else f"Using your laptop's Wi-Fi address: {address}. Keep both devices on the same Wi-Fi.")
+            self.details.setText(
+                "This address works over USB only. Choose Wi-Fi in Advanced options."
+                if address == "127.0.0.1"
+                else f"Using your laptop's Wi-Fi address: {address}. Keep both devices on the same Wi-Fi."
+            )
         if info and verified and self._qr_code != info.pairing_code:
             import qrcode
             from qrcode.image.svg import SvgPathImage
+
             output = BytesIO()
-            qrcode.make("naadan://pair?data=" + info.pairing_code.removeprefix("NAADAN1:"),
-                        image_factory=SvgPathImage, border=4).save(output)
+            qrcode.make(
+                "naadan://pair?data=" + info.pairing_code.removeprefix("NAADAN1:"),
+                image_factory=SvgPathImage,
+                border=4,
+            ).save(output)
             pixmap = QPixmap(224, 224)
             pixmap.fill(Qt.GlobalColor.white)
             painter = QPainter(pixmap)
@@ -280,20 +338,32 @@ class MobileSetup(QDialog):
         if self.busy:
             return
         self.stopping = True
-        def pause():
+
+        def pause() -> dict:
             self.bridge.stop()
             return {"ok": True}
+
         self._work("stop", pause)
 
     def forget(self) -> None:
         if self.busy:
             return
-        if QMessageBox.question(self, "Forget paired phones?", "Your phones will need a new connection code.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+        if (
+            QMessageBox.question(
+                self,
+                "Forget paired phones?",
+                "Your phones will need a new connection code.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
             return
         self.stopping = True
-        def reset():
+
+        def reset() -> dict:
             self.bridge.stop()
             self.bridge.reset_pairing()
             return {"ok": True}
+
         self._work("reset", reset)
