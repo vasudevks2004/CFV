@@ -1,4 +1,5 @@
 """Real DPAPI and TLS-material checks in temporary folders only."""
+
 import base64
 import json
 import os
@@ -41,14 +42,15 @@ def test_host_change_retains_device_identity_and_explicit_reset_rotates_it(tmp_p
 @pytest.mark.skipif(os.name != "nt", reason="Current-user Windows DPAPI")
 def test_v1_protected_record_migrates_without_replacing_phone_trust(tmp_path):
     from dataclasses import replace
+
     helper = PhoneIdentity(tmp_path)
     record = replace(helper._create("192.168.1.39"), version=1)
     pin = helper._validate(record)
-    (tmp_path / 'identity.dpapi').write_bytes(helper._protect(helper._encode(record)))
-    assert PhoneIdentity(tmp_path).load_or_create('192.168.24.143')[1:] == (pin, record.token)
-    migrated = helper._decode(helper._unprotect((tmp_path / 'identity.dpapi').read_bytes()))
+    (tmp_path / "identity.dpapi").write_bytes(helper._protect(helper._encode(record)))
+    assert PhoneIdentity(tmp_path).load_or_create("192.168.24.143")[1:] == (pin, record.token)
+    migrated = helper._decode(helper._unprotect((tmp_path / "identity.dpapi").read_bytes()))
     assert migrated.version == 2
-    assert migrated.host == '192.168.1.39'
+    assert migrated.host == "192.168.1.39"
     assert helper._validate(migrated) == pin
 
 
@@ -79,7 +81,9 @@ def test_pem_projection_recovery_preserves_pin_and_token_after_interrupted_write
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Current-user Windows DPAPI")
-def test_valid_looking_corruption_in_unprotected_data_fails_application_integrity_check(tmp_path, monkeypatch):
+def test_valid_looking_corruption_in_unprotected_data_fails_application_integrity_check(
+    tmp_path, monkeypatch
+):
     _, _, token = PhoneIdentity(tmp_path).load_or_create("127.0.0.1")
     original = PhoneIdentity._unprotect
 
@@ -117,7 +121,8 @@ def test_non_windows_fallback_is_memory_only_and_never_writes_a_master_secret(tm
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("host", ["0.0.0.0", "8.8.8.8", "example.com", "::1", "224.0.0.1"])
+# Test exercises all-interface address handling; this is not a listener configuration.
+@pytest.mark.parametrize("host", ["0.0.0.0", "8.8.8.8", "example.com", "::1", "224.0.0.1"])  # noqa: S104
 def test_identity_refuses_public_or_ambiguous_addresses_without_writing_files(tmp_path, host):
     with pytest.raises(ValueError):
         PhoneIdentity(tmp_path).load_or_create(host)
