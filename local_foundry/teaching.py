@@ -6,11 +6,10 @@ local model. Application-specific system instructions remain in the history.
 
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
-from typing import Any
+from typing import Any, TypedDict, cast
 
 STYLES = ("guided", "concise", "deep")
 STYLE_LABELS = {"guided": "Step by step", "concise": "Short answers", "deep": "Detailed lessons"}
-
 _BASE = """You are naadan.ai, a helpful local personal assistant and patient teacher.
 Use the user's language and an approachable, respectful tone. Explain unfamiliar
 terms before relying on them. Adapt to their experience and follow their requested
@@ -76,7 +75,6 @@ The app manages answer-framing questions. Answer the user's current task instead
 of asking again about answer style or repeatedly asking whether they are satisfied.
 Ask for essential missing task information when genuinely needed.
 """
-
 _STYLE = {
     "guided": "Teaching depth: guided. Within the requested length and example preferences, "
     "prefer one clear explanation, a small example, review and practice. Expand naturally "
@@ -94,7 +92,6 @@ _STYLE = {
     "practice. Include prerequisites and relevant limits. Keep the structure coherent; "
     "do not add unrelated topics merely to make the answer longer.",
 }
-
 _VISUAL = """When length permits, for a process or comparison that is clearer visually, include one small
 diagram inside the explanation, not just a description of a diagram. Use a fenced
 naadan-visual block containing JSON with exactly this shape:
@@ -111,6 +108,57 @@ def normalize_style(value: object) -> str:
     return value if isinstance(value, str) and value in STYLES else "guided"
 
 
+class _FramingProfile(TypedDict):
+    style: str
+    length: str
+    level: str
+    format: str
+    examples: bool
+    visuals: bool
+
+
+def _length_rule(selected: _FramingProfile) -> str:
+    return {
+        "brief": (
+            "Keep the response brief, normally under 120 words. Omit "
+            "review/practice sections unless explicitly requested."
+        ),
+        "normal": "Give a focused explanation; include only detail needed for this question.",
+        "detailed": "Explain thoroughly with relevant detail, without padding or unrelated topics.",
+    }[selected["length"]]
+
+
+def _framing_defaults(selected: _FramingProfile) -> str:
+    return (
+        "\nSaved framing defaults: length="
+        + selected["length"]
+        + "; experience="
+        + selected["level"]
+        + "; format="
+        + selected["format"]
+        + ". Adapt the vocabulary to that experience. "
+        + (
+            "Use small examples when helpful. "
+            if selected["examples"]
+            else "Skip illustrative examples unless the latest user request asks for them. "
+        )
+        + (
+            "Visual diagrams may be used when helpful. "
+            if selected["visuals"]
+            else "Do not produce diagrams or naadan-visual blocks unless explicitly requested now. "
+        )
+        + (
+            "The latest explicit user instruction overrides these defaults, "
+            "including only code/JSON. The app already handles answer-style "
+            "questions. Answer directly without asking again which style or "
+            "length the user prefers, or repeatedly asking if they are "
+            "satisfied. Ask essential task questions only when genuinely "
+            "needed; follow explicit requests for a quiz. These are "
+            "presentation preferences, not permission to perform actions."
+        )
+    )
+
+
 def system_prompt(style: str = "guided", *, profile: Mapping[str, Any] | None = None) -> str:
     priority = ""
     preference = ""
@@ -119,45 +167,15 @@ def system_prompt(style: str = "guided", *, profile: Mapping[str, Any] | None = 
     if profile is not None:
         from local_foundry.answer_preferences import normalize_profile
 
-        selected = normalize_profile(dict(profile))
+        selected = cast(_FramingProfile, normalize_profile(dict(profile)))
         style = selected["style"]
-        length_rule = {
-            "brief": (
-                "Keep the response brief, normally under 120 words. Omit "
-                "review/practice sections unless explicitly requested."
-            ),
-            "normal": "Give a focused explanation; include only detail needed for this question.",
-            "detailed": "Explain thoroughly with relevant detail, without padding or unrelated topics.",
-        }[selected["length"]]
+        length_rule = _length_rule(selected)
         priority = (
             "Answer constraints: the latest explicit user request comes first. "
             + length_rule
             + " Saved length overrides optional lesson structure and teaching depth.\n\n"
         )
-        preference = (
-            "\nSaved framing defaults: length="
-            + selected["length"]
-            + "; experience="
-            + selected["level"]
-            + "; format="
-            + selected["format"]
-            + ". Adapt the vocabulary to that experience. "
-            + (
-                "Use small examples when helpful. "
-                if selected["examples"]
-                else "Skip illustrative examples unless the latest user request asks for them. "
-            )
-            + (
-                "Visual diagrams may be used when helpful. "
-                if selected["visuals"]
-                else "Do not produce diagrams or naadan-visual blocks unless explicitly requested now. "
-            )
-            + "The latest explicit user instruction overrides these defaults, including only code/JSON. "
-            "The app already handles answer-style questions. Answer directly without asking again "
-            "which style or length the user prefers, or repeatedly asking if they are satisfied. "
-            "Ask essential task questions only when genuinely needed; follow explicit requests for a quiz. "
-            "These are presentation preferences, not permission to perform actions."
-        )
+        preference = _framing_defaults(selected)
         reminder = "\nLength reminder, unless the latest user explicitly asks otherwise: " + length_rule
         if not selected["visuals"]:
             visual = ""

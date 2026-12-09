@@ -4,6 +4,8 @@ from typing import Self
 
 import psutil
 
+from local_foundry.diagnostics import log_expected
+
 
 def sample() -> dict:
     result = {
@@ -21,21 +23,29 @@ def sample() -> dict:
                 "memory_info"
             ]:
                 ollama_ram += process.info["memory_info"].rss / 2**20
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
+        except (psutil.NoSuchProcess, psutil.AccessDenied) as exc:
+            log_expected("metrics.process_unavailable", exc)
             continue
     result["ollama_ram_mb"] = ollama_ram
+    _gpu_metrics(result)
+    return result
+
+
+def _gpu_metrics(result: dict) -> None:
     try:
         import pynvml
-
+    except ImportError as exc:
+        log_expected("metrics.gpu_library_unavailable", exc)
+        return
+    try:
         pynvml.nvmlInit()
         try:
             memory = pynvml.nvmlDeviceGetMemoryInfo(pynvml.nvmlDeviceGetHandleByIndex(0))
             result.update(vram_mb=memory.used / 2**20, vram_total_mb=memory.total / 2**20)
         finally:
             pynvml.nvmlShutdown()
-    except Exception:  # noqa: S110 -- Optional GPU metrics must not break CPU-only operation.
-        pass
-    return result
+    except (pynvml.NVMLError, OSError) as exc:
+        log_expected("metrics.gpu_unavailable", exc)
 
 
 class PeakSampler:

@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from local_foundry.benchmark_trials import MEASUREMENT_ERRORS, measure_row
 from local_foundry.config import CANDIDATES
-from local_foundry.events import Cancellation
 from local_foundry.ollama import Ollama
 from local_foundry.telemetry import PeakSampler
 
@@ -55,9 +55,8 @@ CODE_CASES = [
 ]
 
 
-def safe_expression(source: str, a: int, b: int) -> int | float | bool:
-    tree = ast.parse(source.strip(), mode="eval")
-    allowed = (
+def _allowed_expression_nodes() -> tuple[type[ast.AST], ...]:
+    return (
         ast.Expression,
         ast.BinOp,
         ast.UnaryOp,
@@ -81,6 +80,11 @@ def safe_expression(source: str, a: int, b: int) -> int | float | bool:
         ast.IfExp,
         ast.Pow,
     )
+
+
+def safe_expression(source: str, a: int, b: int) -> int | float | bool:
+    tree = ast.parse(source.strip(), mode="eval")
+    allowed = _allowed_expression_nodes()
     nodes = list(ast.walk(tree))
     if len(nodes) > MAX_ARITHMETIC_NODES or any(not isinstance(node, allowed) for node in nodes):
         raise ValueError("Coding answer outside arithmetic sandbox")
@@ -149,7 +153,7 @@ def run(output: Path, url: str, models: list[str], contexts: list[int], require_
     try:
         report["ollama_version"] = api.get("/api/version")["version"]
         installed = {item["name"] for item in api.get("/api/tags")["models"]}
-    except Exception as exc:
+    except MEASUREMENT_ERRORS as exc:
         report["blocked"] = str(exc)
         (output / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return report
@@ -159,104 +163,13 @@ def run(output: Path, url: str, models: list[str], contexts: list[int], require_
         installed = {item["name"] for item in api.get("/api/tags")["models"]}
         if model not in installed:
             continue
-        peaks: PeakSampler | None = None
-        try:
-            cancel = Cancellation()
-            api.unload()
-            with PeakSampler() as peaks:
-                chunks = list(
-                    api.stream(model, [{"role": "user", "content": "Explain SQLite in 150 words."}], cancel)
-                )
-                final = chunks[-1]
-                row.update(
-                    load_seconds=final.get("load_duration", 0) / 1e9,
-                    tokens_per_second=final.get("eval_count", 0)
-                    / max(final.get("eval_duration", 1) / 1e9, 1e-9),
-                )
-                row["contexts"] = []
-                for context in contexts:
-                    api.unload()
-                    list(api.stream(model, [{"role": "user", "content": "Say ready."}], cancel, context))
-                    loaded = api.get("/api/ps")["models"]
-                    item: dict = next((entry for entry in loaded if entry["name"] == model), {})
-                    # Ollama reports model+KV residency. Compare resident size, not nominal VRAM capacity.
-                    full = bool(item.get("size")) and item.get("size_vram", 0) >= item["size"]
-                    actual = item.get("context_length")
-                    row["contexts"].append(
-                        {
-                            "requested": context,
-                            "actual": actual,
-                            "fully_gpu": full,
-                            "size": item.get("size"),
-                            "size_vram": item.get("size_vram"),
-                        }
-                    )
-                    if full and actual == context:
-                        row["max_tested_gpu_context"] = context
-                    else:
-                        break
-                successes = 0
-                tool_details = []
-                for prompt, expected, path in TOOL_CASES:
-                    try:
-                        answer = api.structured(
-                            model,
-                            [
-                                {"role": "system", "content": "Return a tool request as JSON."},
-                                {"role": "user", "content": prompt},
-                            ],
-                            TOOL_SCHEMA,
-                            cancel,
-                        )
-                        passed = answer["tool"] == expected and answer["arguments"]["path"] == path
-                        if expected == "write_file":
-                            passed = passed and answer["arguments"].get("content") == "hello"
-                        successes += passed
-                        tool_details.append({"prompt": prompt, "passed": passed, "answer": answer})
-                    except Exception as exc:
-                        tool_details.append({"prompt": prompt, "passed": False, "error": str(exc)})
-                row["tool_success"] = successes / 20
-                row["tool_cases"] = tool_details
-                coding = 0
-                row["coding_cases"] = []
-                for prompt, reference, pairs in CODE_CASES:
-                    text = "".join(
-                        chunk.get("message", {}).get("content", "")
-                        for chunk in api.stream(
-                            model,
-                            [
-                                {
-                                    "role": "user",
-                                    "content": (
-                                        f"Return ONLY a Python expression in a,b to {prompt}. No fences."
-                                    ),
-                                }
-                            ],
-                            cancel,
-                        )
-                    )
-                    try:
-                        passed = all(
-                            safe_expression(coding_answer(text), a, b) == safe_expression(reference, a, b)
-                            for a, b in pairs
-                        )
-                    except Exception:
-                        passed = False
-                    coding += passed
-                    row["coding_cases"].append({"prompt": prompt, "answer": text, "passed": passed})
-                row["coding_success"] = coding / 10
-            row.update(peaks.peaks)
-            row["status"] = "measured"
-        except Exception as exc:
-            row.update(status="failed", error=str(exc))
-        finally:
-            if peaks is not None:
-                row.update(peaks.peaks)
-            try:
-                api.unload()
-            except Exception as exc:
-                row["unload_error"] = str(exc)
+        measure_row(api, model, contexts, row, PeakSampler)
         (output / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    _finish_report(output, report)
+    return report
+
+
+def _finish_report(output: Path, report: dict) -> None:
     eligible = [
         row
         for row in report["rows"]
@@ -288,7 +201,6 @@ def run(output: Path, url: str, models: list[str], contexts: list[int], require_
         writer.writeheader()
         writer.writerows(report["rows"])
     (output / "benchmark.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-    return report
 
 
 def main() -> None:

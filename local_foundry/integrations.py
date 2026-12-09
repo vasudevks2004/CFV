@@ -43,7 +43,7 @@ class Integrations:
         if not valid:
             raise PolicyError("Endpoint is outside the supported provider API")
         self.approvals.consume(token, "network", {"provider": provider, "url": url})
-        self.indicator(f"ONLINE · {provider} · GET {url}")
+        self.indicator(f"ONLINE Â· {provider} Â· GET {url}")
         headers = {"Accept": "application/json"}
         if api_key:
             headers["apikey"] = api_key
@@ -54,20 +54,26 @@ class Integrations:
                 if cancel:
                     cancel.add(client.close)
                 try:
-                    with client.stream("GET", url, headers=headers) as response:
-                        response.raise_for_status()
-                        if response.is_redirect:
-                            raise PolicyError("Redirect refused; confirm the target explicitly")
-                        data = bytearray()
-                        for chunk in response.iter_bytes():
-                            if cancel:
-                                cancel.check()
-                            data.extend(chunk)
-                            if len(data) > 2**21:
-                                raise PolicyError("Provider response exceeds the 2 MB limit")
-                        return cast(dict | list, json.loads(data))
+                    return _read(client, url, headers, cancel)
                 finally:
                     if cancel:
                         cancel.remove(client.close)
         finally:
-            self.indicator("OFFLINE · local processing")
+            self.indicator("OFFLINE Â· local processing")
+
+
+def _read(
+    client: httpx.Client, url: str, headers: dict[str, str], cancel: Cancellation | None
+) -> dict | list:
+    with client.stream("GET", url, headers=headers) as response:
+        response.raise_for_status()
+        if response.is_redirect:
+            raise PolicyError("Redirect refused; confirm the target explicitly")
+        data = bytearray()
+        for chunk in response.iter_bytes():
+            if cancel:
+                cancel.check()
+            data.extend(chunk)
+            if len(data) > 2**21:
+                raise PolicyError("Provider response exceeds the 2 MB limit")
+        return cast(dict | list, json.loads(data))

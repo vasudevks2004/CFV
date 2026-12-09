@@ -239,6 +239,19 @@ class Preview:
         self.thread.join(timeout=2)
 
 
+def _viewport_payload(viewport: tuple[int, int] | None, payload: dict) -> None:
+    if viewport is not None:
+        width, height = viewport
+        if (
+            type(width) is not int
+            or type(height) is not int
+            or not MIN_VIEWPORT_WIDTH <= width <= MAX_VIEWPORT_WIDTH
+            or not MIN_VIEWPORT_HEIGHT <= height <= MAX_VIEWPORT_HEIGHT
+        ):
+            raise ValueError("Choose a bounded website preview size.")
+        payload["viewport"] = {"width": width, "height": height}
+
+
 def browser_check(
     folder: Path,
     url: str,
@@ -251,16 +264,7 @@ def browser_check(
     target = artifact_dir or folder
     target.mkdir(parents=True, exist_ok=True)
     payload: dict = {"url": url, "checks": checks}
-    if viewport is not None:
-        width, height = viewport
-        if (
-            type(width) is not int
-            or type(height) is not int
-            or not MIN_VIEWPORT_WIDTH <= width <= MAX_VIEWPORT_WIDTH
-            or not MIN_VIEWPORT_HEIGHT <= height <= MAX_VIEWPORT_HEIGHT
-        ):
-            raise ValueError("Choose a bounded website preview size.")
-        payload["viewport"] = {"width": width, "height": height}
+    _viewport_payload(viewport, payload)
     spec = target / "browser-checks.json"
     spec.write_text(json.dumps(payload), encoding="utf-8")
     try:
@@ -271,7 +275,7 @@ def browser_check(
         result = run_process(command, folder, cancel, 90, environment)
     except Cancelled:
         raise
-    except Exception as exc:
+    except (OSError, RuntimeError, ValueError) as exc:
         return {"passed": False, "errors": [str(exc)], "infrastructure_error": "worker"}
     try:
         report = json.loads(result["output"].strip().splitlines()[-1])

@@ -65,35 +65,7 @@ def resume_pending_recovery(path: Path) -> Path | None:
     if not journal.exists():
         return None
     try:
-        if journal.is_symlink() or journal.stat().st_size > MAX_RECOVERY_JOURNAL_BYTES:
-            raise ValueError()
-        record = json.loads(journal.read_text(encoding="utf-8"))
-        if (
-            not isinstance(record, dict)
-            or record.get("version") != 1
-            or record.get("database") != path.name
-            or not isinstance(record.get("folder"), str)
-            or not re.fullmatch(r"[0-9a-f]{32}", record["folder"])
-            or not isinstance(record.get("sha256"), str)
-            or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
-            or not isinstance(record.get("originals"), dict)
-            or set(record["originals"]) != set(_names(path))
-        ):
-            raise ValueError()
-        for expected in record["originals"].values():
-            if expected is not None and (
-                not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
-            ):
-                raise ValueError()
-        base = _recovery_base(path)
-        folder = base / cast(str, record["folder"])
-        if (
-            folder.is_symlink()
-            or folder.is_junction()
-            or folder.resolve().parent != base.resolve()
-            or not folder.is_dir()
-        ):
-            raise ValueError()
+        record, folder = _prepared_record(path, journal)
         staged = folder / "restored.sqlite3"
         installed = not staged.exists() and path.is_file() and _digest(path) == record["sha256"]
         if not installed:
@@ -102,26 +74,7 @@ def resume_pending_recovery(path: Path) -> Path | None:
                     "The staged recovery file is unavailable or changed. Existing files are retained."
                 )
             Store.validate_backup(staged)
-            for name, expected in record["originals"].items():
-                original = path.parent / name
-                preserved = folder / ("failed-" + name)
-                if expected is None:
-                    if original.exists():
-                        raise RecoveryError(
-                            "Profile files changed during recovery. Close other app copies before retrying."
-                        )
-                    continue
-                if preserved.exists():
-                    if _digest(preserved) != expected or original.exists():
-                        raise RecoveryError(
-                            "Recovery found conflicting profile files. Both copies were retained."
-                        )
-                else:
-                    if not original.is_file() or original.is_symlink() or _digest(original) != expected:
-                        raise RecoveryError(
-                            "A profile file changed during recovery. Existing files were retained."
-                        )
-                    original.replace(preserved)
+            _preserve_originals(path, folder, record)
             staged.replace(path)
         Store.validate_backup(path)
         record["phase"] = "complete"
@@ -160,19 +113,7 @@ def recover_from_backup(path: Path, source: Path) -> Path:
     folder = base / uuid4().hex
     folder.mkdir()
     staged = folder / "restored.sqlite3"
-    with (
-        closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as backup,
-        closing(sqlite3.connect(staged)) as target,
-    ):
-        backup.backup(target)
-    recovered_store = Store(staged)
-    try:
-        recovered_store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    finally:
-        recovered_store.close()
-    Store.validate_backup(staged)
-    with staged.open("r+b") as stream:
-        os.fsync(stream.fileno())
+    _stage_backup(source, staged)
     originals = {
         name: _digest(path.parent / name) if (path.parent / name).is_file() else None for name in _names(path)
     }
@@ -204,7 +145,7 @@ def _choose_backup(path: Path, error: Exception) -> Path | None:
         "naadan.ai could not read your saved chats. Your existing data will be retained. "
         "Choose a compatible backup to recover it, or cancel to close the app.",
     )
-    choose = dialog.addButton("Choose backup…", QMessageBox.ButtonRole.AcceptRole)
+    choose = dialog.addButton("Choose backupâ€¦", QMessageBox.ButtonRole.AcceptRole)
     dialog.addButton(QMessageBox.StandardButton.Cancel)
     dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
     dialog.exec()
@@ -250,3 +191,71 @@ def open_store(path: Path) -> Store:
             ) from error
         recover_from_backup(path, selected)
         return Store(path)
+
+
+def _prepared_record(path: Path, journal: Path) -> tuple[dict, Path]:
+    if journal.is_symlink() or journal.stat().st_size > MAX_RECOVERY_JOURNAL_BYTES:
+        raise ValueError()
+    record = json.loads(journal.read_text(encoding="utf-8"))
+    if (
+        not isinstance(record, dict)
+        or record.get("version") != 1
+        or record.get("database") != path.name
+        or not isinstance(record.get("folder"), str)
+        or not re.fullmatch(r"[0-9a-f]{32}", record["folder"])
+        or not isinstance(record.get("sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"])
+        or not isinstance(record.get("originals"), dict)
+        or set(record["originals"]) != set(_names(path))
+    ):
+        raise ValueError()
+    for expected in record["originals"].values():
+        if expected is not None and (
+            not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected)
+        ):
+            raise ValueError()
+    base = _recovery_base(path)
+    folder = base / cast(str, record["folder"])
+    if (
+        folder.is_symlink()
+        or folder.is_junction()
+        or folder.resolve().parent != base.resolve()
+        or not folder.is_dir()
+    ):
+        raise ValueError()
+    return record, folder
+
+
+def _preserve_originals(path: Path, folder: Path, record: dict) -> None:
+    for name, expected in record["originals"].items():
+        original = path.parent / name
+        preserved = folder / ("failed-" + name)
+        if expected is None:
+            if original.exists():
+                raise RecoveryError(
+                    "Profile files changed during recovery. Close other app copies before retrying."
+                )
+            continue
+        if preserved.exists():
+            if _digest(preserved) != expected or original.exists():
+                raise RecoveryError("Recovery found conflicting profile files. Both copies were retained.")
+        else:
+            if not original.is_file() or original.is_symlink() or _digest(original) != expected:
+                raise RecoveryError("A profile file changed during recovery. Existing files were retained.")
+            original.replace(preserved)
+
+
+def _stage_backup(source: Path, staged: Path) -> None:
+    with (
+        closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as backup,
+        closing(sqlite3.connect(staged)) as target,
+    ):
+        backup.backup(target)
+    recovered_store = Store(staged)
+    try:
+        recovered_store.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        recovered_store.close()
+    Store.validate_backup(staged)
+    with staged.open("r+b") as stream:
+        os.fsync(stream.fileno())

@@ -1,9 +1,18 @@
 """Spawned under a Job Object; browser HTTP requests are limited to the preview origin."""
 
+from __future__ import annotations
+
 import json
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import TYPE_CHECKING
+from urllib.parse import SplitResult, urlsplit
+
+from local_foundry.diagnostics import log_unexpected, safe_ui_failure
+
+if TYPE_CHECKING:
+    from playwright.sync_api import BrowserContext, Page, ViewportSize
 
 MAX_BROWSER_ERRORS = 100
 MIN_VIEWPORT_WIDTH = 320
@@ -39,7 +48,8 @@ def probe() -> dict:
 
 def audit(spec: dict) -> dict:
     try:
-        from playwright.sync_api import Route, ViewportSize, sync_playwright
+        from playwright.sync_api import Error as PlaywrightError
+        from playwright.sync_api import Route, sync_playwright
     except ImportError as exc:
         raise BrowserUnavailable(str(exc)) from exc
     errors: list[str] = []
@@ -52,19 +62,9 @@ def audit(spec: dict) -> dict:
     with sync_playwright() as playwright:
         try:
             browser = playwright.chromium.launch(headless=True, args=["--disable-background-networking"])
-        except Exception as exc:
+        except PlaywrightError as exc:
             raise BrowserUnavailable(str(exc)) from exc
-        viewport = spec.get("viewport", {"width": 1280, "height": 720})
-        if (
-            not isinstance(viewport, dict)
-            or set(viewport) != {"width", "height"}
-            or type(viewport["width"]) is not int
-            or type(viewport["height"]) is not int
-            or not MIN_VIEWPORT_WIDTH <= viewport["width"] <= MAX_VIEWPORT_WIDTH
-            or not MIN_VIEWPORT_HEIGHT <= viewport["height"] <= MAX_VIEWPORT_HEIGHT
-        ):
-            raise ValueError("Invalid website preview dimensions")
-        size: ViewportSize = {"width": viewport["width"], "height": viewport["height"]}
+        size = _viewport(spec)
         context = browser.new_context(service_workers="block", viewport=size)
 
         def route(request_route: Route) -> None:
@@ -88,55 +88,98 @@ def audit(spec: dict) -> dict:
             ),
         )
         page.goto(spec["url"], wait_until="networkidle")
-        for check in spec["checks"]:
-            try:
-                locator = page.locator(check["selector"])
-                locator.first.wait_for(state="visible", timeout=3000)
-                if check["action"] == "click":
-                    theme_state = (
-                        "() => JSON.stringify([document.documentElement.className,document"
-                        ".body.className,document.documentElement.getAttribute('style'),do"
-                        "cument.body.getAttribute('style'),getComputedStyle(document.body)"
-                        ".backgroundColor])"
-                    )
-                    before = page.evaluate(theme_state) if check["selector"] == "#theme-toggle" else None
-                    locator.first.click(timeout=3000)
-                    if before is not None:
-                        page.wait_for_timeout(150)
-                        if before == page.evaluate(theme_state):
-                            error("Theme toggle did not change the page class, style, or background")
-                if check.get("expected_text") and check["expected_text"] not in locator.first.inner_text():
-                    error(f"Expected text {check['expected_text']!r} at {check['selector']}")
-            except Exception as exc:
-                error(exc)
-        links = page.locator("a[href]").evaluate_all("els => els.map(e => e.href)")
-        for link in links:
-            parsed = urlsplit(link)
-            if parsed.scheme in {"mailto", "tel"}:
-                continue
-            if parsed.netloc != origin.netloc:
-                error(f"External link: {link}")
-            else:
-                response = context.request.get(link.split("#")[0])
-                if response.status >= HTTP_ERROR_STATUS:
-                    error(f"Broken link {response.status}: {link}")
+        _checks(page, spec["checks"], error)
+        _links(page, context, origin, error)
         page.screenshot(path=str(Path(spec["artifact_dir"]) / "preview.png"))
         browser.close()
     return {"passed": not errors, "errors": errors, "checks": spec["checks"]}
 
 
-if __name__ == "__main__":
-    try:
-        if sys.argv[1] == "--probe":
-            result = probe()
+def _viewport(spec: dict) -> ViewportSize:
+    viewport = spec.get("viewport", {"width": 1280, "height": 720})
+    if (
+        not isinstance(viewport, dict)
+        or set(viewport) != {"width", "height"}
+        or type(viewport["width"]) is not int
+        or type(viewport["height"]) is not int
+        or not MIN_VIEWPORT_WIDTH <= viewport["width"] <= MAX_VIEWPORT_WIDTH
+        or not MIN_VIEWPORT_HEIGHT <= viewport["height"] <= MAX_VIEWPORT_HEIGHT
+    ):
+        raise ValueError("Invalid website preview dimensions")
+    size: ViewportSize = {"width": viewport["width"], "height": viewport["height"]}
+    return size
+
+
+def _checks(page: Page, checks: list[dict], error: Callable[[object], None]) -> None:
+    from playwright.sync_api import Error as PlaywrightError
+
+    for check in checks:
+        try:
+            locator = page.locator(check["selector"])
+            locator.first.wait_for(state="visible", timeout=3000)
+            if check["action"] == "click":
+                theme_state = (
+                    "() => JSON.stringify([document.documentElement.className,document"
+                    ".body.className,document.documentElement.getAttribute('style'),do"
+                    "cument.body.getAttribute('style'),getComputedStyle(document.body)"
+                    ".backgroundColor])"
+                )
+                before = page.evaluate(theme_state) if check["selector"] == "#theme-toggle" else None
+                locator.first.click(timeout=3000)
+                if before is not None:
+                    page.wait_for_timeout(150)
+                    if before == page.evaluate(theme_state):
+                        error("Theme toggle did not change the page class, style, or background")
+            if check.get("expected_text") and check["expected_text"] not in locator.first.inner_text():
+                error(f"Expected text {check['expected_text']!r} at {check['selector']}")
+        except (PlaywrightError, KeyError, TypeError, ValueError) as exc:
+            error(exc)
+
+
+def _links(page: Page, context: BrowserContext, origin: SplitResult, error: Callable[[object], None]) -> None:
+    links = page.locator("a[href]").evaluate_all("els => els.map(e => e.href)")
+    for link in links:
+        parsed = urlsplit(link)
+        if parsed.scheme in {"mailto", "tel"}:
+            continue
+        if parsed.netloc != origin.netloc:
+            error(f"External link: {link}")
         else:
-            path = Path(sys.argv[1])
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            payload["artifact_dir"] = str(path.parent)
-            result = audit(payload)
-    except Exception as exc:
-        result = {"passed": False, "errors": [str(exc)]}
-        if isinstance(exc, BrowserUnavailable) or sys.argv[1:] == ["--probe"]:
+            response = context.request.get(link.split("#")[0])
+            if response.status >= HTTP_ERROR_STATUS:
+                error(f"Broken link {response.status}: {link}")
+
+
+def _expected_errors() -> tuple[type[Exception], ...]:
+    try:
+        from playwright.sync_api import Error as PlaywrightError
+    except ImportError:
+        return BrowserUnavailable, ValueError, OSError, ImportError, IndexError
+    return BrowserUnavailable, ValueError, OSError, ImportError, IndexError, PlaywrightError
+
+
+def main(argv: Sequence[str] | None = None) -> dict:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    try:
+        if arguments[0] == "--probe":
+            return probe()
+        path = Path(arguments[0])
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["artifact_dir"] = str(path.parent)
+        return audit(payload)
+    except _expected_errors() as error:
+        result = {"passed": False, "errors": [str(error)]}
+        if isinstance(error, BrowserUnavailable) or arguments == ["--probe"]:
             result["infrastructure_error"] = "browser"
+        return result
+    except Exception as error:
+        log_unexpected("browser.worker", error)
+        if arguments == ["--probe"]:
+            return {"passed": False, "errors": [safe_ui_failure()], "infrastructure_error": "browser"}
+        return {"passed": False, "errors": [safe_ui_failure()]}
+
+
+if __name__ == "__main__":
+    result = main()
     print(json.dumps(result))
     raise SystemExit(0 if result["passed"] else 1)

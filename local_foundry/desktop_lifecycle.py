@@ -1,7 +1,7 @@
 """Single user session, visible tray controls and optional Windows login launch."""
 
-import contextlib
 import hashlib
+import logging
 import os
 import subprocess
 import sys
@@ -10,6 +10,8 @@ from pathlib import Path
 
 from PySide6.QtCore import SIGNAL, QCoreApplication, QEventLoop, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+
+from local_foundry.diagnostics import log_unexpected
 
 MIN_ACTIVATION_TIMEOUT_MS = 100
 MAX_ACTIVATION_TIMEOUT_MS = 10000
@@ -24,7 +26,7 @@ class ActivationUnconfirmed(RuntimeError):
 class SingleInstance(QObject):
     show_requested = Signal()
 
-    def __init__(self, home: Path, *, activation_timeout_ms: int = 3000):
+    def __init__(self, home: Path, *, activation_timeout_ms: int = 3000) -> None:
         super().__init__()
         if not MIN_ACTIVATION_TIMEOUT_MS <= activation_timeout_ms <= MAX_ACTIVATION_TIMEOUT_MS:
             raise ValueError("Choose a bounded application activation timeout.")
@@ -179,7 +181,11 @@ def login_start_enabled() -> bool:
             winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run"
         ) as key:
             return bool(winreg.QueryValueEx(key, "naadan.ai")[0])
-    except OSError:
+    except FileNotFoundError as error:
+        logging.getLogger(__name__).debug("event=desktop.login_absent error_type=%s", type(error).__name__)
+        return False
+    except OSError as error:
+        log_unexpected("desktop.login_read", error)
         return False
 
 
@@ -194,5 +200,9 @@ def set_login_start(enabled: bool, executable: Path | None = None) -> None:
                 key, "naadan.ai", 0, winreg.REG_SZ, subprocess.list2cmdline(launch_command(True, executable))
             )
         else:
-            with contextlib.suppress(FileNotFoundError):
+            try:
                 winreg.DeleteValue(key, "naadan.ai")
+            except FileNotFoundError as error:
+                logging.getLogger(__name__).debug(
+                    "event=desktop.login_absent error_type=%s", type(error).__name__
+                )

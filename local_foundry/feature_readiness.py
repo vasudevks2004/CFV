@@ -17,6 +17,7 @@ from threading import Lock
 import httpx
 
 from local_foundry.config import ROOT, Config
+from local_foundry.diagnostics import log_unexpected
 from local_foundry.events import Cancellation, Cancelled
 from local_foundry.ollama import Ollama
 from local_foundry.processes import run_process, worker_command
@@ -61,7 +62,7 @@ _CACHE_LOCK = Lock()
 class InfrastructureError(RuntimeError):
     """A safe public explanation plus diagnostics for private local records."""
 
-    def __init__(self, code: str, diagnostic: object = ""):
+    def __init__(self, code: str, diagnostic: object = "") -> None:
         self.code = code if code in _MESSAGES else "worker"
         self.user_message, self.action = _MESSAGES[self.code]
         self.diagnostic = str(diagnostic)[:6000]
@@ -101,7 +102,8 @@ def model_readiness(config: Config, api: Ollama, cancel: Cancellation) -> tuple[
             raise ValueError("Invalid local model inventory")
     except Cancelled:
         raise
-    except Exception as exc:
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+        log_unexpected("readiness.model_inventory", exc)
         cancel.check()
         failure = InfrastructureError("connection", exc)
         entry = _entry(False, str(failure), failure.action, diagnostic=failure.diagnostic)
@@ -204,7 +206,7 @@ def require_tools(cancel: Cancellation, *, force: bool = False) -> dict:
         raise
     except InfrastructureError:
         raise
-    except Exception as exc:
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
         raise InfrastructureError("browser", exc) from exc
     cancel.check()
     entry = _entry(True, "Website checks and browser preview are ready.")

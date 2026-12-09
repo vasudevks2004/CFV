@@ -9,9 +9,11 @@ from pathlib import Path
 
 import httpx
 
+from local_foundry.diagnostics import log_unexpected
+
 
 class RuntimeHealth:
-    def __init__(self, url: str, home: Path):
+    def __init__(self, url: str, home: Path) -> None:
         self.url, self.home = url, home
         self._lock = threading.Lock()
         self._next_attempt = 0.0
@@ -33,8 +35,8 @@ class RuntimeHealth:
                         raise ValueError("Invalid local runtime response")
                 self._failures = 0
                 return True, "Local AI ready"
-            except (httpx.HTTPError, ValueError):
-                pass
+            except (httpx.HTTPError, ValueError) as error:
+                log_unexpected("runtime.health", error)
             if not recover or time.monotonic() < self._next_attempt:
                 return False, "Local AI unavailable · history and drafts are still available"
             self._failures += 1

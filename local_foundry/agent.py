@@ -1,9 +1,11 @@
 """Model JSON is a proposal. The registry is the sole tool execution boundary."""
 
 import json
+import sys
 from collections.abc import Callable
 from typing import cast
 
+from local_foundry.diagnostics import safe_ui_failure
 from local_foundry.events import Cancelled, State, Task
 from local_foundry.ollama import Ollama
 from local_foundry.security import PolicyError
@@ -16,6 +18,46 @@ class Agent:
 
     def run(self, model: str, messages: list[dict], task: Task, context: int = 4096) -> str:
         task.transition(State.WORKING, "Planning a controlled tool request")
+        tool_choices, schema, history = self._history(messages)
+        try:
+            for step in range(12):
+                response = self.api.structured(
+                    model,
+                    history,
+                    {"oneOf": tool_choices} if step == 0 else schema,
+                    task.cancel,
+                    context=context,
+                )
+                if "answer" in response:
+                    task.transition(State.FINISHED)
+                    return cast(str, response["answer"])
+                task.emit("tool", json.dumps(response, indent=2))
+                name = response["tool"]
+                result = self._dispatch(response, task)
+                task.emit("tool_result", json.dumps(result, default=str))
+                # No recursive parsing/dispatch of returned content is ever performed.
+                history.extend(
+                    [
+                        {"role": "assistant", "content": json.dumps(response)},
+                        {
+                            "role": "tool",
+                            "content": json.dumps({"untrusted_data": result}),
+                            "tool_name": name,
+                        },
+                    ]
+                )
+            raise RuntimeError("Tool step limit reached (12)")
+        finally:
+            error = sys.exception()
+            if isinstance(error, Cancelled):
+                task.transition(State.STOPPED)
+            elif isinstance(error, Exception):
+                if task.cancel.event.is_set():
+                    task.transition(State.STOPPED, "Stopped by user")
+                    raise Cancelled("Stopped by user") from error
+                task.transition(State.FAILED, safe_ui_failure())
+
+    def _history(self, messages: list[dict]) -> tuple[list[dict], dict, list[dict]]:
         tool_choices = [
             object_schema({"tool": {"const": tool.name}, "arguments": tool.schema}, ["tool", "arguments"])
             for tool in self.registry.tools.values()
@@ -37,69 +79,38 @@ class Agent:
             },
             *messages,
         ]
+        return tool_choices, schema, history
+
+    def _dispatch(self, response: dict, task: Task) -> dict:
+        token = None
+        name, args = response["tool"], response["arguments"]
         try:
-            for step in range(12):
-                response = self.api.structured(
-                    model,
-                    history,
-                    {"oneOf": tool_choices} if step == 0 else schema,
-                    task.cancel,
-                    context=context,
-                )
-                if "answer" in response:
-                    task.transition(State.FINISHED)
-                    return cast(str, response["answer"])
-                task.emit("tool", json.dumps(response, indent=2))
-                token = None
-                name, args = response["tool"], response["arguments"]
-                try:
-                    if name in {"write_file", "delete_file"}:
-                        path = self.registry.policy.path(args["path"])
-                        action, payload = "", {}
-                        if name == "delete_file":
-                            action, payload = "delete_file", {"path": str(path)}
-                        elif path.exists():
-                            action, payload = (
-                                "overwrite_file",
-                                {"path": str(path), "content": args["content"]},
-                            )
-                        if action:
-                            task.transition(State.WAITING, "Waiting for confirmation")
-                            token = self.approve(action, payload)
-                            task.cancel.check()
-                            task.transition(State.WORKING)
-                            if not token:
-                                raise Cancelled("User declined the action")
-                    result = self.registry.dispatch(response, source="model", approval=token)
-                    if name == "write_file":
-                        verified = self.registry.read(args["path"])
-                        if verified["content"] != args["content"]:
-                            raise RuntimeError("Written file did not match requested content")
-                        result["verified_readback"] = verified
-                    if name == "generate_image":
-                        task.emit("file", result["path"])
-                        task.emit("image", json.dumps(result))
-                except (PolicyError, OSError, ValueError) as exc:
-                    result = {"error": str(exc)}
-                task.emit("tool_result", json.dumps(result, default=str))
-                # No recursive parsing/dispatch of returned content is ever performed.
-                history.extend(
-                    [
-                        {"role": "assistant", "content": json.dumps(response)},
-                        {
-                            "role": "tool",
-                            "content": json.dumps({"untrusted_data": result}),
-                            "tool_name": name,
-                        },
-                    ]
-                )
-            raise RuntimeError("Tool step limit reached (12)")
-        except Cancelled:
-            task.transition(State.STOPPED)
-            raise
-        except Exception as exc:
-            if task.cancel.event.is_set():
-                task.transition(State.STOPPED, "Stopped by user")
-                raise Cancelled("Stopped by user") from exc
-            task.transition(State.FAILED, str(exc))
-            raise
+            if name in {"write_file", "delete_file"}:
+                path = self.registry.policy.path(args["path"])
+                action, payload = "", {}
+                if name == "delete_file":
+                    action, payload = "delete_file", {"path": str(path)}
+                elif path.exists():
+                    action, payload = (
+                        "overwrite_file",
+                        {"path": str(path), "content": args["content"]},
+                    )
+                if action:
+                    task.transition(State.WAITING, "Waiting for confirmation")
+                    token = self.approve(action, payload)
+                    task.cancel.check()
+                    task.transition(State.WORKING)
+                    if not token:
+                        raise Cancelled("User declined the action")
+            result = self.registry.dispatch(response, source="model", approval=token)
+            if name == "write_file":
+                verified = self.registry.read(args["path"])
+                if verified["content"] != args["content"]:
+                    raise RuntimeError("Written file did not match requested content")
+                result["verified_readback"] = verified
+            if name == "generate_image":
+                task.emit("file", result["path"])
+                task.emit("image", json.dumps(result))
+        except (PolicyError, OSError, ValueError) as exc:
+            result = {"error": str(exc)}
+        return result

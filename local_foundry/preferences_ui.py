@@ -91,6 +91,32 @@ class AnswerPreferencesDialog(QDialog):
         form.setVerticalSpacing(8)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        self._create_choices(profile)
+        form.addRow("Style", self.style_choice)
+        form.addRow("Length", self.length)
+        form.addRow("Experience", self.level)
+        layout.addLayout(form)
+        aids = QHBoxLayout()
+        aids.setSpacing(18)
+        aids.addWidget(self.examples)
+        aids.addWidget(self.visuals)
+        aids.addStretch(1)
+        layout.addLayout(aids)
+        layout.addWidget(self.for_new_chats)
+        layout.addWidget(_text("Your message can always override these choices.", True))
+        controls = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        controls.button(QDialogButtonBox.StandardButton.Save).setObjectName("primary")
+        controls.button(QDialogButtonBox.StandardButton.Cancel).setObjectName("componentSecondary")
+        for action in controls.buttons():
+            action.setMinimumHeight(36)
+        controls.accepted.connect(self.accept)
+        controls.rejected.connect(self.reject)
+        layout.addWidget(controls)
+        self.style_choice.currentIndexChanged.connect(self._preset)
+
+    def _create_choices(self, profile: dict) -> None:
         self.style_choice = QComboBox()
         for key, title in STYLE_NAMES.items():
             self.style_choice.addItem(title, key)
@@ -117,29 +143,6 @@ class AnswerPreferencesDialog(QDialog):
         self.visuals.setChecked(profile.get("visuals", True))
         self.for_new_chats = QCheckBox("Use for new chats")
         self.for_new_chats.setToolTip("Existing chats keep their own preferences.")
-        form.addRow("Style", self.style_choice)
-        form.addRow("Length", self.length)
-        form.addRow("Experience", self.level)
-        layout.addLayout(form)
-        aids = QHBoxLayout()
-        aids.setSpacing(18)
-        aids.addWidget(self.examples)
-        aids.addWidget(self.visuals)
-        aids.addStretch(1)
-        layout.addLayout(aids)
-        layout.addWidget(self.for_new_chats)
-        layout.addWidget(_text("Your message can always override these choices.", True))
-        controls = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        controls.button(QDialogButtonBox.StandardButton.Save).setObjectName("primary")
-        controls.button(QDialogButtonBox.StandardButton.Cancel).setObjectName("componentSecondary")
-        for action in controls.buttons():
-            action.setMinimumHeight(36)
-        controls.accepted.connect(self.accept)
-        controls.rejected.connect(self.reject)
-        layout.addWidget(controls)
-        self.style_choice.currentIndexChanged.connect(self._preset)
 
     def _preset(self) -> None:
         style = self.style_choice.currentData()

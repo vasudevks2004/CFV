@@ -19,6 +19,7 @@ from pathlib import Path
 from threading import RLock
 
 from local_foundry import release_update
+from local_foundry.diagnostics import log_unexpected
 
 
 @dataclass(frozen=True)
@@ -53,8 +54,8 @@ def _source_version() -> str:
         version = value["project"]["version"]
         if isinstance(version, str) and release_update.VERSION.fullmatch(version):
             return version
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        log_unexpected("activation.source_metadata", error)
     return "Development"
 
 

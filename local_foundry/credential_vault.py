@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
+from local_foundry.windows_errors import PROTECTED_DATA_ERRORS
+
 MAX_PROTECTED_CREDENTIAL_BYTES = 65536
 
 
@@ -55,7 +57,7 @@ class CredentialVault:
             if not all(isinstance(value, str) for value in values.values()):
                 raise ValueError()
             return values
-        except Exception:
+        except PROTECTED_DATA_ERRORS:
             raise ValueError("The saved connection could not be unlocked. Connect the app again.") from None
 
     def delete(self, provider: str) -> None:

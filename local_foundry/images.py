@@ -41,18 +41,7 @@ def generate(
     cache = Path(os.environ.get("NAADAN_MODEL_HOME", str(ROOT / "models"))) / model
     if not (cache / "model_index.json").is_file():
         raise FileNotFoundError(f"Image weights are not downloaded: {cache}")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    spec = target.with_suffix(".request.json")
-    if spec.exists():
-        raise FileExistsError(str(spec))
-    payload = {
-        "model": model,
-        "prompt": prompt[:4000],
-        "seed": seed,
-        "output": str(target),
-        "cache": str(cache),
-    }
-    spec.write_text(json.dumps(payload), encoding="utf-8")
+    spec = _write_request(target, model, prompt, seed, cache)
     started = time.monotonic()
     with api.lease(None, cancel):
         result = run_process(
@@ -71,3 +60,19 @@ def generate(
     except (ValueError, IndexError):
         metrics = {"output": result["output"]}
     return {"path": str(target), "seconds": time.monotonic() - started, "worker": metrics}
+
+
+def _write_request(target: Path, model: str, prompt: str, seed: int, cache: Path) -> Path:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    spec = target.with_suffix(".request.json")
+    if spec.exists():
+        raise FileExistsError(str(spec))
+    payload = {
+        "model": model,
+        "prompt": prompt[:4000],
+        "seed": seed,
+        "output": str(target),
+        "cache": str(cache),
+    }
+    spec.write_text(json.dumps(payload), encoding="utf-8")
+    return spec

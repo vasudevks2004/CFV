@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 from PySide6.QtCore import QUrl, Signal
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from local_foundry.diagnostics import log_unexpected
 from local_foundry.theme import ASSETS
 from local_foundry.tools import object_schema
 
@@ -150,7 +151,8 @@ class DiagramPanel(QWidget):
             self.kind.setCurrentText(spec["kind"])
             self.editor.setPlainText(spec["source"])
             self.page.runJavaScript("window.renderFoundry(" + json.dumps(spec) + ")")
-        except Exception as exc:
+        except (ValidationError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+            log_unexpected("diagram.render", exc)
             self.completed(False, str(exc)[:2000])
 
     def completed(self, ok: bool, error: str) -> None:

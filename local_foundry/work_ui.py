@@ -16,6 +16,26 @@ from PySide6.QtWidgets import (
 class WorkStatusPanel(QFrame):
     open_result = Signal()
 
+    def _create_details(self, layout: QVBoxLayout) -> None:
+        self.details = QWidget()
+        details_layout = QVBoxLayout(self.details)
+        details_layout.setContentsMargins(0, 2, 0, 0)
+        details_layout.setSpacing(6)
+        self.steps = QListWidget()
+        self.steps.setAccessibleName("Actual work steps")
+        self.steps.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.steps.setMaximumHeight(116)
+        self.steps.hide()
+        details_layout.addWidget(self.steps)
+        self.result = QLabel()
+        self.result.setTextFormat(Qt.TextFormat.PlainText)
+        self.result.setWordWrap(True)
+        self.result.setObjectName("muted")
+        self.result.hide()
+        details_layout.addWidget(self.result)
+        self.details.hide()
+        layout.addWidget(self.details)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("workStatus")
@@ -55,24 +75,7 @@ class WorkStatusPanel(QFrame):
         row.addWidget(self.open_button)
         layout.addLayout(row)
         layout.addWidget(self.description)
-        self.details = QWidget()
-        details_layout = QVBoxLayout(self.details)
-        details_layout.setContentsMargins(0, 2, 0, 0)
-        details_layout.setSpacing(6)
-        self.steps = QListWidget()
-        self.steps.setAccessibleName("Actual work steps")
-        self.steps.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.steps.setMaximumHeight(116)
-        self.steps.hide()
-        details_layout.addWidget(self.steps)
-        self.result = QLabel()
-        self.result.setTextFormat(Qt.TextFormat.PlainText)
-        self.result.setWordWrap(True)
-        self.result.setObjectName("muted")
-        self.result.hide()
-        details_layout.addWidget(self.result)
-        self.details.hide()
-        layout.addWidget(self.details)
+        self._create_details(layout)
         self.steps_toggle.toggled.connect(self._show_details)
         self._steps: list[dict] = []
         self._saved_relative: str | None = None
@@ -113,7 +116,7 @@ class WorkStatusPanel(QFrame):
             else "Work progress"
         )
         self.steps_toggle.setVisible(bool(self._steps))
-        self.description.setVisible(not self._steps and not self._saved_relative)
+        self.description.setVisible(not self._steps and (not self._saved_relative))
         self._show_details(self.steps_toggle.isChecked())
 
     def finish(self, state: str) -> None:
@@ -137,7 +140,7 @@ class WorkStatusPanel(QFrame):
         self.result.setVisible(bool(relative))
         self.saved_badge.setVisible(bool(relative))
         self.saved_badge.setToolTip(relative or "")
-        self.description.setVisible(not self._steps and not relative)
+        self.description.setVisible(not self._steps and (not relative))
         self.open_button.setEnabled(bool(relative))
         self.open_button.setVisible(bool(relative))
         self.open_button.setToolTip("Open the saved result.md file" if relative else "")

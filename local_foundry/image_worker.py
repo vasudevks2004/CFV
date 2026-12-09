@@ -4,6 +4,7 @@ import json
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 
 def run(spec: dict) -> dict:
@@ -24,26 +25,7 @@ def run(spec: dict) -> dict:
         pipeline.to("cuda")
         steps = 1
     elif spec["model"] == "flux-klein-4bit":
-        from diffusers import AutoModel, BitsAndBytesConfig
-        from transformers import AutoModelForCausalLM
-        from transformers import BitsAndBytesConfig as TextQuantization
-
-        quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype)
-        transformer = AutoModel.from_pretrained(
-            str(cache), subfolder="transformer", quantization_config=quant, **kwargs
-        )
-        encoder = AutoModelForCausalLM.from_pretrained(
-            str(cache / "text_encoder"),
-            local_files_only=True,
-            torch_dtype=dtype,
-            quantization_config=TextQuantization(
-                load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype
-            ),
-        )
-        pipeline = DiffusionPipeline.from_pretrained(
-            str(cache), transformer=transformer, text_encoder=encoder, **kwargs
-        )
-        pipeline.enable_model_cpu_offload()
+        pipeline = _flux_pipeline(cache, kwargs, dtype)
         steps = 4
     else:
         pipeline = DiffusionPipeline.from_pretrained(str(cache), **kwargs)
@@ -63,6 +45,30 @@ def run(spec: dict) -> dict:
         "seconds": time.monotonic() - started,
         "peak_torch_vram_mb": torch.cuda.max_memory_allocated() / 2**20,
     }
+
+
+def _flux_pipeline(cache: Path, kwargs: dict, dtype: Any) -> Any:
+    from diffusers import AutoModel, BitsAndBytesConfig, DiffusionPipeline
+    from transformers import AutoModelForCausalLM
+    from transformers import BitsAndBytesConfig as TextQuantization
+
+    quant = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype)
+    transformer = AutoModel.from_pretrained(
+        str(cache), subfolder="transformer", quantization_config=quant, **kwargs
+    )
+    encoder = AutoModelForCausalLM.from_pretrained(
+        str(cache / "text_encoder"),
+        local_files_only=True,
+        torch_dtype=dtype,
+        quantization_config=TextQuantization(
+            load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=dtype
+        ),
+    )
+    pipeline = DiffusionPipeline.from_pretrained(
+        str(cache), transformer=transformer, text_encoder=encoder, **kwargs
+    )
+    pipeline.enable_model_cpu_offload()
+    return pipeline
 
 
 if __name__ == "__main__":
