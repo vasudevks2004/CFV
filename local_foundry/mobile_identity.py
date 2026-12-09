@@ -5,6 +5,8 @@ for Python's TLS loader and can be recovered after an interrupted write.
 Other operating systems keep the record only in this helper's memory.
 """
 
+from __future__ import annotations
+
 import base64
 import hashlib
 import hmac
@@ -17,17 +19,20 @@ import ssl
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import RLock
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.x509 import ExtensionNotFound
 
 from local_foundry.branding import APP_NAME
 from local_foundry.windows_errors import PROTECTED_DATA_ERRORS, WINDOWS_ERRORS
+
+if TYPE_CHECKING:
+    from local_foundry.phone_identity_maintenance import CertificateStatus
 
 MAX_CERTIFICATE_BYTES = 8192
 MAX_PRIVATE_KEY_BYTES = 16384
@@ -237,15 +242,15 @@ class PhoneIdentity:
         )
 
     @staticmethod
-    def _validate(record: _Record) -> str:
+    def _validate(record: _Record, *, check_validity: bool = True) -> str:
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
 
         certificate = x509.load_pem_x509_certificate(record.certificate)
         now = datetime.now(UTC)
-        if not certificate.not_valid_before_utc <= now < certificate.not_valid_after_utc:
+        if check_validity and not certificate.not_valid_before_utc <= now < certificate.not_valid_after_utc:
             raise PhoneIdentityError(
-                "The saved phone connection has expired. Reset phone pairing on this laptop."
+                "The saved phone certificate has expired. Open Connect phone to renew it."
             )
         hosts = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         if ipaddress.IPv4Address(record.host) not in hosts.get_values_for_type(x509.IPAddress):
@@ -262,52 +267,24 @@ class PhoneIdentity:
         return certificate.fingerprint(hashes.SHA256()).hex()
 
     def load_or_create(self, host: str) -> tuple[ssl.SSLContext, str, str]:
-        host = self._host(host)
-        try:
-            with self._guard():
-                self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-                vault = self.folder / "identity.dpapi"
-                record = self._memory
-                if self._windows() and vault.exists():
-                    if not 0 < vault.stat().st_size <= _MAX_RECORD_BYTES:
-                        raise ValueError("Invalid protected record size")
-                    record = self._decode(self._unprotect(vault.read_bytes()))
-                    self._validate(record)
-                elif not self._windows() and vault.exists():
-                    raise PhoneIdentityError(
-                        "This saved pairing belongs to a Windows account. Reset phone "
-                        "pairing on this computer."
-                    )
-                if record is None:
-                    record = self._create(host)
-                    if self._windows():
-                        self._atomic("identity.dpapi", self._protect(self._encode(record)))
-                    else:
-                        self._memory = record
-                elif record.version == 1:
-                    # A v1 certificate remains the trusted device identity. Its
-                    # original SAN is metadata, not a reason to rotate trust
-                    # when DHCP assigns a different private address.
-                    record = replace(record, version=2)
-                    if self._windows():
-                        self._atomic("identity.dpapi", self._protect(self._encode(record)))
-                    else:
-                        self._memory = record
-                fingerprint = self._validate(record)
-                self._atomic("cert.pem", record.certificate)
-                self._atomic("key.pem", record.key)
-                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-                context.minimum_version = ssl.TLSVersion.TLSv1_2
-                context.load_cert_chain(
-                    self.folder / "cert.pem", self.folder / "key.pem", password=record.password
-                )
-                return context, fingerprint, record.token
-        except PhoneIdentityError:
-            raise
-        except IDENTITY_ERRORS:
-            raise PhoneIdentityError(
-                "The saved phone connection could not be unlocked. Reset phone pairing on this laptop."
-            ) from None
+        from local_foundry.phone_identity_maintenance import load_or_create
+
+        return load_or_create(self, host)
+
+    def certificate_status(self, now: datetime | None = None) -> CertificateStatus | None:
+        from local_foundry.phone_identity_maintenance import certificate_status
+
+        return certificate_status(self, now)
+
+    def rotate_credential(self) -> tuple[ssl.SSLContext, str, str]:
+        from local_foundry.phone_identity_maintenance import rotate_credential
+
+        return rotate_credential(self)
+
+    def renew_certificate(self, host: str) -> tuple[ssl.SSLContext, str, str]:
+        from local_foundry.phone_identity_maintenance import renew_certificate
+
+        return renew_certificate(self, host)
 
     def reset(self) -> None:
         try:
