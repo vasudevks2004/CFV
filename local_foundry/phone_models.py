@@ -58,5 +58,6 @@ class _Job:
 
 
 class _APIError(Exception):
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, retry_after: int = 0) -> None:
         self.status, self.message = status, message
+        self.retry_after = retry_after

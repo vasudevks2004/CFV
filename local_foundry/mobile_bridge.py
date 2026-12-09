@@ -7,13 +7,22 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from threading import RLock, Thread
 
-from local_foundry import phone_admission, phone_binding, phone_history, phone_routes, phone_worker
+from local_foundry import (
+    phone_admission,
+    phone_binding,
+    phone_credentials,
+    phone_history,
+    phone_routes,
+    phone_worker,
+)
 from local_foundry.cancellation_worker import start as cancel_async
 from local_foundry.config import Config
 from local_foundry.mobile_identity import PhoneIdentity
 from local_foundry.ollama import Ollama
 from local_foundry.phone_http import _Handler as _Handler  # noqa: PLC0414
 from local_foundry.phone_http import _Server as _Server  # noqa: PLC0414
+from local_foundry.phone_limits import ConnectionBudget, SourceLimits
+from local_foundry.phone_log import PhoneLog
 from local_foundry.phone_models import CHECKPOINT_INTERVAL_SECONDS as CHECKPOINT_INTERVAL_SECONDS  # noqa: PLC0414
 from local_foundry.phone_models import DEFAULT_HTTPS_PORT as DEFAULT_HTTPS_PORT  # noqa: PLC0414
 from local_foundry.phone_models import MAX_BODY_BYTES as MAX_BODY_BYTES  # noqa: PLC0414
@@ -56,6 +65,10 @@ class MobileBridge:
         self._server: _Server | None = None
         self._server_thread: Thread | None = None
         self._token = ""
+        self._credential_generation = 0
+        self.source_limits = SourceLimits()
+        self.connection_budget = ConnectionBudget()
+        self.audit = PhoneLog(self.config.home / "logs")
         self._allowed_hosts: set[str] = set()
         self._jobs: OrderedDict[str, _Job] = OrderedDict()
         self._requests: dict[str, tuple[str, str]] = {}
@@ -140,12 +153,14 @@ class MobileBridge:
     def start(self, host: str, port: int = 8765) -> ConnectionInfo:
         return phone_binding.start(self, host, port)
 
-    def _authenticate(self, value: str) -> None:
+    def _authenticate(self, value: str) -> int:
         with self._lock:
             expected = "Bearer " + self._token
             valid = bool(self._token) and value.isascii() and hmac.compare_digest(value, expected)
+            generation = self._credential_generation
         if not valid:
             raise _APIError(401, "Pair this phone with the laptop again.")
+        return generation
 
     def _public_job(self, job: _Job) -> dict:
         return phone_history._public_job(self, job)
@@ -160,8 +175,10 @@ class MobileBridge:
     def _checkpoint(self, job: _Job, *, force: bool = False) -> None:
         return phone_history._checkpoint(self, job, force=force)
 
-    def _route(self, method: str, path: str, body: dict | None) -> tuple[int, dict]:
-        return phone_routes._route(self, method, path, body)
+    def _route(
+        self, method: str, path: str, body: dict | None, *, expected_generation: int | None = None
+    ) -> tuple[int, dict]:
+        return phone_routes._route(self, method, path, body, expected_generation=expected_generation)
 
     def _route_sites(self, method: str, path: str, body: dict | None) -> tuple[int, dict]:
         return phone_routes._route_sites(self, method, path, body)
@@ -189,6 +206,14 @@ class MobileBridge:
         return phone_binding.rebind(self, host)
 
     @_serialized_binding
+    def rotate_credential(self) -> ConnectionInfo:
+        return phone_credentials.rotate(self)
+
+    @_serialized_binding
+    def renew_certificate(self, host: str, port: int = 8765) -> ConnectionInfo:
+        return phone_credentials.renew(self, host, port)
+
+    @_serialized_binding
     def stop(self) -> None:
         return phone_binding.stop(self)
 
@@ -197,3 +222,4 @@ class MobileBridge:
         # could start a new build after Sites was joined but before store close.
         self.stop()
         self.sites.close()
+        self.audit.close()

@@ -36,56 +36,69 @@ def _conversations(self: MobileBridge) -> dict:
     return {"conversations": self.store.rows("SELECT id,title FROM conversations ORDER BY id DESC LIMIT 50")}
 
 
-def _route(self: MobileBridge, method: str, path: str, body: dict | None) -> tuple[int, dict]:
+def _route(
+    self: MobileBridge, method: str, path: str, body: dict | None, *, expected_generation: int | None = None
+) -> tuple[int, dict]:
+    sites = path == "/v1/sites" or path.startswith(("/v1/sites/", "/v1/site-jobs/"))
     with self._lock:
         if not self._token:
             raise _APIError(503, "Phone access is stopping. Pair again after it is enabled.")
-        if method == "GET" and path == "/v1/status":
-            return 200, _status(self)
-        if path == "/v1/sites" or path.startswith(("/v1/sites/", "/v1/site-jobs/")):
-            return self._route_sites(method, path, body)
-        if method == "GET" and path == "/v1/conversations":
-            return 200, _conversations(self)
-        if method == "GET" and path == "/v1/preferences":
-            return 200, get_preferences(self.store)
-        preference_match = re.fullmatch(r"/v1/conversations/([1-9][0-9]{0,17})/preferences", path)
-        if method == "GET" and preference_match:
-            try:
-                return 200, get_preferences(self.store, int(preference_match[1]))
-            except LookupError:
-                raise _APIError(404, "This conversation was not found.") from None
-        if method == "POST" and path == "/v1/preferences":
-            return self._set_preferences(body or {})
-        match = re.fullmatch(r"/v1/conversations/([1-9][0-9]{0,17})", path)
-        if method == "GET" and match:
-            return 200, self._conversation(int(match[1]))
-        if method == "DELETE" and match:
-            if self.is_busy() or self.desktop_busy():
-                raise _APIError(409, "Finish or stop the current task before deleting a conversation.")
-            conversation = int(match[1])
-            if not self.delete_conversation(conversation):
-                raise _APIError(404, "This conversation was not found.")
-            return 200, {"deleted": True, "id": conversation}
-        if method == "POST" and path == "/v1/chat":
-            return self._new_job(body or {})
-        match = re.fullmatch(r"/v1/jobs/([0-9a-f-]{36})(/stop)?", path)
-        if match:
-            job = self._jobs.get(match[1])
-            if job is None:
-                row = self.store.phone_job(job_id=match[1])
-                if row is None:
-                    raise _APIError(404, "This phone request is no longer available.")
-                job = self._saved_job(row)
-                self._cache_job(job)
-            if method == "GET" and not match[2]:
-                return 200, self._public_job(job)
-            if method == "POST" and match[2]:
-                if body:
-                    raise _APIError(400, "Stop does not accept additional arguments.")
-                # Stop outside the state lock because closing a response may block.
-                cancel_async(job.cancel, self.indicator, name="naadan-phone-stop")
-                return 200, self._public_job(job)
-        raise _APIError(404, "This phone API path is not available.")
+        if expected_generation is not None and expected_generation != self._credential_generation:
+            raise _APIError(401, "The phone credential changed. Copy a fresh laptop connection code.")
+        if not (method == "GET" and sites):
+            return _route_locked(self, method, path, body)
+    # Library and storage have their own locks. Never hold task admission while
+    # validating files, compressing ZIP data or encoding a large read result.
+    return self._route_sites(method, path, body)
+
+
+def _route_locked(self: MobileBridge, method: str, path: str, body: dict | None) -> tuple[int, dict]:
+    if method == "GET" and path == "/v1/status":
+        return 200, _status(self)
+    if path == "/v1/sites" or path.startswith(("/v1/sites/", "/v1/site-jobs/")):
+        return self._route_sites(method, path, body)
+    if method == "GET" and path == "/v1/conversations":
+        return 200, _conversations(self)
+    if method == "GET" and path == "/v1/preferences":
+        return 200, get_preferences(self.store)
+    preference_match = re.fullmatch(r"/v1/conversations/([1-9][0-9]{0,17})/preferences", path)
+    if method == "GET" and preference_match:
+        try:
+            return 200, get_preferences(self.store, int(preference_match[1]))
+        except LookupError:
+            raise _APIError(404, "This conversation was not found.") from None
+    if method == "POST" and path == "/v1/preferences":
+        return self._set_preferences(body or {})
+    match = re.fullmatch(r"/v1/conversations/([1-9][0-9]{0,17})", path)
+    if method == "GET" and match:
+        return 200, self._conversation(int(match[1]))
+    if method == "DELETE" and match:
+        if self.is_busy() or self.desktop_busy():
+            raise _APIError(409, "Finish or stop the current task before deleting a conversation.")
+        conversation = int(match[1])
+        if not self.delete_conversation(conversation):
+            raise _APIError(404, "This conversation was not found.")
+        return 200, {"deleted": True, "id": conversation}
+    if method == "POST" and path == "/v1/chat":
+        return self._new_job(body or {})
+    match = re.fullmatch(r"/v1/jobs/([0-9a-f-]{36})(/stop)?", path)
+    if match:
+        job = self._jobs.get(match[1])
+        if job is None:
+            row = self.store.phone_job(job_id=match[1])
+            if row is None:
+                raise _APIError(404, "This phone request is no longer available.")
+            job = self._saved_job(row)
+            self._cache_job(job)
+        if method == "GET" and not match[2]:
+            return 200, self._public_job(job)
+        if method == "POST" and match[2]:
+            if body:
+                raise _APIError(400, "Stop does not accept additional arguments.")
+            # Stop outside the state lock because closing a response may block.
+            cancel_async(job.cancel, self.indicator, name="naadan-phone-stop")
+            return 200, self._public_job(job)
+    raise _APIError(404, "This phone API path is not available.")
 
 
 def _export_bundle(

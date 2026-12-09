@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import base64
 import hmac
 import ipaddress
-import json
 from threading import Thread, current_thread
 from typing import TYPE_CHECKING
 
@@ -11,6 +9,7 @@ if TYPE_CHECKING:
     from local_foundry.mobile_bridge import MobileBridge
 
 from local_foundry.cancellation_worker import start as cancel_async
+from local_foundry.phone_credentials import connection_info
 from local_foundry.phone_http import _Server
 from local_foundry.phone_models import (
     DEFAULT_HTTPS_PORT,
@@ -43,17 +42,14 @@ def start(self: MobileBridge, host: str, port: int = 8765) -> ConnectionInfo:
         server = _Server((str(address), port), self, context)
         actual_port = server.server_address[1]
         self._token = token
+        self._credential_generation += 1
         self._jobs.clear()
         self._requests.clear()
         self._allowed_hosts = {f"{address}:{actual_port}"}
         if actual_port == DEFAULT_HTTPS_PORT:
             self._allowed_hosts.add(str(address))
         url = f"https://{address}:{actual_port}"
-        payload = {"version": 1, "url": url, "token": self._token, "fingerprint": fingerprint}
-        encoded = (
-            base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
-        )
-        self.info = ConnectionInfo(url, "NAADAN1:" + encoded, fingerprint)
+        self.info = connection_info(url, self._token, fingerprint)
         self._server = server
         self._server_thread = Thread(
             target=server.serve_forever,
@@ -89,11 +85,7 @@ def rebind(self: MobileBridge, host: str) -> ConnectionInfo:
         previous, previous_thread = self._server, self._server_thread
         previous_hosts = set(self._allowed_hosts)
         self._allowed_hosts.add(f"{address}:{port}")
-        payload = {"version": 1, "url": url, "token": token, "fingerprint": fingerprint}
-        encoded = (
-            base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
-        )
-        self.info = ConnectionInfo(url, "NAADAN1:" + encoded, fingerprint)
+        self.info = connection_info(url, token, fingerprint)
         self._server = replacement
         self._server_thread = Thread(
             target=replacement.serve_forever,
@@ -117,6 +109,7 @@ def rebind(self: MobileBridge, host: str) -> ConnectionInfo:
 def stop(self: MobileBridge) -> None:
     with self._lock:
         self._token = ""
+        self._credential_generation += 1
         self.info = None
         self._allowed_hosts.clear()
         server, server_thread = self._server, self._server_thread
