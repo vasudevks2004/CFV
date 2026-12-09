@@ -127,6 +127,10 @@ The [desktop architecture](docs/ARCHITECTURE.md) separates owned page widgets,
 display-free controllers and Qt adapters behind the compatible `Window` entry.
 The architecture gate enforces production size and exception-handling limits.
 
+Phone credential rotation, certificate expiry warnings and renewal steps are in
+[Phone bridge maintenance](docs/PHONE-BRIDGE.md). The [threat model](docs/THREAT-MODEL.md)
+documents the enforced boundaries, abuse limits and remaining risks.
+
 For the pinned development environment, CI matrix, coverage floor and secret
 checks, follow [Quality gates](docs/QUALITY.md). Keep the optional image backend
 in its existing environment; the quality environment uses a newer build tool.
