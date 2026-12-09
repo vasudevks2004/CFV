@@ -65,6 +65,13 @@ final class SitesScreen implements AutoCloseable {
     }
     static boolean needsProgress(JSONObject job) { return job != null && ("working".equals(job.optString("state")) || job.optBoolean("persistence_pending")); }
     boolean isBusy() { return pending != null || needsProgress(job); }
+    boolean hasDrafts() {
+        if (!titleDraft.trim().isEmpty() || !createDraft.trim().isEmpty()) return true;
+        for (java.util.Iterator<String> keys = revisionDrafts.keys(); keys.hasNext();) {
+            if (!revisionDrafts.optString(keys.next()).trim().isEmpty()) return true;
+        }
+        return false;
+    }
     String activeLabel() { return pending != null ? "Sites delivery unconfirmed · open Sites"
             : job != null && job.optBoolean("persistence_pending") ? "Sites is saving on your laptop · open Sites" : "Website task running · open Sites"; }
     View show() {
@@ -228,7 +235,9 @@ final class SitesScreen implements AutoCloseable {
                 }
             }); } catch (IOException error) { main.post(() -> {
                 if (closed || client != host.client()) return;
-                notice = "Connection interrupted. The laptop task may still be running. Check progress to reconnect."; render();
+                notice = error instanceof BridgeClient.ApiException || error instanceof BridgeClient.IdentityException
+                        ? error.getMessage() : "Connection interrupted. The laptop task may still be running. Check progress to reconnect.";
+                render();
             }); }
         }, delay, TimeUnit.MILLISECONDS);
     }

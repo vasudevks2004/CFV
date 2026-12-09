@@ -36,12 +36,18 @@ public final class PairingStore {
             this.token = token;
             this.fingerprint = fingerprint.toLowerCase(Locale.ROOT);
         }
+
+        // A changed URL/token is a refresh only when the exact paired pin agrees.
+        public boolean sameIdentity(Pairing candidate) {
+            return candidate != null && fingerprint.equals(candidate.fingerprint);
+        }
     }
 
     private PairingStore() {}
 
     static String validateUrl(String value) throws IOException {
         try {
+            if (value == null || value.length() > 2048) throw new IOException("The laptop address is invalid.");
             URI uri = new URI(value);
             String host = uri.getHost();
             if (!"https".equals(uri.getScheme()) || host == null || uri.getRawUserInfo() != null

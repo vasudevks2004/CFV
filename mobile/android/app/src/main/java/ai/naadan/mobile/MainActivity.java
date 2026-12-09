@@ -849,11 +849,17 @@ public final class MainActivity extends Activity {
                 }); }
                 catch (IOException error) { ui(() -> {
                     submitting = false;
-                    if (error instanceof BridgeClient.ApiException) {
+                    if (error instanceof BridgeClient.ApiException
+                            && !BridgeRecovery.keepPendingRequest(((BridgeClient.ApiException) error).status)) {
                         draft = pendingSubmission.optString("prompt", ""); saveDraft(); if (composer != null) composer.setText(draft);
                         working = false; PairingStore.clearPendingRequest(this); pendingSubmission = null;
                         activeAnswer.text = error.getMessage();
-                    } else { retryNeeded = true; activeAnswer.text = "Connection interrupted. Tap retry to safely check this same request."; }
+                    } else {
+                        retryNeeded = true;
+                        if (error instanceof BridgeClient.IdentityException
+                                || error instanceof BridgeClient.ApiException && ((BridgeClient.ApiException) error).status == 401) working = false;
+                        activeAnswer.text = error.getMessage() + "\n\nYour pending message is kept. Tap Retry after restoring the connection to check this same request.";
+                    }
                     setStatus(error.getMessage(), false); drawMessages(); updateControls();
                     checkpoint(true);
                 }); }
@@ -898,14 +904,25 @@ public final class MainActivity extends Activity {
             }); }
             catch (IOException error) { ui(() -> {
                 if (serial != pollSerial) return;
-                if (error instanceof BridgeClient.ApiException && (((BridgeClient.ApiException) error).status == 401 || ((BridgeClient.ApiException) error).status == 404)) {
+                if (error instanceof BridgeClient.ApiException && ((BridgeClient.ApiException) error).status == 404) {
                     working = false; activeJob = null; getSharedPreferences("naadan_ui", MODE_PRIVATE).edit().remove("job").apply();
                     if (activeAnswer != null) activeAnswer.text += "\n\nThe previous task ended. Check History for its saved messages.";
+                }
+                if (error instanceof BridgeClient.IdentityException
+                        || error instanceof BridgeClient.ApiException && ((BridgeClient.ApiException) error).status == 401) {
+                    // Keep the job id/partial answer so a verified credential refresh can resume it.
+                    working = false;
                 }
                 setStatus(error.getMessage(), false); drawMessages(); updateControls();
                 checkpoint(true);
                 if (!(error instanceof BridgeClient.ApiException)) findLaptop(false);
-                if (working && activeJob != null && visible) schedulePoll(Math.min(20000, 1500L << Math.min(++pollFailures, 4)));
+                if (working && activeJob != null && visible) {
+                    long retryDelay = Math.min(20000, 1500L << Math.min(++pollFailures, 4));
+                    if (error instanceof BridgeClient.ApiException && ((BridgeClient.ApiException) error).status == 429) {
+                        retryDelay = Math.max(retryDelay, ((BridgeClient.ApiException) error).retryAfterSeconds * 1000L);
+                    }
+                    schedulePoll(retryDelay);
+                }
             }); }
         }, delay, TimeUnit.MILLISECONDS);
     }
@@ -1140,12 +1157,12 @@ public final class MainActivity extends Activity {
         LinearLayout setup = vertical();
         if (pairing != null && initialCode == null) {
             setup.setVisibility(View.GONE);
-            layout.addView(quietButton("Pair another laptop", view -> setup.setVisibility(setup.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+            layout.addView(quietButton("Update connection code or pair another laptop", view -> setup.setVisibility(setup.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
         }
         layout.addView(setup);
         LinearLayout steps = card();
         connectionStep(steps, "1", "Use the same Wi-Fi", "Connect your phone and laptop to the same network."); gap(steps, 16);
-        connectionStep(steps, "2", "Prepare your laptop", "Open naadan.ai and choose Connect phone at the top. If Windows needs a repair, choose Fix Windows connection. Then copy the connection code."); gap(steps, 16);
+        connectionStep(steps, "2", "Prepare your laptop", "Open naadan.ai and choose Connect phone at the top. After rotating a phone credential or renewing its certificate, copy the new connection code here. Only use a code from your own laptop."); gap(steps, 16);
         connectionStep(steps, "3", "Connect this phone", "Paste the code below, then tap Connect.");
         setup.addView(steps); gap(setup, 22);
         TextView field = text("Paste connection code", 14, ink); field.setTypeface(null, Typeface.BOLD); setup.addView(field); gap(setup, 8);
@@ -1160,12 +1177,21 @@ public final class MainActivity extends Activity {
         })); gap(setup, 6);
         TextView resultLabel = text("Only use a code from your own laptop.", 12, muted);
         Button connect = button("Connect", true, view -> {
-            if (working) { notice("Finish or stop the current response before changing laptops."); return; }
+            if (submitting) { notice("Wait for this delivery attempt to finish before updating the connection. Your pending message is kept."); return; }
             try {
                 PairingStore.Pairing candidate = PairingStore.parse(code.getText().toString()); BridgeClient next = new BridgeClient(candidate);
                 PairingStore.Pairing startedWith = pairing;
                 resultLabel.setText(R.string.connection_connecting); resultLabel.setTextColor(muted); view.setEnabled(false);
-                boolean changedLaptop = pairing != null && !pairing.fingerprint.equals(candidate.fingerprint);
+                boolean changedLaptop = pairing != null && !pairing.sameIdentity(candidate);
+                boolean credentialRefresh = pairing != null && pairing.sameIdentity(candidate);
+                if (changedLaptop && working) {
+                    next.close(); view.setEnabled(true); resultLabel.setText(R.string.connection_identity_busy); return;
+                }
+                if (changedLaptop && BridgeRecovery.blocksIdentityReplacement(draft, pendingSubmission != null,
+                        offline == null ? 0 : offline.outbox().length(), sites != null && sites.hasDrafts())) {
+                    next.close(); view.setEnabled(true);
+                    resultLabel.setText(R.string.connection_identity_unsent); return;
+                }
                 if (changedLaptop && sites != null && sites.isBusy()) {
                     next.close(); view.setEnabled(true); resultLabel.setText(R.string.connection_sites_busy); return;
                 }
@@ -1176,22 +1202,27 @@ public final class MainActivity extends Activity {
                         catch (IOException error) { next.close(); view.setEnabled(true); resultLabel.setText(error.getMessage()); return; }
                         if (changedLaptop && sites != null) sites.close();
                         if (changedLaptop && offline != null) offline.clear();
+                        pollSerial++;
                         if (client != null) client.close(); pairing = candidate; client = next; checkingConnection = false; code.setText("");
                         if (changedLaptop) initializeSites();
-                        pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
-                        answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
-                        if (changedLaptop) draft = "";
-                        activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = false; saveDraft(); checkpoint(true);
+                        if (!credentialRefresh) {
+                            pendingSubmission = null; PairingStore.clearPendingRequest(this); messages.clear(); conversationId = 0;
+                            answerPreferences = AnswerPreferences.envelope(null); defaultsLoaded = false; preferencesLoadSerial++;
+                            if (changedLaptop) draft = "";
+                            activeAnswer = null; workSteps = new JSONArray(); cacheReadOnly = false;
+                        }
+                        saveDraft(); checkpoint(true);
                         setStatus(runtimeStatus(info), true); showChat(); loadDefaultPreferences();
+                        if (credentialRefresh && activeJob != null) schedulePoll(0);
                     }); } catch (IOException error) { next.close(); ui(() -> {
                         view.setEnabled(true); ((Button) view).setText(R.string.try_again); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
                         scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, setup.getTop() + resultLabel.getTop() - dp(200))));
                     }); }
                 });
-                if (changedLaptop) new AlertDialog.Builder(this).setTitle("Change paired laptop?")
-                    .setMessage("This removes the previous laptop's phone cache, drafts and outbox. Its saved chats stay on that laptop.")
+                if (changedLaptop) new AlertDialog.Builder(this).setTitle("Replace the saved laptop certificate?")
+                    .setMessage("The certificate is different. This can mean certificate renewal or a different laptop. Verify the code directly on your own laptop. Accepting removes the previous laptop's phone cache; saved chats remain on that laptop. Unsent messages must be preserved first.")
                     .setNegativeButton("Keep current", (dialog, which) -> { next.close(); view.setEnabled(true); })
-                    .setPositiveButton("Change laptop", (dialog, which) -> connectNow.run()).show();
+                    .setPositiveButton("Trust this code", (dialog, which) -> connectNow.run()).show();
                 else connectNow.run();
             } catch (IOException error) { resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink); }
         }); setup.addView(connect, new LinearLayout.LayoutParams(-1, dp(48))); gap(setup, 12); setup.addView(resultLabel); gap(layout, 28);
