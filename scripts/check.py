@@ -14,9 +14,17 @@ SOURCE_PATHS = ("local_foundry", "tests", "scripts", "postman")
 COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Lint", ("-m", "ruff", "check", *SOURCE_PATHS)),
     ("Formatting", ("-m", "ruff", "format", "--check", *SOURCE_PATHS)),
+    ("Architecture", ("scripts/check_architecture.py",)),
     (
         "Type checking",
-        ("-m", "mypy", "local_foundry", "scripts/check_coverage_floor.py", "scripts/check.py"),
+        (
+            "-m",
+            "mypy",
+            "local_foundry",
+            "scripts/check_coverage_floor.py",
+            "scripts/check_architecture.py",
+            "scripts/check.py",
+        ),
     ),
     (
         "Complete regression and coverage",

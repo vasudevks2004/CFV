@@ -18,13 +18,13 @@ python -m pre_commit run --all-files
 
 Pre-commit uses the activated environment and the exact tool versions recorded in
 `requirements.lock`. It checks Ruff rules, Ruff formatting, application types,
-YAML syntax and potential secrets. It does not create a separate environment with
+architecture boundaries, YAML syntax and potential secrets. It does not create a separate environment with
 a different mypy or incomplete Qt dependencies. Run it from an activated venv;
 invoking only the pre-commit executable by its path does not activate that venv.
 
 ## Checks
 
-Run `python scripts/check.py` for all four local gates in order. It stops at the
+Run `python scripts/check.py` for all five local gates in order. It stops at the
 first failure and records real output in `.runtime/quality-checks.log`. XML/HTML
 coverage, coverage data and test reports also stay under ignored `.runtime/`.
 The runner defaults Qt to offscreen and preserves an explicitly chosen Qt
@@ -35,7 +35,8 @@ The individual commands are:
 ```powershell
 python -m ruff check local_foundry tests scripts postman
 python -m ruff format --check local_foundry tests scripts postman
-python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check.py
+python scripts/check_architecture.py
+python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:COVERAGE_FILE = '.runtime/.coverage'
 python -m pytest --cov=local_foundry --cov-config=pyproject.toml --cov-report=term-missing --cov-report=xml:.runtime/coverage.xml --cov-report=html:.runtime/htmlcov --junitxml=.runtime/test-results.xml
@@ -56,6 +57,10 @@ also do not replace a manual Windows desktop review or a physical Android device
 test. CI reports must distinguish tests actually run from unavailable checks.
 
 ## Coverage
+
+The [desktop architecture](ARCHITECTURE.md) guard also enforces production
+module/class/function limits of 400/300/50 lines, headless controllers and
+reviewed exception entry boundaries. It runs locally, in pre-commit and in CI.
 
 Coverage measures the `local_foundry` package, including unimported modules, using
 the full Windows test run. Its initial floor is established from a measured run,

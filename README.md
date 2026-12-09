@@ -123,6 +123,10 @@ Settings also retains **Advanced API requests** for one-time GitHub `/repos/` or
 
 ## Checks and laptop acceptance
 
+The [desktop architecture](docs/ARCHITECTURE.md) separates owned page widgets,
+display-free controllers and Qt adapters behind the compatible `Window` entry.
+The architecture gate enforces production size and exception-handling limits.
+
 For the pinned development environment, CI matrix, coverage floor and secret
 checks, follow [Quality gates](docs/QUALITY.md). Keep the optional image backend
 in its existing environment; the quality environment uses a newer build tool.

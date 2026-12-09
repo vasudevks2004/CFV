@@ -17,11 +17,17 @@ repos:
         files: ^(local_foundry|tests|scripts|postman)/
       - id: mypy
         name: mypy (full application)
-        entry: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check.py
+        entry: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py
         language: system
         pass_filenames: false
         always_run: true
-        files: ^(local_foundry/|scripts/(check|check_coverage_floor)\.py$|pyproject\.toml$|requirements\.lock$)
+        files: ^(local_foundry/|scripts/(check|check_coverage_floor|check_architecture|architecture_exceptions)\.py$|pyproject\.toml$|requirements\.lock$)
+      - id: architecture
+        name: architecture and exception boundaries
+        entry: python scripts/check_architecture.py
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: check-yaml
         name: check-yaml
         entry: python -m pre_commit_hooks.check_yaml

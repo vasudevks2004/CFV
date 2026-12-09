@@ -17,7 +17,7 @@ def prepare(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, run: Mock) -> None:
     monkeypatch.setattr(runner.subprocess, "run", run)
 
 
-def test_runs_and_logs_all_four_gates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_runs_and_logs_all_gates(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     outputs = [f"Verified command {index}\n" for index in range(len(runner.COMMANDS))]
     run = Mock(side_effect=[completed(0, output) for output in outputs])
     prepare(monkeypatch, tmp_path, run)
@@ -25,7 +25,7 @@ def test_runs_and_logs_all_four_gates(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert runner.main() == 0
 
     log = (tmp_path / ".runtime" / "quality-checks.log").read_text(encoding="utf-8")
-    assert run.call_count == 4
+    assert run.call_count == len(runner.COMMANDS)
     for call, (heading, arguments), output in zip(run.call_args_list, runner.COMMANDS, outputs, strict=True):
         assert call.args[0] == [runner.sys.executable, *arguments]
         assert call.kwargs["cwd"] == tmp_path
@@ -33,11 +33,11 @@ def test_runs_and_logs_all_four_gates(monkeypatch: pytest.MonkeyPatch, tmp_path:
         assert call.kwargs["stderr"] == runner.subprocess.STDOUT
         assert heading in log
         assert output in log
-    assert log.count("Exit code: 0") == 4
+    assert log.count("Exit code: 0") == len(runner.COMMANDS)
     assert not (tmp_path / "artifacts").exists()
 
 
-@pytest.mark.parametrize("failed_index", range(4))
+@pytest.mark.parametrize("failed_index", range(len(runner.COMMANDS)))
 def test_stops_after_first_failed_gate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failed_index: int
 ) -> None:
@@ -93,7 +93,8 @@ def test_gates_cover_all_sources_and_full_regression() -> None:
     commands = dict(runner.COMMANDS)
     for heading in ("Lint", "Formatting"):
         assert commands[heading][-4:] == ("local_foundry", "tests", "scripts", "postman")
-    assert commands["Type checking"][-2:] == ("scripts/check_coverage_floor.py", "scripts/check.py")
+    assert commands["Architecture"] == ("scripts/check_architecture.py",)
+    assert "scripts/check_architecture.py" in commands["Type checking"]
     regression = commands["Complete regression and coverage"]
     assert regression[:2] == ("-m", "pytest")
     assert "--cov-config=pyproject.toml" in regression

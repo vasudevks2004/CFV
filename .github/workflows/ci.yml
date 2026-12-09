@@ -59,7 +59,9 @@ jobs:
           python -m ruff check local_foundry tests scripts postman
           python -m ruff format --check local_foundry tests scripts postman
       - name: Type checking
-        run: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check.py
+        run: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py
+      - name: Architecture and exception boundaries
+        run: python scripts/check_architecture.py
       - name: Repository hooks (Windows)
         if: runner.os == 'Windows'
         run: python -m pre_commit run --all-files --show-diff-on-failure
@@ -104,6 +106,12 @@ jobs:
           --ignore=tests/test_ui.py
           --ignore=tests/test_ui_polish.py
           --ignore=tests/test_usability_ui.py
+          --ignore=tests/test_window_characterization.py
+          --ignore=tests/test_window_composition.py
+          --ignore=tests/test_page_views.py
+          --ignore=tests/test_ui_failure_boundaries.py
+          --ignore=tests/test_theme_characterization.py
+          --ignore=tests/test_exception_fallbacks.py
       - name: Publish test and coverage reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
