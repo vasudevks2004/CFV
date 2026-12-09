@@ -1,125 +1,37 @@
-"""Durable, idempotent Sites jobs shared by the laptop and paired phone."""
+from __future__ import annotations
 
 import hashlib
 import json
-import math
+import sqlite3
 import time
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime
-from pathlib import Path
 from threading import RLock, Thread, current_thread
 from typing import cast
-from uuid import UUID, uuid4
+from uuid import uuid4
 
+from local_foundry import site_job_admission, site_job_events, site_job_worker
+from local_foundry.cancellation_worker import start as cancel_async
 from local_foundry.config import Config
-from local_foundry.events import Cancelled, Task
-from local_foundry.feature_readiness import InfrastructureError
+from local_foundry.diagnostics import log_expected
+from local_foundry.events import Task
 from local_foundry.ollama import Ollama
+from local_foundry.site_job_contracts import _PUBLIC_FIELDS as _PUBLIC_FIELDS  # noqa: PLC0414
+from local_foundry.site_job_contracts import _STORAGE_WARNING as _STORAGE_WARNING  # noqa: PLC0414
+from local_foundry.site_job_contracts import FIRST_PRINTABLE_CODEPOINT as FIRST_PRINTABLE_CODEPOINT  # noqa: PLC0414
+from local_foundry.site_job_contracts import MAX_SITE_PROMPT_BYTES as MAX_SITE_PROMPT_BYTES  # noqa: PLC0414
+from local_foundry.site_job_contracts import MAX_SITE_PROMPT_CHARS as MAX_SITE_PROMPT_CHARS  # noqa: PLC0414
+from local_foundry.site_job_contracts import MAX_SITE_TITLE_CHARS as MAX_SITE_TITLE_CHARS  # noqa: PLC0414
+from local_foundry.site_job_contracts import MAX_TIMESTAMP_SECONDS as MAX_TIMESTAMP_SECONDS  # noqa: PLC0414
+from local_foundry.site_job_contracts import UUID_TEXT_LENGTH as UUID_TEXT_LENGTH  # noqa: PLC0414
+from local_foundry.site_job_contracts import SiteJobError as SiteJobError  # noqa: PLC0414
+from local_foundry.site_job_contracts import _failure_message as _failure_message  # noqa: PLC0414
+from local_foundry.site_job_contracts import _timestamp as _timestamp  # noqa: PLC0414
+from local_foundry.site_job_contracts import _valid_record as _valid_record  # noqa: PLC0414
+from local_foundry.site_job_contracts import canonical_id as canonical_id  # noqa: PLC0414
 from local_foundry.sites import SiteBuilder, SiteLibrary
 from local_foundry.storage import Store
-
-MAX_TIMESTAMP_SECONDS = 1000000000000.0
-UUID_TEXT_LENGTH = 36
-MAX_SITE_PROMPT_CHARS = 8000
-MAX_SITE_PROMPT_BYTES = 32000
-MAX_SITE_TITLE_CHARS = 80
-FIRST_PRINTABLE_CODEPOINT = 32
-
-
-class SiteJobError(RuntimeError):
-    def __init__(self, status: int, message: str):
-        self.status = status
-        super().__init__(message)
-
-
-_PUBLIC_FIELDS = {
-    "id",
-    "site_id",
-    "kind",
-    "state",
-    "message",
-    "error",
-    "version_id",
-    "events",
-    "created_at",
-    "updated_at",
-}
-_STORAGE_WARNING = (
-    "The latest Sites status has not been saved. Keep naadan.ai open and free local "
-    "storage; saved website files and your request are retained. Saving will be retried."
-)
-
-
-def _timestamp(value: object) -> bool:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and 0 <= value < MAX_TIMESTAMP_SECONDS
-        and math.isfinite(value)
-    )
-
-
-def _failure_message(exc: Exception) -> str:
-    # Only stable messages emitted by our prerequisite boundary may cross into
-    # the public job. Model/server exceptions can contain private endpoint data.
-    message = str(exc)
-    if isinstance(exc, InfrastructureError):
-        return exc.user_message
-    if isinstance(exc, OSError):
-        return str(InfrastructureError("storage"))
-    if isinstance(exc, RuntimeError):
-        if message.startswith("Website checks need Node.js."):
-            return (
-                "Website checks need Node.js. Install the optional website tools, then retry this saved site."
-            )
-        if message.startswith("Website validation tools are unavailable."):
-            return (
-                "Website validation tools are unavailable. Choose the tools "
-                "folder in Advanced settings, then retry this saved site."
-            )
-        if message.startswith("Website checks need the optional local browser/Python"):
-            return (
-                "Website checks need the optional local browser/Python runtime. Choose the tools runtime in "
-                "Advanced settings and install its browser dependencies, then retry this saved site."
-            )
-    if isinstance(exc, ValueError) and message.startswith(
-        "This site source and request exceed the selected model context."
-    ):
-        return (
-            "This site exceeds the selected model context. Use a shorter "
-            "request or increase context in Advanced settings."
-        )
-    return (
-        "Could not finish the site. Open its saved project checks for "
-        "details; your request and draft files were kept."
-    )
-
-
-def _valid_record(value: object) -> bool:
-    if (
-        not isinstance(value, dict)
-        or not isinstance(value.get("state"), str)
-        or value["state"] not in {"working", "finished", "failed", "stopped"}
-    ):
-        return False
-    try:
-        canonical_id(value.get("id"))
-        canonical_id(value.get("site_id"))
-    except SiteJobError:
-        return False
-    return _timestamp(value.get("created_at")) and _timestamp(value.get("updated_at"))
-
-
-def canonical_id(value: object) -> str:
-    if not isinstance(value, str) or len(value) != UUID_TEXT_LENGTH:
-        raise SiteJobError(400, "Choose a valid Sites identifier.")
-    try:
-        if str(UUID(value)) != value:
-            raise ValueError()
-    except ValueError:
-        raise SiteJobError(400, "Use a canonical UUID Sites identifier.") from None
-    return value
 
 
 class SiteJobs:
@@ -132,10 +44,12 @@ class SiteJobs:
         *,
         other_busy: Callable[[], bool],
         changed: Callable[[], None],
+        notify: Callable[[str], None] | None = None,
     ):
         self.config, self.api, self.store = config, api, store
         self.library = SiteLibrary(config.project_root)
         self.lock, self.other_busy, self.changed = lock, other_busy, changed
+        self.notify = notify or (lambda message: None)
         self._thread: Thread | None = None
         self._task: Task | None = None
         self._active_id: str | None = None
@@ -148,7 +62,8 @@ class SiteJobs:
                 if _valid_record(job) and job["state"] == "working":
                     self._recover(job)
                     self._save(job)
-            except (ValueError, TypeError, AttributeError, RecursionError):
+            except (ValueError, TypeError, AttributeError, RecursionError) as exc:
+                log_expected("sites.invalid_job_record", exc)
                 continue
 
     def is_busy(self) -> bool:
@@ -164,7 +79,7 @@ class SiteJobs:
             self._active_record = deepcopy(job)
         try:
             self.store.set_setting("sites_job:" + job["id"], job)
-        except Exception:
+        except (sqlite3.Error, OSError, ValueError, TypeError):
             return False
         self._pending.pop(job["id"], None)
         return True
@@ -239,7 +154,7 @@ class SiteJobs:
                 version_id=record["current_version_id"],
                 message="Site version saved and checked before the laptop restarted.",
             )
-        except Exception:
+        except (OSError, ValueError, TypeError, LookupError, KeyError, RuntimeError):
             # The accepted request remains in the private durable report even
             # when storage or a corrupt project prevents journal recovery.
             return
@@ -259,7 +174,8 @@ class SiteJobs:
                     job = json.loads(row["value"])
                     if _valid_record(job):
                         jobs.setdefault(job["id"], job)
-                except (ValueError, TypeError, RecursionError):
+                except (ValueError, TypeError, RecursionError) as exc:
+                    log_expected("sites.invalid_history_record", exc)
                     continue
             selected = [job for job in jobs.values() if site_id is None or job["site_id"] == site_id]
             return self._public(max(selected, key=lambda item: item["created_at"])) if selected else None
@@ -290,11 +206,11 @@ class SiteJobs:
             try:
                 self.library.retained_attempt(site_id)
                 can_check = True
-            except Exception:
+            except (OSError, ValueError, TypeError, LookupError, KeyError, RuntimeError):
                 can_check = False
             try:
                 can_recover = bool(self.recover_request(site_id))
-            except Exception:
+            except (OSError, ValueError, TypeError, LookupError, KeyError, RuntimeError):
                 can_recover = False
             return {"can_retry_checks": can_check, "can_recover_request": can_recover}
 
@@ -338,232 +254,26 @@ class SiteJobs:
         attempt_id: str | None = None,
         digest_override: str | None = None,
     ) -> dict:
-        allowed = {"title", "prompt", "request_id"} if site_id is None else {"prompt", "request_id"}
-        if not isinstance(body, dict) or set(body) - allowed:
-            raise SiteJobError(400, "This Sites request has unsupported fields.")
-        request_id = canonical_id(body.get("request_id"))
-        prompt = body.get("prompt")
-        title = body.get("title", "New site")
-        if (
-            not isinstance(prompt, str)
-            or not prompt.strip()
-            or len(prompt) > MAX_SITE_PROMPT_CHARS
-            or "\x00" in prompt
-        ):
-            raise SiteJobError(400, "Describe the site or change in up to 8,000 characters.")
-        if site_id is None and (
-            not isinstance(title, str)
-            or not title.strip()
-            or len(title) > MAX_SITE_TITLE_CHARS
-            or any(ord(char) < FIRST_PRINTABLE_CODEPOINT for char in title)
-        ):
-            raise SiteJobError(400, "Choose a site title of up to 80 characters.")
-        try:
-            if len(prompt.encode("utf-8")) > MAX_SITE_PROMPT_BYTES:
-                raise UnicodeError()
-            title.encode("utf-8")
-        except UnicodeError:
-            raise SiteJobError(400, "Use valid text within the website request size limit.") from None
-        if site_id is not None:
-            site_id = canonical_id(site_id)
-        digest = (
-            digest_override
-            or hashlib.sha256(json.dumps([site_id, title, prompt], ensure_ascii=False).encode()).hexdigest()
+        return site_job_admission._submit(
+            self,
+            body,
+            site_id=site_id,
+            operation=operation,
+            attempt_id=attempt_id,
+            digest_override=digest_override,
         )
-        with self.lock:
-            previous = self.store.setting("sites_request:" + request_id)
-            if isinstance(previous, dict):
-                if previous.get("digest") != digest:
-                    raise SiteJobError(
-                        409, "This request identifier was already used for a different Sites request."
-                    )
-                try:
-                    return self.get_job(previous["job_id"])
-                except SiteJobError:
-                    raise SiteJobError(
-                        410,
-                        "This old request was already accepted. Open its saved site instead of resending it.",
-                    ) from None
-            if self.is_busy() or self.other_busy():
-                raise SiteJobError(409, "Finish or stop the current laptop task before building a site.")
-            previous_version = self.library.get_site(site_id)["current_version_id"] if site_id else None
-            now = time.time()
-            job: dict = {
-                "id": str(uuid4()),
-                "site_id": site_id or request_id,
-                "kind": "revise" if site_id else "create",
-                "state": "working",
-                "message": "Preparing the site build",
-                "error": "",
-                "version_id": None,
-                "events": [],
-                "created_at": now,
-                "updated_at": now,
-                "_request": {
-                    "title": title.strip(),
-                    "prompt": prompt.strip(),
-                    "request_id": request_id,
-                    "previous_version_id": previous_version,
-                },
-            }
-            if operation == "checks":
-                job["_request"].update(operation="checks", attempt_id=attempt_id)
-                job["message"] = "Preparing checks for retained website files"
-            with self.store.lock, self.store.db:
-                for key, value in [
-                    ("sites_job:" + job["id"], job),
-                    ("sites_request:" + request_id, {"digest": digest, "job_id": job["id"]}),
-                ]:
-                    self.store.db.execute(
-                        "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", (key, json.dumps(value))
-                    )
-            try:
-                if site_id is None:
-                    self.library.create_site(title.strip(), prompt.strip(), site_id=request_id)
-                task = Task(lambda event: self._event(job["id"], event))
-                self._task, self._active_id = task, job["id"]
-                self._active_record = deepcopy(job)
-                self._thread = Thread(
-                    target=self._run,
-                    args=(job["id"], prompt.strip(), task),
-                    name="naadan-sites-build",
-                    daemon=True,
-                )
-                self._thread.start()
-            except Exception:
-                job.update(
-                    state="failed",
-                    message="The site build could not start.",
-                    error="The site build could not start. Check saved storage and try a new request.",
-                    updated_at=time.time(),
-                )
-                self._save(job)
-                self.changed()
-                raise
-            # Keep bounded full job reports; request receipts remain as tombstones.
-            records = []
-            for row in self.store.rows("SELECT key,value FROM settings WHERE key LIKE 'sites_job:%'"):
-                try:
-                    value = json.loads(row["value"])
-                    if _valid_record(value) and value["id"] != job["id"]:
-                        records.append((value["created_at"], row["key"]))
-                    elif not _valid_record(value):
-                        records.append((-1, row["key"]))
-                except (ValueError, TypeError, AttributeError, RecursionError):
-                    records.append((-1, row["key"]))
-                    continue
-            for _, key in sorted(records, reverse=True)[63:]:
-                self.store.execute("DELETE FROM settings WHERE key=?", (key,))
-        self.changed()
-        return self.get_job(job["id"])
 
     def _event(self, identifier: str, event: dict) -> None:
-        with self.lock:
-            job = self._get_record(identifier)
-            kind = str(event.get("kind", "log"))[:24]
-            text = str(event.get("text", ""))
-            if kind == "file":
-                text = Path(text).name
-            elif kind in {"site_status", "spec"}:
-                text = "Project status updated." if kind == "site_status" else "Website plan prepared."
-            elif kind == "tests":
-                try:
-                    report = json.loads(text)
-                    checks = report.get("checks", {})
-                    if not isinstance(checks, dict):
-                        checks = {}
-                    passed = sum(value is True for value in checks.values())
-                    total = len(checks)
-                    text = (
-                        "Website checks passed"
-                        if report.get("passed") is True
-                        else "Website checks need changes"
-                    )
-                    if total:
-                        text += f" · {passed} of {total} checks passed"
-                    text += "."
-                except (ValueError, TypeError, AttributeError, RecursionError):
-                    text = "Website validation returned a report; open the project checks for details."
-            elif kind == "state" and event.get("state") in {"failed", "stopped"}:
-                text = (
-                    "Build stopped; saved versions and draft files were kept."
-                    if event["state"] == "stopped"
-                    else (
-                        "Build failed; open the project checks for details. Saved "
-                        "versions and draft files were kept."
-                    )
-                )
-            item = {
-                "kind": kind,
-                "text": text[:1200],
-                "state": str(event.get("state", "working")),
-                "timestamp": event.get("timestamp") if _timestamp(event.get("timestamp")) else time.time(),
-            }
-            job["events"] = (job["events"] + [item])[-40:]
-            if kind == "state":
-                job["message"] = text[:300]
-            job["updated_at"] = time.time()
-            self._save(job)
-        self.changed()
+        return site_job_events._event(self, identifier, event)
 
     def _run(self, identifier: str, prompt: str, task: Task) -> None:
-        try:
-            if self._builder is not None:
-                self._builder.close_preview()
-            self._builder = SiteBuilder(self.config, self.api, self.library)
-            job = self._get_record(identifier)
-            request = job.get("_request", {})
-            if request.get("operation") == "checks":
-                result = self._builder.retry_checks(job["site_id"], request["attempt_id"], task)
-            else:
-                result = self._builder.run(job["site_id"], prompt, task)
-            # A checked version already promoted to immutable storage wins a
-            # late Stop request. The builder checks cancellation before saving.
-            state = "finished" if result.get("passed") else "failed"
-            error = (
-                ""
-                if state == "finished"
-                else "The site did not pass all checks. Your previous version and new draft were kept."
-            )
-            version_id = result.get("version_id")
-        except Exception as exc:
-            state = "stopped" if isinstance(exc, Cancelled) or task.cancel.event.is_set() else "failed"
-            error = (
-                "Stopped. Saved versions and retained draft files are available."
-                if state == "stopped"
-                else _failure_message(exc)
-            )
-            version_id = None
-            with self.lock:
-                job = self._get_record(identifier)
-                job["_diagnostic"] = (
-                    exc.private_message() if isinstance(exc, InfrastructureError) else str(exc)[:6000]
-                )
-                job["_failure_code"] = (
-                    exc.code
-                    if isinstance(exc, InfrastructureError)
-                    else "storage"
-                    if isinstance(exc, OSError)
-                    else ""
-                )
-                self._save(job)
-        with self.lock:
-            job = self._get_record(identifier)
-            job.update(
-                state=state,
-                error=error,
-                version_id=version_id,
-                updated_at=time.time(),
-                message="Site version saved and checked." if state == "finished" else error,
-            )
-            self._save(job)
-        self.changed()
+        return site_job_worker._run(self, identifier, prompt, task)
 
     def cancel(self, identifier: str) -> dict:
         with self.lock:
             job = self._get_record(identifier)
             if job["state"] == "working" and identifier == self._active_id and self._task is not None:
-                Thread(target=self._task.cancel.stop, name="naadan-sites-stop", daemon=True).start()
+                cancel_async(self._task.cancel, self.notify, name="naadan-sites-stop")
             return self._public(job)
 
     def cancel_active(self) -> bool:
