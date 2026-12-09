@@ -70,10 +70,12 @@ def _configure_timers(window: MainWindow) -> None:
     _timer(window, "health_timer", 15000, "check_health")
     _timer(window, "phone_timer", 10000, "check_phone_network")
     _timer(window, "backup_timer", 3600000, "automatic_backup")
+    _timer(window, "phone_certificate_timer", 3600000, "check_phone_certificate")
     if window.background_enabled:
         window.install_tray()
         window.health_timer.start()
         window.phone_timer.start()
+        window.phone_certificate_timer.start()
         window.backup_timer.start()
 
 
@@ -104,5 +106,6 @@ def _schedule_initial_checks(window: MainWindow) -> None:
             (800, "check_feature_readiness"),
             (500, "check_health"),
             (1500, "automatic_backup"),
+            (1200, "check_phone_certificate"),
         ):
             QTimer.singleShot(delay, window.dispatcher.slot(action))

@@ -38,6 +38,7 @@ class WindowState:
     _draft_save_failed: bool = False
     _discard_unsaved: bool = False
     _phone_rebinding: bool = False
+    _certificate_notice_key: str = ""
     _maintenance_threads: list[Thread] = field(default_factory=list)
     _retry_prompt: str = ""
     _retry_mode: str = "Chat"

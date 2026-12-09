@@ -18,9 +18,14 @@ from local_foundry.branding import APP_ICON
 from local_foundry.config import ROOT
 from local_foundry.diagnostics import log_unexpected
 from local_foundry.mobile_setup import MobileSetup
+from local_foundry.ui.phone_certificate_notice import check_certificate
 
 if TYPE_CHECKING:
     from local_foundry.ui.main_window import MainWindow
+
+
+def check_phone_certificate(window: MainWindow) -> None:
+    check_certificate(window)
 
 
 def check_phone_network(window: MainWindow) -> None:
@@ -136,6 +141,7 @@ def quit_without_saving(window: MainWindow) -> None:
 
 
 ACTIONS = (
+    check_phone_certificate,
     check_phone_network,
     phone_rebound,
     install_tray,

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from local_foundry.phone_maintenance_ui import build_maintenance, refresh_maintenance
 from local_foundry.phone_models import ConnectionInfo
 
 if TYPE_CHECKING:
@@ -47,6 +48,7 @@ def build_setup(self: MobileSetup, root: Path, addresses: Callable) -> None:
     layout.setSpacing(14)
     _header(self, layout)
     _pairing(self, layout, root)
+    build_maintenance(self, layout)
     _advanced(self, layout, addresses)
     scroll.setWidget(body)
     outer.addWidget(scroll)
@@ -147,9 +149,6 @@ def _advanced(self: MobileSetup, layout: QVBoxLayout, addresses: Callable) -> No
     self.code.setReadOnly(True)
     self.code.setMaximumHeight(70)
     form.addRow("Connection code", self.code)
-    self.disable = QPushButton("Pause phone access")
-    self.disable.clicked.connect(self.stop)
-    form.addRow(self.disable)
     reset = QPushButton("Forget paired phones…")
     reset.clicked.connect(self.forget)
     form.addRow(reset)
@@ -186,6 +185,7 @@ def refresh_setup(self: MobileSetup) -> None:
             else f"Using your laptop's Wi-Fi address: {address}. Keep both devices on the same Wi-Fi."
         )
     _update_qr(self, info, verified)
+    refresh_maintenance(self)
 
 
 def _update_controls(
@@ -202,6 +202,14 @@ def _update_controls(
     self.repair.setEnabled(not self.busy)
     self.permission.setVisible(running and needs_repair)
     self.code.setPlainText(info.pairing_code if info else "")
+    if info:
+        host, port = info.url.split("//", 1)[1].rsplit(":", 1)
+        index = self.host.findData(host)
+        if index < 0:
+            self.host.addItem(host, host)
+            index = self.host.findData(host)
+        self.host.setCurrentIndex(index)
+        self.port.setValue(int(port))
 
 
 def _update_status(
@@ -218,6 +226,8 @@ def _update_status(
                 "repair": "Waiting for Windows permission, then repairing this connection…",
                 "stop": "Pausing phone access…",
                 "reset": "Forgetting paired phones…",
+                "rotate": "Rotating the phone credential…",
+                "renew": "Renewing the phone certificate…",
             }.get(self.phase, "Checking your connection…")
         )
     elif self.network.get("ok") is False:

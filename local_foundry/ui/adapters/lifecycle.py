@@ -116,6 +116,7 @@ def _shutdown(window: MainWindow) -> None:
         window.health_timer,
         window.backup_timer,
         window.phone_timer,
+        window.phone_certificate_timer,
         window.draft_timer,
     ):
         timer.stop()

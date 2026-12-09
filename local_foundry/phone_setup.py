@@ -21,6 +21,8 @@ from local_foundry.diagnostics import log_unexpected
 from local_foundry.mobile_bridge import MobileBridge
 from local_foundry.phone_connection_worker import run_connection_check
 from local_foundry.phone_discovery import lan_addresses, pinned_status
+from local_foundry.phone_identity_maintenance import CertificateStatus
+from local_foundry.phone_maintenance_ui import completed_maintenance, renew_certificate, rotate_credential
 from local_foundry.phone_network import inspect_network, repair_network
 from local_foundry.phone_setup_widgets import build_setup, refresh_setup
 from local_foundry.phone_setup_widgets import caption as caption  # noqa: PLC0414
@@ -46,6 +48,10 @@ class MobileSetup(QDialog):
     code: QPlainTextEdit
     disable: QPushButton
     timer: QTimer
+    certificate_notice: QLabel
+    maintenance_notice: QLabel
+    rotate_button: QPushButton
+    renew_button: QPushButton
 
     def __init__(self, bridge: MobileBridge, root: Path, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -55,6 +61,10 @@ class MobileSetup(QDialog):
         self.phase = ""
         self.network: dict = {}
         self._qr_code = ""
+        self._certificate_check_at = 0.0
+        self._certificate_status: CertificateStatus | None = None
+        self._certificate_error = ""
+        self._maintenance_notice = ""
         self.code: QPlainTextEdit
         self.signals = _Signals(self)
         self.signals.completed.connect(self._completed)
@@ -94,6 +104,7 @@ class MobileSetup(QDialog):
                 self.host.setCurrentIndex(selected_index)
             try:
                 self.bridge.start(self.host.currentData(), self.port.value())
+                self._certificate_check_at = 0
             except (OSError, RuntimeError, ValueError) as exc:
                 self.network = {"ok": False, "error": str(exc)}
                 self.refresh()
@@ -132,11 +143,22 @@ class MobileSetup(QDialog):
         if action == "repair" and not result.get("ok"):
             result = {**self.network, **result, "repair_needed": True}
         self.network = result
+        if action in {"rotate", "renew"} and result.get("ok"):
+            completed_maintenance(self, action)
         if action in {"stop", "reset"} and result.get("ok"):
             self.bridge.store.set_setting("phone_connection", None)
+        if action == "reset" and result.get("ok"):
+            self._certificate_check_at = 0
+            self._maintenance_notice = ""
         self.refresh()
-        if action == "repair" and result.get("ok"):
+        if action in {"repair", "rotate", "renew"} and result.get("ok"):
             self.start()
+
+    def rotate_credential(self) -> None:
+        rotate_credential(self)
+
+    def renew_certificate(self) -> None:
+        renew_certificate(self)
 
     def refresh(self) -> None:
         refresh_setup(self)
