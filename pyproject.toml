@@ -17,7 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest", "pytest-qt", "pytest-cov", "ruff", "mypy", "types-jsonschema", "types-psutil",
-  "types-Pygments", "pip-audit", "pre-commit", "pre-commit-hooks", "detect-secrets",
+  "types-Pygments", "pip-audit", "pre-commit", "pre-commit-hooks", "detect-secrets", "hypothesis",
 ]
 images = ["diffusers==0.39.0", "transformers==4.57.6", "huggingface-hub==0.36.2", "accelerate==1.16.0",
           "safetensors", "Pillow", "sentencepiece", "protobuf", "bitsandbytes==0.50.2"]
@@ -73,9 +73,9 @@ source = ["local_foundry"]
 relative_files = true
 
 [tool.coverage.report]
-# Phase 2 Windows measurement: 85.73% (10540/12294), retained to 0.1% precision.
+# Phase 3 Windows measurement: 86.43% (11044/12778), with room for asynchronous branches.
 # scripts/check_coverage_floor.py rejects reductions against the base commit.
-fail_under = 85.70
+fail_under = 86.30
 precision = 2
 show_missing = true
 

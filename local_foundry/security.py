@@ -31,8 +31,9 @@ class FolderPolicy:
             raise PolicyError("Protected metadata path")
         if any(":" in part or part.endswith((".", " ")) for part in relative.parts):
             raise PolicyError("Alternate streams and ambiguous paths are forbidden")
+        device_digits = str.maketrans("¹²³", "123")
         if any(
-            part.split(".")[0].upper()
+            part.split(".")[0].translate(device_digits).upper()
             in {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(10)], *[f"LPT{i}" for i in range(10)]}
             for part in relative.parts
         ):
