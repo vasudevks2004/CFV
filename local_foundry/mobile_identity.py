@@ -23,10 +23,19 @@ from pathlib import Path
 from threading import RLock
 from typing import cast
 
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.x509 import ExtensionNotFound
+
 from local_foundry.branding import APP_NAME
+from local_foundry.windows_errors import PROTECTED_DATA_ERRORS, WINDOWS_ERRORS
 
 MAX_CERTIFICATE_BYTES = 8192
 MAX_PRIVATE_KEY_BYTES = 16384
+IDENTITY_ERRORS: tuple[type[Exception], ...] = (
+    *PROTECTED_DATA_ERRORS,
+    UnsupportedAlgorithm,
+    ExtensionNotFound,
+)
 
 _ENTROPY = b"naadan.ai.mobile.identity.v1"
 _MAX_RECORD_BYTES = 65536
@@ -295,7 +304,7 @@ class PhoneIdentity:
                 return context, fingerprint, record.token
         except PhoneIdentityError:
             raise
-        except Exception:
+        except IDENTITY_ERRORS:
             raise PhoneIdentityError(
                 "The saved phone connection could not be unlocked. Reset phone pairing on this laptop."
             ) from None
@@ -308,7 +317,7 @@ class PhoneIdentity:
                     (self.folder / name).unlink(missing_ok=True)
         except PhoneIdentityError:
             raise
-        except Exception:
+        except WINDOWS_ERRORS:
             raise PhoneIdentityError(
                 "Phone pairing could not be reset. Close other naadan.ai windows and try again."
             ) from None

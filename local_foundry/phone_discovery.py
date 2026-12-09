@@ -18,6 +18,8 @@ from urllib.parse import urlsplit
 
 from PySide6.QtNetwork import QNetworkInterface
 
+from local_foundry.diagnostics import log_expected
+
 MAX_TCP_PORT = 65535
 HTTP_OK_STATUS = 200
 MAX_DISCOVERY_RESPONSE_BYTES = 8192
@@ -54,7 +56,8 @@ def lan_addresses() -> list[LanAddress]:
         for entry in interface.addressEntries():
             try:
                 address = ipaddress.IPv4Address(entry.ip().toString())
-            except ipaddress.AddressValueError:
+            except ipaddress.AddressValueError as exc:
+                log_expected("phone.non_ipv4_interface", exc)
                 continue
             if (
                 not address.is_private
@@ -82,13 +85,7 @@ def preferred_address(previous: str | None = None) -> str | None:
     return ordinary[0].address
 
 
-def pinned_status(url: str, token: str, fingerprint: str, certificate: Path) -> dict:
-    """Check a saved self-signed leaf by its exact pin, independent of IP SAN.
-
-    The trust file validates the TLS handshake before headers are transmitted.
-    Disabling hostname matching here permits a stable device certificate at a
-    new private address; the explicit SHA-256 pin is still mandatory.
-    """
+def _status_target(url: str, token: str, fingerprint: str) -> tuple[ipaddress.IPv4Address, int]:
     parts = urlsplit(url)
     try:
         address = ipaddress.IPv4Address(parts.hostname or "")
@@ -112,6 +109,17 @@ def pinned_status(url: str, token: str, fingerprint: str, certificate: Path) -> 
         or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token)
     ):
         raise ValueError("Choose this laptop's private HTTPS address.")
+    return address, port
+
+
+def pinned_status(url: str, token: str, fingerprint: str, certificate: Path) -> dict:
+    """Check a saved self-signed leaf by its exact pin, independent of IP SAN.
+
+    The trust file validates the TLS handshake before headers are transmitted.
+    Disabling hostname matching here permits a stable device certificate at a
+    new private address; the explicit SHA-256 pin is still mandatory.
+    """
+    address, port = _status_target(url, token, fingerprint)
     context = ssl.create_default_context(cafile=str(certificate))
     context.check_hostname = False
     connection = HTTPSConnection(str(address), port=port, context=context, timeout=5)

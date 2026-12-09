@@ -11,8 +11,12 @@ import time
 from pathlib import Path
 from uuid import uuid4
 
+from local_foundry.diagnostics import log_unexpected
+from local_foundry.windows_errors import WINDOWS_ERRORS
+
 MIN_PHONE_PORT = 1024
 MAX_TCP_PORT = 65535
+REPAIR_ERRORS: tuple[type[Exception], ...] = (*WINDOWS_ERRORS, ValueError, ctypes.ArgumentError)
 
 
 def runtime_program() -> str:
@@ -64,8 +68,8 @@ def _result(text: str) -> dict:
         result = json.loads(text.strip().lstrip("\ufeff"))
         if isinstance(result, dict) and type(result.get("ok")) is bool:
             return result
-    except (ValueError, TypeError):
-        pass
+    except (ValueError, TypeError) as exc:
+        log_unexpected("phone.network_result", exc)
     return {
         "ok": False,
         "error": "Could not read the Windows connection check. Check your Wi-Fi and try again.",
@@ -113,9 +117,7 @@ def repair_network(root: Path, address: str, port: int, *, program: str | None =
             "ok": False,
             "error": "Use this computer's firewall settings to allow the local phone connection.",
         }
-    import win32api
     import win32con
-    import win32event
     from win32com.shell import shell, shellcon
 
     from local_foundry.config import Config
@@ -135,14 +137,20 @@ def repair_network(root: Path, address: str, port: int, *, program: str | None =
             lpParameters=subprocess.list2cmdline(args),
             nShow=win32con.SW_HIDE,
         )
-    except Exception:
+    except REPAIR_ERRORS:
         return {
             "ok": False,
             "error": (
                 "Windows permission was not granted. Phone access is still blocked. Try Fix connection again."
             ),
         }
-    handle = process["hProcess"]
+    return _repair_result(process["hProcess"], output)
+
+
+def _repair_result(handle: object, output: Path) -> dict:
+    import win32api
+    import win32event
+
     try:
         deadline = time.monotonic() + 180
         while win32event.WaitForSingleObject(handle, 500) == win32event.WAIT_TIMEOUT:
