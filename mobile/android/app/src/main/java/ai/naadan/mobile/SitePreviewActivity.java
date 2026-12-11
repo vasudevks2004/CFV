@@ -35,7 +35,7 @@ public final class SitePreviewActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         boolean systemDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        boolean dark = getSharedPreferences("naadan_ui", MODE_PRIVATE).getBoolean("dark", systemDark);
+        boolean dark = AppPreferences.from(this).dark(systemDark);
         int background = dark ? Color.rgb(33, 33, 33) : Color.WHITE, ink = dark ? 0xffececec : 0xff202123;
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(background);
         root.setFitsSystemWindows(true);
@@ -46,7 +46,7 @@ public final class SitePreviewActivity extends Activity {
         try {
             bundleKey = getIntent().getStringExtra("bundle_key");
             SiteBundle bundle = SiteBundle.load(this, bundleKey);
-            web = new WebView(this); web.setContentDescription("Website visual preview"); configure(web);
+            web = new WebView(this); web.setContentDescription(getString(R.string.ui_site_preview_description)); configure(web);
             Assets assets = new Assets(bundle);
             web.setWebViewClient(assets);
             web.setWebChromeClient(new WebChromeClient() {

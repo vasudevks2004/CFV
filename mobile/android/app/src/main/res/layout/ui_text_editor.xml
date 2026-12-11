@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EditText xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Naadan.ComponentEditor"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:hint="@string/ui_enter_text"
+    android:importantForAutofill="no"
+    android:inputType="textCapSentences" />

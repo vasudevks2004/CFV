@@ -50,7 +50,6 @@ public final class LessonVisualView extends LinearLayout {
     LessonVisualView(Context context, Diagram diagram, int ink, int muted, int panel, int line,
                      boolean initiallyExpanded, Consumer<Boolean> changed) {
         super(context); setOrientation(VERTICAL);
-        setContentDescription("Visual explanation: " + diagram.title);
         setPadding(dp(12), dp(12), dp(12), dp(12));
         setBackground(shape(panel, line, 14));
         TextView title = text(diagram.title, 18, ink); title.setTypeface(null, Typeface.BOLD);
@@ -70,7 +69,6 @@ public final class LessonVisualView extends LinearLayout {
             }
             int accent = index++ % 2 == 0 ? 0xff36a873 : 0xff4a8def;
             LinearLayout card = new LinearLayout(context); card.setOrientation(VERTICAL);
-            card.setContentDescription("Flow: " + flow.title);
             card.setPadding(dp(12), dp(12), dp(12), dp(12));
             card.setBackground(shape(blend(panel, ink, 0.035f), line, 12));
             TextView heading = text(flow.title, 17, ink); heading.setTypeface(null, Typeface.BOLD);
@@ -78,11 +76,11 @@ public final class LessonVisualView extends LinearLayout {
             for (int step = 0; step < flow.steps.size(); step++) {
                 if (step > 0) {
                     TextView arrow = text("↓", 24, muted); arrow.setGravity(Gravity.CENTER);
-                    arrow.setContentDescription("Next step"); card.addView(arrow, new LayoutParams(-1, -2));
+                    arrow.setContentDescription(s(R.string.ui_next_step)); card.addView(arrow, new LayoutParams(-1, -2));
                 }
                 TextView node = text(flow.steps.get(step), 15, ink);
                 node.setGravity(Gravity.CENTER); node.setPadding(dp(12), dp(12), dp(12), dp(12));
-                node.setMinHeight(dp(48)); node.setContentDescription("Step " + (step + 1) + ": " + flow.steps.get(step));
+                node.setMinHeight(dp(48)); node.setContentDescription(s(R.string.ui_step_description, step + 1, flow.steps.get(step)));
                 boolean last = step == flow.steps.size() - 1;
                 node.setBackground(shape(last ? blend(panel, accent, 0.12f) : panel, last ? accent : line, 9));
                 card.addView(node, new LayoutParams(-1, -2));
@@ -95,8 +93,8 @@ public final class LessonVisualView extends LinearLayout {
         }
         boolean compact = diagram.flows.size() > 1 || stepCount > 4;
         if (compact) {
-            expandButton = new Button(context); expandButton.setAllCaps(false); expandButton.setTextSize(13);
-            expandButton.setMinHeight(dp(48)); expandButton.setTextColor(ink);
+            expandButton = (Button) android.view.LayoutInflater.from(context).inflate(R.layout.ui_action_button, this, false); expandButton.setAllCaps(false); expandButton.setTextSize(13);
+            expandButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel)); expandButton.setMinHeight(dp(48)); expandButton.setMinWidth(dp(48)); expandButton.setTextColor(ink);
             expandButton.setOnClickListener(view -> { setExpanded(!expanded); if (changed != null) changed.accept(expanded); });
             addView(expandButton, new LayoutParams(-1, -2)); setExpanded(initiallyExpanded);
         } else {
@@ -109,8 +107,8 @@ public final class LessonVisualView extends LinearLayout {
     private void setExpanded(boolean value) {
         expanded = value; detail.setVisibility(value ? View.VISIBLE : View.GONE);
         summary.setVisibility(value ? View.GONE : View.VISIBLE);
-        expandButton.setText(value ? "Collapse diagram" : "Expand diagram (" + stepCount + " steps)");
-        expandButton.setContentDescription(value ? "Collapse diagram" : "Expand diagram");
+        expandButton.setText(value ? s(R.string.ui_collapse_diagram) : getResources().getQuantityString(R.plurals.ui_expand_diagram_count, stepCount, stepCount));
+        expandButton.setContentDescription(value ? s(R.string.ui_collapse_diagram) : s(R.string.ui_expand_diagram));
         requestLayout();
     }
 
@@ -195,4 +193,6 @@ public final class LessonVisualView extends LinearLayout {
         }
         return value;
     }
+    private String s(int resource, Object... values) { return values.length == 0 ? getContext().getString(resource) : getContext().getString(resource, values); }
+
 }

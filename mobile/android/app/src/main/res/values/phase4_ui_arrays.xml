@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="ui_answer_style_labels">
+        <item>@string/ui_answer_quick</item>
+        <item>@string/ui_answer_step</item>
+        <item>@string/ui_answer_lesson</item>
+    </string-array>
+    <string-array name="ui_answer_length_labels">
+        <item>@string/ui_answer_short</item>
+        <item>@string/ui_answer_balanced</item>
+        <item>@string/ui_answer_detailed</item>
+    </string-array>
+    <string-array name="ui_answer_level_labels">
+        <item>@string/ui_answer_beginner</item>
+        <item>@string/ui_answer_general</item>
+        <item>@string/ui_answer_advanced</item>
+    </string-array>
+    <string-array name="ui_answer_choice_labels">
+        <item>@string/ui_answer_quick</item>
+        <item>@string/ui_answer_step</item>
+        <item>@string/ui_answer_lesson</item>
+        <item>@string/ui_answer_skip</item>
+    </string-array>
+    <!-- These editable instruction drafts preserve the laptop preference protocol. -->
+    <string-array name="ui_answer_choice_drafts" translatable="false">
+        <item>"Quick answer"</item>
+        <item>"Step by step with examples"</item>
+        <item>"Detailed lesson with visuals and practice"</item>
+        <item>"Skip and answer using the default style"</item>
+    </string-array>
+</resources>
