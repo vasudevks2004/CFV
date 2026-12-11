@@ -59,7 +59,7 @@ jobs:
           python -m ruff check local_foundry tests scripts postman
           python -m ruff format --check local_foundry tests scripts postman
       - name: Type checking
-        run: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py
+        run: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py scripts/release_assets.py scripts/release_evidence.py scripts/release_key_rotation.py
       - name: Architecture and exception boundaries
         run: python scripts/check_architecture.py
       - name: Repository hooks (Windows)

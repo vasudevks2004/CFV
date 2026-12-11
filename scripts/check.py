@@ -24,6 +24,9 @@ COMMANDS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "scripts/check_coverage_floor.py",
             "scripts/check_architecture.py",
             "scripts/check.py",
+            "scripts/release_assets.py",
+            "scripts/release_evidence.py",
+            "scripts/release_key_rotation.py",
         ),
     ),
     (

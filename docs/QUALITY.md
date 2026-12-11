@@ -36,7 +36,7 @@ The individual commands are:
 python -m ruff check local_foundry tests scripts postman
 python -m ruff format --check local_foundry tests scripts postman
 python scripts/check_architecture.py
-python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py
+python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py scripts/release_assets.py scripts/release_evidence.py scripts/release_key_rotation.py
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:COVERAGE_FILE = '.runtime/.coverage'
 python -m pytest --cov=local_foundry --cov-config=pyproject.toml --cov-report=term-missing --cov-report=xml:.runtime/coverage.xml --cov-report=html:.runtime/htmlcov --junitxml=.runtime/test-results.xml
