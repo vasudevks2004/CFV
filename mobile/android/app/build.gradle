@@ -1,15 +1,20 @@
 plugins { id 'com.android.application' }
 
+def ciAndroidTest = providers.gradleProperty('ciAndroidTest').map { it.toBoolean() }.getOrElse(false)
+def unsignedRelease = providers.gradleProperty('unsignedRelease').map { it.toBoolean() }.getOrElse(false)
+
 android {
     namespace = 'ai.naadan.mobile'
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = 'ai.naadan.mobile'
         minSdk = 26
         targetSdk = 36
         versionCode = 7
         versionName = '1.4.0'
-        testInstrumentationRunner = 'ai.naadan.mobile.MobileReviewInstrumentation'
+        testInstrumentationRunner = ciAndroidTest
+                ? 'ai.naadan.mobile.QualitySmokeInstrumentation'
+                : 'ai.naadan.mobile.MobileReviewInstrumentation'
     }
     signingConfigs {
         localRelease {
@@ -21,9 +26,15 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // CI device checks must never share storage with the installed companion.
+            if (ciAndroidTest) applicationIdSuffix = '.quality'
+        }
         release {
-            minifyEnabled = false
-            signingConfig = signingConfigs.localRelease
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (!unsignedRelease) signingConfig = signingConfigs.localRelease
         }
     }
     compileOptions {
@@ -35,7 +46,7 @@ android {
         abortOnError = true
         warningsAsErrors = true
     }
-    testBuildType = 'release'
+    testBuildType = ciAndroidTest ? 'debug' : 'release'
 }
 
 dependencies {
