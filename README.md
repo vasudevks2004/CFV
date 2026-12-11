@@ -131,6 +131,10 @@ Phone credential rotation, certificate expiry warnings and renewal steps are in
 [Phone bridge maintenance](docs/PHONE-BRIDGE.md). The [threat model](docs/THREAT-MODEL.md)
 documents the enforced boundaries, abuse limits and remaining risks.
 
+Android screen ownership, SDK/signing decisions and isolated device checks are in
+[Android quality](docs/ANDROID-QUALITY.md). See the
+[Phase 4 results](docs/PHASE4-RESULTS.md) for checks actually run and remaining limits.
+
 For the pinned development environment, CI matrix, coverage floor and secret
 checks, follow [Quality gates](docs/QUALITY.md). Keep the optional image backend
 in its existing environment; the quality environment uses a newer build tool.
