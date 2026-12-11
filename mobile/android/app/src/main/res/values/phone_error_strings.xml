@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exception fallback messages stay in Java for JVM/recovery compatibility; phone UI uses these resources. -->
+    <string name="phone_error_a_website_file_is_missing">A website file is missing.</string>
+    <string name="phone_error_cannot_reach_your_laptop_keep_naadan_ai_open_and">Cannot reach your laptop. Keep naadan.ai open and both devices on the same Wi-Fi.</string>
+    <string name="phone_error_credential_changed">This phone credential was changed or is no longer valid. On your laptop, open Connect phone and copy its current connection code. Updating the same laptop connection keeps your drafts and outbox.</string>
+    <string name="phone_error_identity_changed">The laptop certificate changed or expired. On your laptop, open Connect phone, renew its certificate if needed, then copy a fresh connection code. Verify it came from your own laptop.</string>
+    <string name="phone_error_invalid_saved_phone_data">Invalid saved phone data.</string>
+    <string name="phone_error_paste_the_connection_code_copied_from_naadan_ai_on">Paste the connection code copied from naadan.ai on your laptop.</string>
+    <string name="phone_error_phone_access_uses_your_local_network_public_internet_addresses">Phone access uses your local network. Public internet addresses are not accepted.</string>
+    <string name="phone_error_request_failed">The laptop could not complete this request.</string>
+    <string name="phone_error_saved_phone_data_could_not_be_unlocked_the_encrypted">Saved phone data could not be unlocked. The encrypted file was kept; do not uninstall the app.</string>
+    <string name="phone_error_the_connection_code_could_not_be_read_copy_it">The connection code could not be read. Copy it again from your laptop.</string>
+    <string name="phone_error_the_connection_code_has_an_invalid_credential_copy_a">The connection code has an invalid credential. Copy a new code from your laptop.</string>
+    <string name="phone_error_the_connection_code_has_an_invalid_laptop_identity">The connection code has an invalid laptop identity.</string>
+    <string name="phone_error_the_connection_code_is_incomplete">The connection code is incomplete.</string>
+    <string name="phone_error_the_connection_code_is_too_long">The connection code is too long.</string>
+    <string name="phone_error_the_laptop_address_in_this_connection_code_is_invalid">The laptop address in this connection code is invalid.</string>
+    <string name="phone_error_the_laptop_address_is_invalid">The laptop address is invalid.</string>
+    <string name="phone_error_the_laptop_connection_is_closed">The laptop connection is closed.</string>
+    <string name="phone_error_the_laptop_redirected_this_request_reconnect_using_a_new">The laptop redirected this request. Reconnect using a new connection code.</string>
+    <string name="phone_error_the_laptop_response_is_too_large_to_display">The laptop response is too large to display.</string>
+    <string name="phone_error_the_laptop_returned_an_unreadable_response">The laptop returned an unreadable response.</string>
+    <string name="phone_error_the_laptop_took_too_long_to_respond_keep_it">The laptop took too long to respond. Keep it awake and check the Wi-Fi connection.</string>
+    <string name="phone_error_the_phone_cache_is_full_remove_a_cached_conversation">The phone cache is full. Remove a cached conversation and try again.</string>
+    <string name="phone_error_the_phone_could_not_cache_answer_preferences">The phone could not cache answer preferences.</string>
+    <string name="phone_error_the_phone_could_not_cache_chat_titles">The phone could not cache chat titles.</string>
+    <string name="phone_error_the_phone_could_not_cache_this_conversation">The phone could not cache this conversation.</string>
+    <string name="phone_error_the_phone_could_not_protect_the_pending_message">The phone could not protect the pending message.</string>
+    <string name="phone_error_the_phone_could_not_protect_this_connection_please_try">The phone could not protect this connection. Please try pairing again.</string>
+    <string name="phone_error_the_phone_could_not_remove_this_cached_conversation">The phone could not remove this cached conversation.</string>
+    <string name="phone_error_the_phone_could_not_save_the_pending_message">The phone could not save the pending message.</string>
+    <string name="phone_error_the_phone_could_not_save_this_connection">The phone could not save this connection.</string>
+    <string name="phone_error_the_phone_could_not_save_this_conversation_view">The phone could not save this conversation view.</string>
+    <string name="phone_error_the_phone_could_not_save_this_draft">The phone could not save this draft.</string>
+    <string name="phone_error_the_phone_could_not_save_this_queued_message">The phone could not save this queued message.</string>
+    <string name="phone_error_the_phone_could_not_save_website_drafts_securely">The phone could not save website drafts securely.</string>
+    <string name="phone_error_the_phone_could_not_save_your_work_securely">The phone could not save your work securely.</string>
+    <string name="phone_error_the_phone_could_not_update_its_outbox">The phone could not update its outbox.</string>
+    <string name="phone_error_the_preview_could_not_be_prepared">The preview could not be prepared.</string>
+    <string name="phone_error_the_preview_identifier_is_invalid">The preview identifier is invalid.</string>
+    <string name="phone_error_the_preview_is_no_longer_available_open_it_again">The preview is no longer available. Open it again from Sites.</string>
+    <string name="phone_error_the_saved_preview_could_not_be_read">The saved preview could not be read.</string>
+    <string name="phone_error_the_website_must_contain_three_local_files">The website must contain three local files.</string>
+    <string name="phone_error_the_website_preview_is_too_large">The website preview is too large.</string>
+    <string name="phone_error_the_website_version_identifier_is_invalid">The website version identifier is invalid.</string>
+    <string name="phone_error_this_connection_code_needs_a_newer_version_of_naadan">This connection code needs a newer version of naadan.ai.</string>
+    <string name="phone_error_this_is_not_a_naadan_ai_connection_link">This is not a naadan.ai connection link.</string>
+    <string name="phone_error_this_laptop_connection_could_not_be_initialized">This laptop connection could not be initialized.</string>
+    <string name="phone_error_this_message_is_too_large_shorten_it_and_try">This message is too large. Shorten it and try again.</string>
+    <string name="phone_error_this_phone_data_needs_a_newer_app_version">This phone data needs a newer app version.</string>
+    <plurals name="phone_error_throttled">
+        <item quantity="one">Phone access is temporarily limited. Wait %1$d second, then try again. Your saved connection and messages are kept.</item>
+        <item quantity="other">Phone access is temporarily limited. Wait %1$d seconds, then try again. Your saved connection and messages are kept.</item>
+    </plurals>
+    <string name="phone_error_unknown">The app could not complete this action. Please try again.</string>
+    <string name="phone_error_unsupported_phone_request">Unsupported phone request.</string>
+    <string name="phone_error_use_a_fresh_connection_code_from_your_laptop_s">Use a fresh connection code from your laptop\'s Phone access settings.</string>
+    <string name="phone_error_website_drafts_need_less_space_shorten_an_unsent_request">Website drafts need less space. Shorten an unsent request before continuing.</string>
+    <string name="phone_error_your_outbox_already_has_10_messages_send_or_discard">Your outbox already has 10 messages. Send or discard one first.</string>
+</resources>
