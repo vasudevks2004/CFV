@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.Naadan.MainAction" parent="Widget.Naadan.ComponentAction">
+        <item name="android:textColor">@color/main_ink</item>
+        <item name="android:includeFontPadding">true</item>
+    </style>
+    <style name="Widget.Naadan.MainText" parent="android:style/Widget.Material.TextView">
+        <item name="android:textColor">@color/main_ink</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:includeFontPadding">true</item>
+    </style>
+    <style name="Widget.Naadan.MainEditor" parent="Widget.Naadan.ComponentEditor">
+        <item name="android:textColor">@color/main_ink</item>
+        <item name="android:textColorHint">@color/main_muted</item>
+        <item name="android:importantForAutofill">no</item>
+    </style>
+</resources>

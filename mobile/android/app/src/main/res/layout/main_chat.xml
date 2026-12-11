@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_chat" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="6dp">
+    <LinearLayout android:id="@+id/main_chat_tools" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" />
+    <ScrollView android:id="@+id/main_chat_scroll" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true"
+        android:clipToPadding="false" android:contentDescription="@string/main_conversation_messages">
+        <LinearLayout android:id="@+id/main_messages" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:paddingTop="8dp" android:paddingBottom="10dp"
+            android:orientation="vertical" />
+    </ScrollView>
+    <LinearLayout android:id="@+id/main_composer_card" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:gravity="bottom" android:orientation="horizontal"
+        android:paddingStart="14dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+        <EditText android:id="@+id/main_composer" style="@style/Widget.Naadan.MainEditor"
+            android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textSize="16sp" android:background="@android:color/transparent"
+            android:paddingStart="0dp" android:paddingEnd="0dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+            android:importantForAutofill="no" android:inputType="textCapSentences|textMultiLine" android:minLines="1" android:maxLines="5"
+            android:imeOptions="actionSend|flagNoExtractUi" android:hint="@string/main_ask_naadan_ai_anything" />
+        <Button android:id="@+id/main_stop" style="@style/Widget.Naadan.MainAction"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/main_stop" />
+        <Button android:id="@+id/main_send" style="@style/Widget.Naadan.MainAction"
+            android:layout_width="48dp" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:padding="0dp" android:textSize="21sp" android:text="@string/main_send_symbol"
+            android:contentDescription="@string/main_send_message" />
+    </LinearLayout>
+    <TextView android:id="@+id/main_chat_status" style="@style/Widget.Naadan.MainText"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp"
+        android:paddingStart="3dp" android:paddingEnd="3dp" android:paddingTop="4dp"
+        android:textSize="11sp" android:textColor="@color/main_muted" />
+</LinearLayout>

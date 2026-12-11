@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
-        android:label="naadan.ai"
+        android:label="@string/main_naadan_ai"
         android:icon="@drawable/naadan_logo"
         android:roundIcon="@drawable/naadan_logo"
         android:theme="@style/Theme.Naadan"
