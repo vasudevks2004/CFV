@@ -1,0 +1,16 @@
+{
+  "shortcut": "<desktop>\\naadan.ai.lnk",
+  "app_id": "naadan.ai.Desktop",
+  "target": "<checkout>\\.venv\\Scripts\\pythonw.exe",
+  "arguments": "-m local_foundry.desktop",
+  "icon": "<checkout>\\local_foundry\\assets\\brand\\naadan.ico,0",
+  "windows": [
+    {
+      "handle": 854636,
+      "title": "naadan.ai · Local AI workspace - naadan.ai",
+      "pid": "[redacted]",
+      "visible": true,
+      "icon_handle": 25757407
+    }
+  ]
+}

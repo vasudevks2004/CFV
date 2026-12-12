@@ -1,0 +1,146 @@
+{
+  "version": "1.4.0",
+  "kind": "installed_frozen_sites_real_model_delivery",
+  "profile_isolated": true,
+  "models": [
+    "qwen3.5:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "physical_phone_tested": false,
+  "public_hosting_connected": false,
+  "create": {
+    "id": "[record-id]",
+    "site_id": "[record-id]",
+    "kind": "create",
+    "state": "failed",
+    "message": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "error": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "version_id": null,
+    "events": [
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508776.367077
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508776.3795743
+      },
+      {
+        "kind": "spec",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508793.5283062
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508793.532313
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508815.11835
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508827.0985
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508827.1258786
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508839.261843
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508845.7825475
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508845.8097253
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508858.132869
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508865.6959295
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508866.223832
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508878.1951244
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508883.464959
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508883.5066981
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508896.0892584
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508902.032818
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796508902.1089625
+      },
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "failed",
+        "timestamp": 1796508902.11612
+      }
+    ],
+    "created_at": 1796508776.321991,
+    "updated_at": 1796508902.130133
+  },
+  "ok": false,
+  "error": "AssertionError: The site did not pass all checks. Your previous version and new draft were kept."
+}

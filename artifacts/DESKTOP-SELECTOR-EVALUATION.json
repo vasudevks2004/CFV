@@ -1,0 +1,9 @@
+{
+  "kind": "source_recovery_of_retained_checked_counter",
+  "profile_isolated": true,
+  "checks_passed": true,
+  "rounds": 1,
+  "independent_dom_both_widths": true,
+  "previous_version_retained": true,
+  "passed": true
+}

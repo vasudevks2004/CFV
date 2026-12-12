@@ -1,0 +1,20 @@
+{
+  "installed_release": "1.4.0-bcfd8e8c9f34cf51",
+  "old_running_release_replaced": "1.4.0-8859d81d21c0b816",
+  "cause": "Old running build lost the browser worker result; all six code checks passed before activation.",
+  "idle_status_verified_before_restart": true,
+  "visible_draft_saved_before_restart": true,
+  "backup_verified": true,
+  "data_preservation": {
+    "conversations": true,
+    "messages": true,
+    "memories": true,
+    "drafts": true,
+    "recipes": true
+  },
+  "existing_project_preserved": true,
+  "user_site_retry_finished": true,
+  "check_groups_passed": 8,
+  "preview_http_status": 200,
+  "physical_phone_tested": false
+}

@@ -1,0 +1,80 @@
+{
+  "models": {
+    "planner": "qwen3.5:4b",
+    "coder": "qwen2.5-coder:7b"
+  },
+  "context": 4096,
+  "prompt": "[redacted]",
+  "kind": "real_local_models_and_real_browser_checks",
+  "profile_isolated": true,
+  "passed": true,
+  "rounds": 1,
+  "checks": {
+    "passed": true,
+    "checks": {
+      "static": true,
+      "js_policy": true,
+      "js_syntax": true,
+      "js_types": true,
+      "html_lint": true,
+      "css_lint": true,
+      "browser": true,
+      "browser_phone": true
+    }
+  },
+  "version_id": "[record-id]",
+  "seconds": 38.36,
+  "site": {
+    "id": "[record-id]",
+    "title": "Mallow Bakery",
+    "description": "Create a small attractive bakery website called Mallow Bakery. Use a warm cream background, clear typography, a heading, a short introduction and opening hours. Include a button labelled Show special that reveals Today: cinnamon rolls. No images, forms, remote assets or network calls. Keep the page and JavaScript small and make it work on phones.",
+    "created_at": "2026-12-05T21:56:21.892+00:00",
+    "updated_at": "2026-12-05T21:57:00.080+00:00",
+    "current_version_id": "[record-id]",
+    "status": "ready",
+    "versions": [
+      {
+        "id": "[record-id]",
+        "created_at": "2026-12-05T21:57:00.080+00:00",
+        "prompt": "[redacted]",
+        "prompt_truncated": false,
+        "summary": "A self-contained static website for Mallow Bakery featuring a warm cream background, clear typography, an introduction, opening hours, and an interactive button to reveal today's special.",
+        "checks_passed": true,
+        "checks": {
+          "passed": true,
+          "checks": {
+            "static": true,
+            "js_policy": true,
+            "js_syntax": true,
+            "js_types": true,
+            "html_lint": true,
+            "css_lint": true,
+            "browser": true,
+            "browser_phone": true
+          }
+        }
+      }
+    ],
+    "last_attempt": {
+      "id": "[record-id]",
+      "status": "ready",
+      "created_at": "2026-12-05T21:56:21.926+00:00",
+      "updated_at": "2026-12-05T21:57:00.080+00:00",
+      "rounds": 1,
+      "error": "",
+      "checks": {
+        "passed": true,
+        "checks": {
+          "static": true,
+          "js_policy": true,
+          "js_syntax": true,
+          "js_types": true,
+          "html_lint": true,
+          "css_lint": true,
+          "browser": true,
+          "browser_phone": true
+        }
+      }
+    }
+  }
+}

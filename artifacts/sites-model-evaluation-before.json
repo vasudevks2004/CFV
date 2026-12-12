@@ -1,0 +1,64 @@
+{
+  "models": {
+    "planner": "qwen3.5:4b",
+    "coder": "qwen2.5-coder:7b"
+  },
+  "context": 4096,
+  "prompt": "[redacted]",
+  "kind": "real_local_models_and_real_browser_checks",
+  "profile_isolated": true,
+  "passed": false,
+  "rounds": 5,
+  "checks": {
+    "passed": false,
+    "checks": {
+      "static": true,
+      "js_policy": true,
+      "js_syntax": true,
+      "js_types": false,
+      "html_lint": true,
+      "css_lint": true,
+      "browser": false
+    },
+    "errors": [
+      "js_types: app.js(1,1): error TS2531: Object is possibly 'null'.\n",
+      "browser: ['Locator.wait_for: Timeout 3000ms exceeded.\\nCall log:\\n  - waiting for locator(\"#special-container\").first to be visible\\n    10 × locator resolved to hidden <div id=\"special-container\">↵            Today: cinnamon rolls↵        </div>\\n']"
+    ]
+  },
+  "version_id": null,
+  "seconds": 129.73,
+  "site": {
+    "id": "[record-id]",
+    "title": "Mallow Bakery",
+    "description": "Create a small attractive bakery website called Mallow Bakery. Use a warm cream background, clear typography, a heading, a short introduction and opening hours. Include a button labelled Show special that reveals Today: cinnamon rolls. No images, forms, remote assets or network calls. Keep the page and JavaScript small and make it work on phones.",
+    "created_at": "2026-12-05T21:53:03.484+00:00",
+    "updated_at": "2026-12-05T21:55:13.225+00:00",
+    "current_version_id": null,
+    "status": "failed",
+    "versions": [],
+    "last_attempt": {
+      "id": "[record-id]",
+      "status": "failed",
+      "created_at": "2026-12-05T21:53:03.538+00:00",
+      "updated_at": "2026-12-05T21:55:13.225+00:00",
+      "rounds": 5,
+      "error": "The repair limit was reached. The draft is kept and the last checked version is unchanged.",
+      "checks": {
+        "passed": false,
+        "checks": {
+          "static": true,
+          "js_policy": true,
+          "js_syntax": true,
+          "js_types": false,
+          "html_lint": true,
+          "css_lint": true,
+          "browser": false
+        },
+        "errors": [
+          "js_types: app.js(1,1): error TS2531: Object is possibly 'null'.\n",
+          "browser: ['Locator.wait_for: Timeout 3000ms exceeded.\\nCall log:\\n  - waiting for locator(\"#special-container\").first to be visible\\n    10 × locator resolved to hidden <div id=\"special-container\">↵            Today: cinnamon rolls↵        </div>\\n']"
+        ]
+      }
+    }
+  }
+}

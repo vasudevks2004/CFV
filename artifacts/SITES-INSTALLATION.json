@@ -1,0 +1,54 @@
+{
+  "version": "1.4.0",
+  "executable": "%LOCALAPPDATA%\\Programs\\naadan.ai\\releases\\1.4.0-bcfd8e8c9f34cf51\\naadan.ai.exe",
+  "verified_shortcuts": [
+    {
+      "path": "<desktop>\\naadan.ai.lnk",
+      "target": "%LOCALAPPDATA%\\Programs\\naadan.ai\\releases\\1.4.0-bcfd8e8c9f34cf51\\naadan.ai.exe",
+      "verified": true
+    },
+    {
+      "path": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\naadan.ai\\naadan.ai.lnk",
+      "target": "%LOCALAPPDATA%\\Programs\\naadan.ai\\releases\\1.4.0-bcfd8e8c9f34cf51\\naadan.ai.exe",
+      "verified": true
+    }
+  ],
+  "installed_self_check": {
+    "ok": true,
+    "frozen": true,
+    "qt_version": "6.12.0",
+    "missing": [],
+    "qt_platform": "windows",
+    "brand_icon_loaded": true,
+    "inline_visual_rendered": true,
+    "answer_preference_controls_functional": true,
+    "work_progress_and_result_controls_functional": true,
+    "compact_expanding_composer_functional": true,
+    "sites_controls_and_local_preview_boundary_functional": true,
+    "trusted_release_key_bytes": 32,
+    "optional_image_browser_runtime_bundled": false
+  },
+  "signed_payload_files": 5353,
+  "signature_verified": true,
+  "stable_rollback_version": "1.3.1",
+  "native_lifecycle_check": {
+    "release": "1.4.0",
+    "executable": "%LOCALAPPDATA%\\Programs\\naadan.ai\\releases\\1.4.0-8859d81d21c0b816\\naadan.ai.exe",
+    "shortcut_opened": true,
+    "sites_navigation_observed": true,
+    "pid_before_hide": "[redacted]",
+    "pid_after_shortcut_reopen": "[redacted]",
+    "close_to_tray_kept_process": true,
+    "normal_quit_ended_process": true,
+    "shortcut_reopen_observed": true
+  },
+  "same_lifecycle_ui_code_in_final_payload": {
+    "local_foundry.app": true,
+    "local_foundry.desktop_lifecycle": true
+  },
+  "running_user_sessions": "[redacted]",
+  "final_user_profile_version_running": true,
+  "final_user_profile_reload_required": false,
+  "activation_note": "Final payload is running in the user profile.",
+  "physical_phone_tested": false
+}

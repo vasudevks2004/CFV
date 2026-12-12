@@ -1,0 +1,12 @@
+{
+  "file": "naadan-ai-android.apk",
+  "bytes": 734570,
+  "sha256": "e45ef8ad092f4d8dd344bc6cc0c91c7e7a9d3a543a12e811e422c5961f5f9299",
+  "package": "ai.naadan.mobile",
+  "version": "1.4.0",
+  "version_code": 7,
+  "min_sdk": 26,
+  "target_sdk": 36,
+  "signature_verified": true,
+  "signing_certificate_sha256": "7dc8512132cf1f135c28568a45884f40edb0c73c240a89a0ed6ca8b27d8811ce"
+}

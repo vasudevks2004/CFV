@@ -1,0 +1,52 @@
+{
+  "release": "1.4.0",
+  "version_code": 7,
+  "apk": "dist\\naadan-ai-android.apk",
+  "bytes": 734570,
+  "sha256": "e45ef8ad092f4d8dd344bc6cc0c91c7e7a9d3a543a12e811e422c5961f5f9299",
+  "signature_verified": true,
+  "existing_signing_identity_preserved": true,
+  "signing_certificate_sha256": "7dc8512132cf1f135c28568a45884f40edb0c73c240a89a0ed6ca8b27d8811ce",
+  "emulator": "Medium_Phone_API_36.0 / Android API36",
+  "native_regression_checks": 121,
+  "native_sites_checks": 90,
+  "native_sites_passed_at_width_dp": [
+    411,
+    320
+  ],
+  "final_regression_passed_at_width_dp": 320,
+  "build": "assembleRelease, assembleReleaseAndroidTest and lintRelease passed",
+  "lint_errors": 0,
+  "lint_warnings": 48,
+  "actual_checks": [
+    "HTTPS certificate pin and paired authentication",
+    "create, idempotent retry, revisions, history, version restore and cancel",
+    "ZIP exact three files, digest and tamper rejection, prepared export bytes",
+    "actual WebView visual rendering with scripts disabled; external/file/content/script loads blocked",
+    "safe retry UI and later draft preservation",
+    "accepted full request encrypted, activity restart/reconnect, controlled model failure, full request restored and no duplicate project",
+    "terminal storage-warning state keeps new work blocked and offers check progress without Stop",
+    "light and dark actual project layouts inspected at 320dp; readable labels and controls",
+    "Latest build checks dialog shows actual validation outcomes"
+  ],
+  "screenshots": [
+    "artifacts/screenshots/sites-android-light-320.png",
+    "artifacts/screenshots/sites-android-dark-320.png"
+  ],
+  "evidence": [
+    "artifacts/sites-android-native.txt",
+    "artifacts/sites-android-regression.txt",
+    ".runtime/android-sites-validation-build.log"
+  ],
+  "physical_phone_tested": false,
+  "android_document_picker_save_tested": false,
+  "public_hosting_connected": false,
+  "preview_note": "Phone preview is visual only; generated JavaScript remains in export. Interactive checks run on laptop.",
+  "model_quality_note": "Sites lifecycle uses a deterministic owner fixture and a deliberate failure marker. This report does not evaluate model quality.",
+  "startup_note": "Cold emulator SystemUI ANR was observed and dismissed; native checks passed on warmed emulator. Test waits were corrected for disabled-action and activity-destruction timing.",
+  "owned_fixture_pid": "[redacted]",
+  "owned_emulator_port": "[redacted]",
+  "owned_fixture_stopped": true,
+  "owned_emulator_stopped": true,
+  "connection_transport": "Paired HTTPS over explicit ADB reverse to isolated loopback fixture; physical Wi-Fi phone not tested."
+}

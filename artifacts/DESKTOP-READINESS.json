@@ -1,0 +1,21 @@
+{
+  "chat": {
+    "ready": true,
+    "message": "Chat is ready.",
+    "action": "",
+    "diagnostic": ""
+  },
+  "website_generation": {
+    "ready": true,
+    "message": "Website generation is ready.",
+    "action": "",
+    "diagnostic": ""
+  },
+  "website_tools": {
+    "ready": true,
+    "message": "Website checks and browser preview are ready.",
+    "action": "",
+    "diagnostic": ""
+  },
+  "checked_at": 1796582414.9906926
+}

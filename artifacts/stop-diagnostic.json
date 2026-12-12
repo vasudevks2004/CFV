@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "partial": "Here",
+  "error": "[WinError 10038] An operation was attempted on something that is not a socket",
+  "stop_seconds": 0.000584400026127696,
+  "models_after_unload": {
+    "models": []
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "kind": "real_local_model_smoke",
+  "model": "qwen3.5:4b",
+  "endpoint": "http://localhost:<port>",
+  "runtime": {
+    "version": "0.32.14"
+  },
+  "residency": {
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "model": "qwen3.5:4b",
+        "size": 3130009844,
+        "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "4.2B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-11-30T10:58:23.7429595+05:30",
+        "size_vram": 3130009844,
+        "context_length": 4096
+      }
+    ]
+  },
+  "rows": [
+    {
+      "case": "arithmetic",
+      "prompt": "[redacted]",
+      "output": "[redacted]",
+      "passed": true,
+      "seconds": 10.139999999999418,
+      "first_token_seconds": 10.031000000002678,
+      "eval_count": 3,
+      "eval_duration": 102354000,
+      "load_duration": 9621643000
+    },
+    {
+      "case": "draft",
+      "prompt": "[redacted]",
+      "output": "[redacted]",
+      "passed": true,
+      "seconds": 2.062999999994645,
+      "first_token_seconds": 0.7969999999913853,
+      "eval_count": 76,
+      "eval_duration": 1261384000,
+      "load_duration": 587350000
+    },
+    {
+      "case": "structured_plan",
+      "output": "[redacted]",
+      "passed": true,
+      "seconds": 2.3910000000032596
+    }
+  ],
+  "passed": true,
+  "full_quality_benchmark": false
+}

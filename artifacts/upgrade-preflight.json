@@ -1,0 +1,69 @@
+{
+  "available_disk_bytes": "[redacted]",
+  "ram_bytes": "[redacted]",
+  "available_ram_bytes": "[redacted]",
+  "models": [
+    {
+      "model": "black-forest-labs/FLUX.2-klein-4B",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "component_weights_bytes": 15964212614,
+      "files": [
+        {
+          "path": "text_encoder/model-00001-of-00002.safetensors",
+          "size": 4967215360
+        },
+        {
+          "path": "text_encoder/model-00002-of-00002.safetensors",
+          "size": 3077766632
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model.safetensors",
+          "size": 7751109744
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "size": 168120878
+        }
+      ],
+      "inference_status": "not_benchmarked"
+    },
+    {
+      "model": "Tongyi-MAI/Z-Image-Turbo",
+      "revision": "f332072aa78be7aecdf3ee76d5c247082da564a6",
+      "component_weights_bytes": 32832339790,
+      "files": [
+        {
+          "path": "text_encoder/model-00001-of-00003.safetensors",
+          "size": 3957900840
+        },
+        {
+          "path": "text_encoder/model-00002-of-00003.safetensors",
+          "size": 3987450520
+        },
+        {
+          "path": "text_encoder/model-00003-of-00003.safetensors",
+          "size": 99630640
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00001-of-00003.safetensors",
+          "size": 9973693184
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00002-of-00003.safetensors",
+          "size": 9973714824
+        },
+        {
+          "path": "transformer/diffusion_pytorch_model-00003-of-00003.safetensors",
+          "size": 4672282880
+        },
+        {
+          "path": "vae/diffusion_pytorch_model.safetensors",
+          "size": 167666902
+        }
+      ],
+      "inference_status": "not_benchmarked"
+    }
+  ],
+  "combined_component_weights_bytes": 48796552404,
+  "note": "Metadata preflight only. No experimental inference, quantization, speed, quality or memory-fit claim."
+}

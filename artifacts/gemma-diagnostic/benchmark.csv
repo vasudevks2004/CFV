@@ -1,0 +1,2 @@
+model,status,load_seconds,tokens_per_second,vram_mb,system_ram_mb,max_tested_gpu_context,tool_success,coding_success
+gemma4:e4b,failed,28.944967,68.82180688807969,,,2048,,

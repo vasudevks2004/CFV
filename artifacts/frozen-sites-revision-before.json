@@ -1,0 +1,226 @@
+{
+  "version": "1.4.0",
+  "kind": "installed_frozen_sites_real_model_delivery",
+  "profile_isolated": true,
+  "models": [
+    "qwen3.5:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "physical_phone_tested": false,
+  "public_hosting_connected": false,
+  "installed_payload": "1.4.0-c5de80665610e865",
+  "create": {
+    "id": "[record-id]",
+    "site_id": "[record-id]",
+    "kind": "create",
+    "state": "finished",
+    "message": "Site version saved and checked.",
+    "error": "",
+    "version_id": "[record-id]",
+    "events": [
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509702.743487
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509702.7643452
+      },
+      {
+        "kind": "spec",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509711.9635634
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509711.9640822
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509729.5439458
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509739.532194
+      },
+      {
+        "kind": "preview",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509739.6252053
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509739.6262062
+      },
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "finished",
+        "timestamp": 1796509739.6262062
+      }
+    ],
+    "created_at": 1796509702.711552,
+    "updated_at": 1796509739.6262062
+  },
+  "actual_capture_widths": [
+    1280,
+    390
+  ],
+  "revision": {
+    "id": "[record-id]",
+    "site_id": "[record-id]",
+    "kind": "revise",
+    "state": "failed",
+    "message": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "error": "The site did not pass all checks. Your previous version and new draft were kept.",
+    "version_id": "[record-id]",
+    "events": [
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509740.1572106
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509740.1572106
+      },
+      {
+        "kind": "spec",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509750.093196
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509750.0941973
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509766.6563594
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509780.1582072
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509780.173883
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509792.3106956
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509805.032949
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509805.0501754
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509816.1784444
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509829.771766
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509829.7847707
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509840.9848177
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509853.189517
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509853.2054818
+      },
+      {
+        "kind": "log",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509864.482252
+      },
+      {
+        "kind": "tests",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509877.2046494
+      },
+      {
+        "kind": "site_status",
+        "text": "[redacted]",
+        "state": "working",
+        "timestamp": 1796509877.2547684
+      },
+      {
+        "kind": "state",
+        "text": "[redacted]",
+        "state": "failed",
+        "timestamp": 1796509877.2557683
+      }
+    ],
+    "created_at": 1796509739.818923,
+    "updated_at": 1796509877.2719755
+  },
+  "real_revision_and_restore_passed": false,
+  "revision_hours_quality": {
+    "scope": "No checked revision was saved",
+    "passed": null
+  },
+  "ok": true,
+  "restart_history_preserved": true,
+  "duplicate_requests_prevented": true,
+  "export_digest_verified": true,
+  "chats_untouched": true
+}

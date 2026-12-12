@@ -1,0 +1,115 @@
+{
+  "version": "1.4.1",
+  "installed_payload": "1.4.1-bd000566293e5312",
+  "profile_isolated": true,
+  "physical_phone_tested": false,
+  "application_checks": {
+    "pinned_https_ready": true,
+    "Hello World evaluation_idempotency": true,
+    "Interactive counter evaluation_idempotency": true,
+    "isolated_chat_history_untouched": true,
+    "sites_survive_reconnection": true
+  },
+  "model_quality": {
+    "hello_world": {
+      "passed": false,
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept."
+    },
+    "interactive_create": {
+      "passed": false,
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept."
+    }
+  },
+  "jobs": {
+    "Hello World evaluation": {
+      "id": "[record-id]",
+      "site_id": "[record-id]",
+      "kind": "create",
+      "state": "failed",
+      "message": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582746.7680342
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582746.778739
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582746.778739
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582770.864606
+        },
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "failed",
+          "timestamp": 1796582770.8783348
+        }
+      ],
+      "created_at": 1796582746.6986597,
+      "updated_at": 1796582770.8783348
+    },
+    "Interactive counter evaluation": {
+      "id": "[record-id]",
+      "site_id": "[record-id]",
+      "kind": "create",
+      "state": "failed",
+      "message": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582771.2893028
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582771.296302
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582771.2972991
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796582774.9575746
+        },
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "failed",
+          "timestamp": 1796582774.9585767
+        }
+      ],
+      "created_at": 1796582771.2595627,
+      "updated_at": 1796582774.9647384
+    }
+  },
+  "application_passed": false,
+  "model_quality_passed": null,
+  "model_quality_evaluated": false,
+  "classification": "Local-model runtime failed to allocate memory before source was generated. Not a generated-code quality failure."
+}

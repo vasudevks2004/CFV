@@ -1,0 +1,633 @@
+{
+  "timestamp": "2026-11-28T17:00:12.235543+00:00",
+  "offline_verified": false,
+  "rows": [
+    {
+      "model": "qwen3.5:9b",
+      "status": "measured",
+      "max_tested_gpu_context": 4096,
+      "load_seconds": 10.099624,
+      "tokens_per_second": 40.82268637424974,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 5520354180,
+          "size_vram": 5520354180
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 5589560196,
+          "size_vram": 5589560196
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": false,
+          "size": 6377030283,
+          "size_vram": 5597277715
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.71875,
+      "system_ram_mb": 16087.921875,
+      "ram_total_mb": "[redacted]",
+      "vram_mb": 6560.6171875,
+      "vram_total_mb": "[redacted]",
+      "ollama_ram_mb": 136.00390625
+    },
+    {
+      "model": "qwen3.5:4b",
+      "status": "measured",
+      "max_tested_gpu_context": 32768,
+      "load_seconds": 6.6899702,
+      "tokens_per_second": 65.74938204232114,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 3060803828,
+          "size_vram": 3060803828
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 3130009844,
+          "size_vram": 3130009844
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": true,
+          "size": 3343929834,
+          "size_vram": 3343929834
+        },
+        {
+          "requested": 16384,
+          "actual": 16384,
+          "fully_gpu": true,
+          "size": 3629142506,
+          "size_vram": 3629142506
+        },
+        {
+          "requested": 32768,
+          "actual": 32768,
+          "fully_gpu": true,
+          "size": 4098894068,
+          "size_vram": 4098894068
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.66796875,
+      "system_ram_mb": 15273.7890625,
+      "ram_total_mb": "[redacted]",
+      "vram_mb": 4894.6171875,
+      "vram_total_mb": "[redacted]",
+      "ollama_ram_mb": 110.49609375
+    },
+    {
+      "model": "gemma4:e4b",
+      "status": "failed",
+      "max_tested_gpu_context": 2048,
+      "load_seconds": 28.944967,
+      "tokens_per_second": 68.82180688807969,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 255055625,
+          "size_vram": 255055625
+        }
+      ],
+      "error": "Ollama HTTP 500: {\"error\":\"llama-server process has terminated: exit status 0xc0000409: The system detected an overrun of a stack-based buffer in this application. This overrun could potentially allow a malicious user to gain control of this application.: llama_init_from_model: failed to initialize the context: Gemma4Assistant requires ctx_other to be set (this warning is normal during memory fitting)\\nCUDA error: shared object initialization failed\\nCUDA error\"}"
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "status": "measured",
+      "max_tested_gpu_context": 16384,
+      "load_seconds": 5.9756067,
+      "tokens_per_second": 50.39285131269829,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 4628519320,
+          "size_vram": 4628519320
+        },
+        {
+          "requested": 4096,
+          "actual": 4096,
+          "fully_gpu": true,
+          "size": 4748056984,
+          "size_vram": 4748056984
+        },
+        {
+          "requested": 8192,
+          "actual": 8192,
+          "fully_gpu": true,
+          "size": 5133943438,
+          "size_vram": 5133943438
+        },
+        {
+          "requested": 16384,
+          "actual": 16384,
+          "fully_gpu": true,
+          "size": 5465282968,
+          "size_vram": 5465282968
+        },
+        {
+          "requested": 32768,
+          "actual": 32768,
+          "fully_gpu": false,
+          "size": 6819854415,
+          "size_vram": 6248223210
+        }
+      ],
+      "tool_success": 1.0,
+      "tool_cases": [
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        },
+        {
+          "prompt": "[redacted]",
+          "passed": true,
+          "answer": "[redacted]"
+        }
+      ],
+      "coding_cases": [
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        },
+        {
+          "prompt": "[redacted]",
+          "answer": "[redacted]",
+          "passed": true
+        }
+      ],
+      "coding_success": 1.0,
+      "app_ram_mb": 58.47265625,
+      "system_ram_mb": 12480.44921875,
+      "ram_total_mb": "[redacted]",
+      "vram_mb": 6292.6171875,
+      "vram_total_mb": "[redacted]",
+      "ollama_ram_mb": 92.296875
+    }
+  ],
+  "lineup": null,
+  "ollama_pinned": null,
+  "active_adapters": "[redacted]",
+  "ollama_version": "0.32.14",
+  "scoring_note": "Stored raw answers re-evaluated with bounded literal powers and single code-fence support. No model reruns or new timing measurements.",
+  "supplement_note": "Gemma was downloaded and measured in the separate gemma-diagnostic report."
+}

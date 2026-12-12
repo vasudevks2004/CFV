@@ -1,0 +1,24 @@
+{
+  "kind": "real_local_model_visual_smoke",
+  "model": "qwen3.5:4b",
+  "checks_are": "diagram structure and delivery, not factual correctness certification",
+  "rows": [
+    {
+      "prompt": "[redacted]",
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "model_visual_valid": false,
+      "delivered_visual_valid": true,
+      "seconds": 26.36
+    },
+    {
+      "prompt": "[redacted]",
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "model_visual_valid": false,
+      "delivered_visual_valid": true,
+      "seconds": 25.84
+    }
+  ],
+  "delivery_note": "The local model used json fence labels; the app recognizes only the exact inert visual schema, splits excessive flow groups without omission, and uses the reviewed Django reference for this comparison."
+}

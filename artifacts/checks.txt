@@ -1,0 +1,59 @@
+Real check output · 2026-11-28T18:27:12.925670+00:00
+
+## Lint
+All checks passed!
+
+Exit code: 0
+
+## Type checking
+Success: no issues found in 25 source files
+
+Exit code: 0
+
+## Phase 0 — benchmark fixtures and policy
+........                                                                 [100%]
+8 passed in 0.50s
+
+Exit code: 0
+
+## Phases 1 and 3 — native chat, events, pets, Stop
+.........                                                                [100%]
+9 passed in 9.37s
+
+Exit code: 0
+
+## Phase 2 — real portfolio lint, types, Git and Chromium
+...                                                                      [100%]
+3 passed in 8.76s
+
+Exit code: 0
+
+## Phase 4 — storage, capabilities, process trees and recipes
+..................                                                       [100%]
+18 passed in 1.84s
+
+Exit code: 0
+
+## Model tool protocol and verified readback
+.                                                                        [100%]
+1 passed in 0.52s
+
+Exit code: 0
+
+## Registry browser and controlled subprocess tools
+..                                                                       [100%]
+2 passed in 3.05s
+
+Exit code: 0
+
+## Offline explanation rendering — real Chromium
+..                                                                       [100%]
+2 passed in 1.91s
+
+Exit code: 0
+
+## Embedded Qt explanation renderer
+.                                                                        [100%]
+1 passed in 1.62s
+
+Exit code: 0

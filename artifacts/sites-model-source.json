@@ -1,0 +1,8 @@
+{
+  "kind": "actual_local_model_checked_source",
+  "files": {
+    "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>Mallow Bakery</title>\n    <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n    <main id=\"main-content\">\n        <h1>Mallow Bakery</h1>\n        <p>Welcome to Mallow Bakery! We serve delicious treats for all.</p>\n        <p>Opening Hours: 9 AM - 5 PM</p>\n        <button id=\"show-special-btn\" type=\"button\">Show special</button>\n        <p id=\"special-reveal\" hidden>Today: cinnamon rolls.</p>\n    </main>\n    <script src=\"app.js\"></script>\n</body>\n</html>",
+    "style.css": "body {\n    background-color: #fffdf7;\n    font-family: Arial, sans-serif;\n    margin: 0;\n    padding: 0;\n    display: flex;\n    justify-content: center;\n    align-items: center;\n    height: 100vh;\n}\n\nmain {\n    text-align: center;\n    padding: 20px;\n}\n\nh1 {\n    color: #e9b463;\n}\n\np {\n    color: #666;\n}\n\nbutton {\n    padding: 10px 20px;\n    font-size: 16px;\n    cursor: pointer;\n}\n\nbutton:hover {\n    background-color: #e9b463;\n    color: #fff;\n}\n\n#special-reveal {\n    margin-top: 20px;\n    font-weight: bold;\n}",
+    "app.js": "const showSpecialBtn = document.getElementById(\"show-special-btn\");\nconst specialReveal = document.getElementById(\"special-reveal\");\n\nif (showSpecialBtn instanceof HTMLButtonElement && specialReveal instanceof HTMLElement) {\n    showSpecialBtn.addEventListener(\"click\", () => {\n        specialReveal.hidden = false;\n    });\n}"
+  }
+}

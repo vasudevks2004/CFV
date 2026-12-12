@@ -1,0 +1,290 @@
+{
+  "timestamp": "2026-11-28T16:34:36.177711+00:00",
+  "offline_verified": false,
+  "diagnostic": true,
+  "active_adapters": "[redacted]",
+  "hardware": "[redacted]",
+  "checks": {
+    "ollama_version": {
+      "passed": true,
+      "result": {
+        "version": "0.32.14"
+      },
+      "seconds": 0.0
+    },
+    "installed_models": {
+      "passed": true,
+      "result": {
+        "models": [
+          {
+            "name": "qwen2.5-coder:7b",
+            "model": "qwen2.5-coder:7b",
+            "modified_at": "2026-11-28T21:51:23.3377875+05:30",
+            "size": 4683087561,
+            "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen2",
+              "families": [
+                "qwen2"
+              ],
+              "parameter_size": "7.6B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 32768,
+              "embedding_length": 3584
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "insert"
+            ]
+          },
+          {
+            "name": "qwen3.5:4b",
+            "model": "qwen3.5:4b",
+            "modified_at": "2026-11-28T19:51:11.3891728+05:30",
+            "size": 3324173934,
+            "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+            "details": {
+              "parent_model": "model.gguf",
+              "format": "gguf",
+              "family": "qwen35",
+              "families": [
+                "qwen35"
+              ],
+              "parameter_size": "4.2B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 262144,
+              "embedding_length": 2560
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking",
+              "vision"
+            ]
+          },
+          {
+            "name": "moondream:latest",
+            "model": "moondream:latest",
+            "modified_at": "2026-09-22T15:55:45.5436963+05:30",
+            "size": 1738451197,
+            "digest": "55fc3abd386771e5b5d1bbcc732f3c3f4df6e9f9f08f1131f9cc27ba2d1eec5b",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "phi2",
+              "families": [
+                "phi2",
+                "clip"
+              ],
+              "parameter_size": "1B",
+              "quantization_level": "Q4_0",
+              "context_length": 2048,
+              "embedding_length": 2048
+            },
+            "capabilities": [
+              "completion",
+              "vision"
+            ]
+          },
+          {
+            "name": "nomic-embed-text:latest",
+            "model": "nomic-embed-text:latest",
+            "modified_at": "2026-09-18T16:19:23.7076639+05:30",
+            "size": 274302450,
+            "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "nomic-bert",
+              "families": [
+                "nomic-bert"
+              ],
+              "parameter_size": "137M",
+              "quantization_level": "F16",
+              "context_length": 2048,
+              "embedding_length": 768
+            },
+            "capabilities": [
+              "embedding"
+            ]
+          },
+          {
+            "name": "qwen3:8b",
+            "model": "qwen3:8b",
+            "modified_at": "2026-08-17T17:42:46.0631715+05:30",
+            "size": 5225388164,
+            "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen3",
+              "families": [
+                "qwen3"
+              ],
+              "parameter_size": "8.2B",
+              "quantization_level": "Q4_K_M",
+              "context_length": 40960,
+              "embedding_length": 4096
+            },
+            "capabilities": [
+              "completion",
+              "tools",
+              "thinking"
+            ]
+          }
+        ]
+      },
+      "seconds": 0.0
+    },
+    "chat": {
+      "passed": true,
+      "result": {
+        "text": "[redacted]",
+        "load_seconds": 6.885439,
+        "tokens_per_second": 65.35955623282042,
+        "peaks": {
+          "app_ram_mb": 58.34375,
+          "system_ram_mb": 15734.0859375,
+          "ram_total_mb": "[redacted]",
+          "vram_mb": 3972.6171875,
+          "vram_total_mb": "[redacted]"
+        },
+        "residency": {
+          "models": [
+            {
+              "name": "qwen3.5:4b",
+              "model": "qwen3.5:4b",
+              "size": 3130009844,
+              "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+              "details": {
+                "parent_model": "",
+                "format": "gguf",
+                "family": "qwen35",
+                "families": [
+                  "qwen35"
+                ],
+                "parameter_size": "4.2B",
+                "quantization_level": "Q4_K_M"
+              },
+              "expires_at": "2026-11-28T22:09:46.0307091+05:30",
+              "size_vram": 3130009844,
+              "context_length": 4096
+            }
+          ]
+        }
+      },
+      "seconds": 7.921999999962281
+    },
+    "memory_add_view_delete": {
+      "passed": true,
+      "result": {
+        "added_and_viewed": [
+          {
+            "id": 1,
+            "content": "[redacted]"
+          }
+        ],
+        "remaining": []
+      },
+      "seconds": 0.0
+    },
+    "portfolio_real_model": {
+      "passed": false,
+      "result": {
+        "passed": false,
+        "checks": {
+          "passed": false,
+          "reports": {
+            "static": {
+              "passed": true,
+              "errors": [],
+              "checks": [
+                "HTML policy",
+                "local links",
+                "anchors"
+              ]
+            },
+            "js_syntax": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.07800000003771856
+            },
+            "js_types": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.29699999996228144
+            },
+            "html_lint": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.4220000000204891
+            },
+            "css_lint": {
+              "passed": true,
+              "returncode": 0,
+              "output": "",
+              "seconds": 0.5310000000172295
+            },
+            "browser": {
+              "passed": false,
+              "errors": [
+                "Expected text \"Clicking the toggle button changes the document's background color between #ffffff and #1a1a1a.\" at #theme-toggle",
+                "Expected text 'The page renders three project cards with titles, descriptions, and links without external dependencies.' at .project-card",
+                "Expected text \"Input fields are present and focusable; the form has a valid button type='submit'.\" at #contact-form input",
+                "Locator.wait_for: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"script[src]\").first to be visible\n    10 × locator resolved to hidden <script src=\"app.js\"></script>\n",
+                "Locator.wait_for: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"img[src]\").first to be visible\n"
+              ],
+              "checks": [
+                {
+                  "selector": "#theme-toggle",
+                  "action": "click",
+                  "text": "[redacted]"
+                },
+                {
+                  "selector": ".project-card",
+                  "action": "visible",
+                  "text": "[redacted]"
+                },
+                {
+                  "selector": "#contact-form input",
+                  "action": "click",
+                  "text": "[redacted]"
+                },
+                {
+                  "selector": "script[src]",
+                  "action": "visible",
+                  "text": "[redacted]"
+                },
+                {
+                  "selector": "img[src]",
+                  "action": "visible",
+                  "text": "[redacted]"
+                }
+              ]
+            }
+          }
+        },
+        "seconds": 190.875,
+        "peaks": {
+          "app_ram_mb": 62.375,
+          "system_ram_mb": 15852.86328125,
+          "ram_total_mb": "[redacted]",
+          "vram_mb": 4874.6171875,
+          "vram_total_mb": "[redacted]"
+        }
+      },
+      "seconds": 190.875
+    },
+    "unload": {
+      "passed": true,
+      "result": null,
+      "seconds": 0.045999999972991645
+    }
+  }
+}

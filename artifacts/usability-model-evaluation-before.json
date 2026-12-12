@@ -1,0 +1,199 @@
+{
+  "kind": "real_local_model_preference_evaluation",
+  "model": "qwen3.5:4b",
+  "scope": "Controlled local prompts; syntax and style markers do not certify factual accuracy. Generated code was not executed.",
+  "rows": [
+    {
+      "case": "framing",
+      "prompt": "[redacted]",
+      "model_called": false,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "asked",
+        "pending_question": true
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 38,
+        "no_repeated_style_question": true,
+        "python_examples_present": false,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 0.0,
+      "semantic_accuracy_requires_review": false
+    },
+    {
+      "case": "concise continuation",
+      "prompt": "[redacted]",
+      "model_called": true,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "concise",
+          "length": "brief",
+          "level": "general",
+          "examples": false,
+          "visuals": false,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 155,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 15.52,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "remembered preference",
+      "prompt": "[redacted]",
+      "model_called": true,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "concise",
+          "length": "brief",
+          "level": "general",
+          "examples": false,
+          "visuals": false,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 112,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 4.31,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "code lesson",
+      "prompt": "[redacted]",
+      "model_called": true,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 421,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": true,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 12.92,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "Django comparison",
+      "prompt": "[redacted]",
+      "model_called": true,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "resolved",
+        "pending_question": false
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 624,
+        "no_repeated_style_question": true,
+        "python_examples_present": true,
+        "python_syntax_valid": true,
+        "valid_diagram": true,
+        "strict_json_answer_correct": false
+      },
+      "seconds": 20.41,
+      "semantic_accuracy_requires_review": true
+    },
+    {
+      "case": "JSON-only",
+      "prompt": "[redacted]",
+      "model_called": true,
+      "effective_prompt": "[redacted]",
+      "preferences": {
+        "conversation_id": "[redacted]",
+        "profile": {
+          "style": "guided",
+          "length": "normal",
+          "level": "general",
+          "examples": true,
+          "visuals": true,
+          "format": "auto"
+        },
+        "state": "unknown",
+        "pending_question": false
+      },
+      "raw_answer": "[redacted]",
+      "delivered_answer": "[redacted]",
+      "checks": {
+        "nonempty": true,
+        "word_count": 4,
+        "no_repeated_style_question": true,
+        "python_examples_present": false,
+        "python_syntax_valid": true,
+        "valid_diagram": false,
+        "strict_json_answer_correct": true
+      },
+      "seconds": 1.25,
+      "semantic_accuracy_requires_review": true
+    }
+  ]
+}

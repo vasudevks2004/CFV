@@ -1,0 +1,42 @@
+{
+  "answer": "[redacted]",
+  "passed": true,
+  "events": [
+    {
+      "state": "working",
+      "kind": "state",
+      "text": "[redacted]",
+      "timestamp": 1795886160.1706622
+    },
+    {
+      "state": "working",
+      "kind": "tool",
+      "text": "[redacted]",
+      "timestamp": 1795886167.1227815
+    },
+    {
+      "state": "working",
+      "kind": "tool_result",
+      "text": "[redacted]",
+      "timestamp": 1795886167.132413
+    },
+    {
+      "state": "working",
+      "kind": "tool",
+      "text": "[redacted]",
+      "timestamp": 1795886167.7646286
+    },
+    {
+      "state": "working",
+      "kind": "tool_result",
+      "text": "[redacted]",
+      "timestamp": 1795886167.7657259
+    },
+    {
+      "state": "finished",
+      "kind": "state",
+      "text": "[redacted]",
+      "timestamp": 1795886168.4050868
+    }
+  ]
+}

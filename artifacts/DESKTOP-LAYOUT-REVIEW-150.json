@@ -1,0 +1,78 @@
+[
+  {
+    "theme": "dark",
+    "size": "laptop",
+    "scale": "-150",
+    "device_pixel_ratio": 1.5,
+    "window": [
+      1360,
+      900
+    ],
+    "sites_workspace": [
+      1128,
+      845
+    ],
+    "preview": [
+      1050,
+      380
+    ],
+    "clipped": []
+  },
+  {
+    "theme": "dark",
+    "size": "minimum",
+    "scale": "-150",
+    "device_pixel_ratio": 1.5,
+    "window": [
+      840,
+      660
+    ],
+    "sites_workspace": [
+      608,
+      605
+    ],
+    "preview": [
+      530,
+      140
+    ],
+    "clipped": []
+  },
+  {
+    "theme": "light",
+    "size": "laptop",
+    "scale": "-150",
+    "device_pixel_ratio": 1.5,
+    "window": [
+      1360,
+      900
+    ],
+    "sites_workspace": [
+      1128,
+      845
+    ],
+    "preview": [
+      1050,
+      380
+    ],
+    "clipped": []
+  },
+  {
+    "theme": "light",
+    "size": "minimum",
+    "scale": "-150",
+    "device_pixel_ratio": 1.5,
+    "window": [
+      840,
+      660
+    ],
+    "sites_workspace": [
+      608,
+      605
+    ],
+    "preview": [
+      530,
+      140
+    ],
+    "clipped": []
+  }
+]

@@ -1,0 +1,75 @@
+{
+  "passed": true,
+  "reports": {
+    "static": {
+      "passed": true,
+      "errors": [],
+      "checks": [
+        "HTML policy",
+        "local links",
+        "anchors"
+      ]
+    },
+    "js_policy": {
+      "passed": true,
+      "returncode": 0,
+      "output": "",
+      "output_truncated": false,
+      "seconds": 0.10899999999674037
+    },
+    "js_syntax": {
+      "passed": true,
+      "returncode": 0,
+      "output": "",
+      "output_truncated": false,
+      "seconds": 0.0470000000204891
+    },
+    "js_types": {
+      "passed": true,
+      "returncode": 0,
+      "output": "",
+      "output_truncated": false,
+      "seconds": 0.31299999996554106
+    },
+    "html_lint": {
+      "passed": true,
+      "returncode": 0,
+      "output": "",
+      "output_truncated": false,
+      "seconds": 0.5150000000139698
+    },
+    "css_lint": {
+      "passed": true,
+      "returncode": 0,
+      "output": "",
+      "output_truncated": false,
+      "seconds": 0.6570000000065193
+    },
+    "browser": {
+      "passed": true,
+      "errors": [],
+      "checks": [
+        {
+          "selector": "#projects",
+          "action": "visible",
+          "description": "The Projects section is visible with at least one project card containing a title and description."
+        },
+        {
+          "selector": "#about",
+          "action": "visible",
+          "description": "The About section is visible and contains the text 'Software Engineer'."
+        },
+        {
+          "selector": "#contact",
+          "action": "click",
+          "expected_text": "Email Me"
+        },
+        {
+          "selector": "#theme-toggle",
+          "action": "click",
+          "description": "Requested theme switch must change the page theme"
+        }
+      ]
+    }
+  }
+}

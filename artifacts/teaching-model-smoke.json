@@ -1,0 +1,59 @@
+{
+  "kind": "real_local_model_teaching_smoke",
+  "model": "qwen3.5:4b",
+  "style": "guided",
+  "runtime": {
+    "version": "0.32.14"
+  },
+  "rows": [
+    {
+      "case": "comparison",
+      "prompt": "[redacted]",
+      "output": "[redacted]",
+      "checks": {
+        "nonempty_lesson": true,
+        "fenced_code_example": true,
+        "review_answer": true,
+        "practice_or_check": true,
+        "comparison_table": true,
+        "no_hardcoded_demo_password": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 19.187999999994645,
+      "first_token_seconds": 9.531999999991967
+    },
+    {
+      "case": "practical",
+      "prompt": "[redacted]",
+      "output": "[redacted]",
+      "checks": {
+        "nonempty_lesson": true,
+        "fenced_code_example": true,
+        "review_answer": true,
+        "practice_or_check": true,
+        "line_explanations": true,
+        "expected_output_or_check": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 13.797000000005937,
+      "first_token_seconds": 0.8280000000086147
+    },
+    {
+      "case": "brief_control",
+      "prompt": "[redacted]",
+      "output": "[redacted]",
+      "checks": {
+        "respects_only_number": true
+      },
+      "structural_passed": true,
+      "error": "",
+      "seconds": 0.8589999999967404,
+      "first_token_seconds": 0.8119999999908032
+    }
+  ],
+  "structural_passed": true,
+  "full_factual_accuracy_evaluated": false,
+  "generated_code_executed": false
+}

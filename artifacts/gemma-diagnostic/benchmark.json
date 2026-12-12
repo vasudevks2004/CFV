@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-11-28T17:18:50.549655+00:00",
+  "offline_verified": false,
+  "rows": [
+    {
+      "model": "gemma4:e4b",
+      "status": "failed",
+      "max_tested_gpu_context": 2048,
+      "load_seconds": 28.944967,
+      "tokens_per_second": 68.82180688807969,
+      "contexts": [
+        {
+          "requested": 2048,
+          "actual": 2048,
+          "fully_gpu": true,
+          "size": 255055625,
+          "size_vram": 255055625
+        }
+      ],
+      "error": "Ollama HTTP 500: {\"error\":\"llama-server process has terminated: exit status 0xc0000409: The system detected an overrun of a stack-based buffer in this application. This overrun could potentially allow a malicious user to gain control of this application.: llama_init_from_model: failed to initialize the context: Gemma4Assistant requires ctx_other to be set (this warning is normal during memory fitting)\\nCUDA error: shared object initialization failed\\nCUDA error\"}"
+    }
+  ],
+  "lineup": null,
+  "ollama_pinned": null,
+  "active_adapters": "[redacted]",
+  "ollama_version": "0.32.14"
+}

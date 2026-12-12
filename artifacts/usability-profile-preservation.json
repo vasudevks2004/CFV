@@ -1,0 +1,12 @@
+{
+  "conversations": true,
+  "messages": true,
+  "memories": true,
+  "saved_connections_and_drafts": true,
+  "phone_identity": true,
+  "desktop_signing_identity": true,
+  "ok": true,
+  "database_quick_check": "ok",
+  "production_messages_added_by_verification": false,
+  "comparison_scope": "Conversation/message/memory tables, connection/draft/preference settings and protected phone/desktop signing files, checked after installation before app reopen. Draft-table persistence is covered separately by regression tests and the full pre-update backup."
+}

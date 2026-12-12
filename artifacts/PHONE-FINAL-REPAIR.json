@@ -1,0 +1,35 @@
+{
+  "ok": true,
+  "installed_release": "1.2.0-6e8cde06ad23d9d1",
+  "address": "<lan>",
+  "port": "[redacted]",
+  "pinned_https_status": {
+    "name": "naadan.ai",
+    "model": "qwen3.5:4b",
+    "connected": true,
+    "busy": false,
+    "runtime_ready": true,
+    "model_available": true,
+    "status_message": "Local AI ready"
+  },
+  "firewall": {
+    "address": "<lan>",
+    "blocked": false,
+    "interface": "[redacted]",
+    "ok": true,
+    "repair_needed": false,
+    "allow_rule_valid": true,
+    "backup": null,
+    "subnet": "[redacted]",
+    "port": "[redacted]",
+    "allow_rule": true,
+    "profile": "Public",
+    "administrator": false,
+    "changes": []
+  },
+  "physical_phone_tested": false,
+  "verified_at_utc": "2026-12-01T11:15:36.087034+00:00",
+  "repair_backup": "[redacted]",
+  "firewall_profiles_enabled": "[redacted]",
+  "physical_phone_reason": "No physical device was connected; phone-side status remains unverified."
+}

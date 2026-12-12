@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "executable": "%LOCALAPPDATA%\\Programs\\naadan.ai\\releases\\1.3.0-790128ac94be4594\\naadan.ai.exe",
+  "shortcuts": [
+    "<desktop>\\naadan.ai.lnk",
+    "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\naadan.ai\\naadan.ai.lnk"
+  ],
+  "previous_releases_retained": true,
+  "user_data_unchanged": true
+}

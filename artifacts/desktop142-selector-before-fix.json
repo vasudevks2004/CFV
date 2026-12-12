@@ -1,0 +1,260 @@
+{
+  "version": "1.4.2",
+  "installed_payload": "1.4.2-6d5bdb1fd9d686d1",
+  "profile_isolated": true,
+  "physical_phone_tested": false,
+  "application_checks": {
+    "pinned_https_ready": true,
+    "Hello World evaluation_idempotency": true,
+    "Interactive counter evaluation_idempotency": true,
+    "Counter text revision_idempotency": true,
+    "isolated_chat_history_untouched": true,
+    "sites_survive_reconnection": true,
+    "signed_payload_unchanged_after_workers": true
+  },
+  "model_quality": {
+    "hello_world": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true
+      },
+      "passed": true
+    },
+    "interactive_create": {
+      "1280": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "390": {
+        "heading": true,
+        "no_horizontal_overflow": true,
+        "button_visible": true,
+        "count_starts_zero": true,
+        "count_increments_twice": true
+      },
+      "passed": true
+    },
+    "revision_preserves_behavior": {
+      "passed": false,
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept."
+    }
+  },
+  "jobs": {
+    "Hello World evaluation": {
+      "id": "[record-id]",
+      "site_id": "[record-id]",
+      "kind": "create",
+      "state": "finished",
+      "message": "Site version saved and checked.",
+      "error": "",
+      "version_id": "[record-id]",
+      "events": [
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585726.471459
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585726.4843497
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585726.4843497
+        },
+        {
+          "kind": "spec",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585737.100297
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585737.100297
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585748.8321888
+        },
+        {
+          "kind": "tests",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585754.989471
+        },
+        {
+          "kind": "preview",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585755.075541
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585755.0765412
+        },
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "finished",
+          "timestamp": 1796585755.0771208
+        }
+      ],
+      "created_at": 1796585726.3333237,
+      "updated_at": 1796585755.0771208
+    },
+    "Interactive counter evaluation": {
+      "id": "[record-id]",
+      "site_id": "[record-id]",
+      "kind": "create",
+      "state": "finished",
+      "message": "Site version saved and checked.",
+      "error": "",
+      "version_id": "[record-id]",
+      "events": [
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585757.6244006
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585757.6336703
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585757.6336703
+        },
+        {
+          "kind": "spec",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585766.915013
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585766.9156415
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585780.018044
+        },
+        {
+          "kind": "tests",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585785.3721144
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585785.38523
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585793.7610264
+        },
+        {
+          "kind": "tests",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585799.111558
+        },
+        {
+          "kind": "preview",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585799.230767
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585799.230767
+        },
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "finished",
+          "timestamp": 1796585799.230767
+        }
+      ],
+      "created_at": 1796585757.5184128,
+      "updated_at": 1796585799.2374923
+    },
+    "Counter text revision": {
+      "id": "[record-id]",
+      "site_id": "[record-id]",
+      "kind": "revise",
+      "state": "failed",
+      "message": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "error": "Could not finish the site. Open its saved project checks for details; your request and draft files were kept.",
+      "version_id": null,
+      "events": [
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585801.7914586
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585801.7914586
+        },
+        {
+          "kind": "log",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585801.7914586
+        },
+        {
+          "kind": "site_status",
+          "text": "[redacted]",
+          "state": "working",
+          "timestamp": 1796585821.0776236
+        },
+        {
+          "kind": "state",
+          "text": "[redacted]",
+          "state": "failed",
+          "timestamp": 1796585821.0786245
+        }
+      ],
+      "created_at": 1796585801.6189444,
+      "updated_at": 1796585821.087492
+    }
+  },
+  "application_passed": false,
+  "model_quality_passed": false
+}

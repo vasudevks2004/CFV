@@ -1,0 +1,14 @@
+{
+  "version": "1.4.0",
+  "kind": "installed_frozen_sites_real_model_delivery",
+  "profile_isolated": true,
+  "models": [
+    "qwen3.5:4b",
+    "qwen2.5-coder:7b"
+  ],
+  "physical_phone_tested": false,
+  "public_hosting_connected": false,
+  "installed_payload": "1.4.0-bcfd8e8c9f34cf51",
+  "ok": false,
+  "error": "RuntimeError: The isolated frozen HTTPS listener did not become ready"
+}
