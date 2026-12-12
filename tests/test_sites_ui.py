@@ -424,14 +424,14 @@ def test_build_error_explains_actual_missing_portfolio_asset_and_retains_draft(p
         "checks": {
             "passed": False,
             "checks": {"static": False},
-            "errors": ["static: ['Broken link: images/vasudev.jpg']"],
+            "errors": ["static: ['Broken link: images/portrait.jpg']"],
         },
     }
     page.set_site(record)
     page.prompt.setPlainText("My later unsent revision")
     page.show_build_error("The repair limit was reached.")
     text = page.problem.text()
-    assert "missing local file: images/vasudev.jpg" in text
+    assert "missing local file: images/portrait.jpg" in text
     assert "clearly labelled placeholder" in text
     assert "Your request and draft are kept" in text
     assert "This draft has not been saved as a checked version" in text

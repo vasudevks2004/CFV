@@ -65,8 +65,8 @@ def setup_builder(tmp_path, monkeypatch, candidates):
     "missing,element,label",
     [
         (
-            "images/vasudev.jpg",
-            '<img src="images/vasudev.jpg" alt="Portrait">',
+            "images/portrait.jpg",
+            '<img src="images/portrait.jpg" alt="Portrait">',
             "Photo placeholder — add your photograph",
         ),
         (
@@ -111,7 +111,7 @@ def test_missing_asset_is_rejected_then_placeholder_repair_is_promoted(
 def test_repeated_missing_photo_never_overwrites_checked_version(tmp_path, monkeypatch):
     broken = sources("Broken photo")
     broken["index.html"] = broken["index.html"].replace(
-        "</main>", '<img src="images/vasudev.jpg" alt="Portrait">\n</main>'
+        "</main>", '<img src="images/portrait.jpg" alt="Portrait">\n</main>'
     )
     library, site, previous, original, model, builder, audits = setup_builder(tmp_path, monkeypatch, [broken])
     task = Task()
