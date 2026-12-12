@@ -1,12 +1,12 @@
 # naadan.ai
 
-A Python 3.12 / PySide6 desktop assistant for Windows 11 and an RTX 4060 laptop (8 GB VRAM / 16 GB RAM). Chat, projects, memory, images and explanations run locally after setup. There are no paid API dependencies.
+naadan.ai is a local-first AI workspace for Windows with a paired Android companion. **CFV** is the GitHub repository name. **naadan.ai** is the product name shown in the desktop app, Android app and release files. Chat, Work and Sites use a local model served by Ollama.
 
-**Implementation is available; hardware certification is separate.** See `artifacts/VERIFICATION.md` and the raw JSON reports for what actually ran. Wi-Fi-off acceptance must pass before calling this an offline-certified build. No Ollama version is certified until the offline benchmark produces a passing pin.
+Look under a release’s **Assets** for a desktop Setup and signed update ZIP or an Android APK when that release provides one. The verification summary records which builds and tests ran and where hardware or model results remain unverified. [Releases](../../releases) · [Verification summary](artifacts/VERIFICATION.md)
 
-## Start on this laptop
+## Start on Windows
 
-Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.4.3 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. Settings identifies the running version and build; an installed update shows **Update installed — restart to finish**. Restart saves drafts and waits for active work. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. This machine uses `127.0.0.1:11435`; the usual default is port 11434.
+Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.4.3 desktop build includes its Python/Qt runtime and opens history/settings even when local AI is unavailable. It checks and recovers the local engine in the background. Closing the window keeps phone access available in the tray; **Quit** stops it. Start with Windows is optional in Settings. Reopening waits for the existing window's acknowledgement; an unresponsive owner produces a clear message instead of silently starting another profile writer. Settings identifies the running version and build; an installed update shows **Update installed — restart to finish**. Restart saves drafts and waits for active work. No weights are pulled at startup. Advanced settings accepts only a numeric loopback Ollama address. Set it to the port used by your Ollama service. The examples below use the loopback address `127.0.0.1:11434`.
 
 ## Source checkout
 
@@ -23,7 +23,7 @@ Desktop releases carry a project Ed25519 signature over the ZIP's manifest. The 
 
 The [daily-use guide](docs/DAILY-RELIABILITY.md) covers drafts, task recovery, backups, trusted phone reconnection, saved connections and verified updates. The [teaching guide](docs/TEACHING-STYLE.md) describes the shared laptop/phone explanation styles. Active chat data is stored in the current user's local app-data folder; the original source-folder database is retained after migration. Optional image, browser and website-validation toolchains remain separate from the bundled Chat/Work runtime.
 
-The [1.3.1 UI release report](artifacts/UI-POLISH-RELEASE.md) records the compact layouts, verified builds and remaining acceptance limits. The [1.3.0 report](artifacts/USABILITY-RELEASE.md) retains the local-model quality evaluation.
+To contribute a fix, set up a development profile and run the checks for the affected component. [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md)
 
 ## Sites
 
@@ -33,11 +33,11 @@ Sites builds local HTML, CSS and JavaScript with the downloaded models. Checked 
 
 The generated asset inventory is limited to `index.html`, `style.css` and `app.js`. Missing photos, resumes and contact details must be clearly labelled placeholders, and unavailable downloads or contact submissions must not be presented as working features. Failed checks explain the missing file or check category; detailed checks remain available in **History & details**.
 
-Website validation requires the existing optional Node.js and Python/browser tools. Missing tools produce a retained-draft failure with setup guidance. See the [Sites release report](artifacts/SITES-RELEASE.md) for verification and remaining limits, and the [local API contract](docs/SITES-API.md) for the phone integration.
+Website validation requires the optional Node.js and Python/browser tools. Missing tools produce a retained-draft failure with setup guidance. [Sites API contract](docs/SITES-API.md)
 
 If Ollama is already running, its environment cannot be changed by the app. Set `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1` and `OLLAMA_NO_CLOUD=1` in the server's environment and restart it to enforce those limits at the server too. Within naadan.ai, a shared GPU lease serializes all model requests, unloads other Ollama models before switching, and verifies Ollama releases the GPU before starting image inference. Other programs using the GPU are outside this application's control.
 
-## Initial setup on another machine
+## Set up a Windows source checkout
 
 Install official Python **3.12**, Git, Ollama and Node.js (the tested Node version is in `.node-version`). Use an NVMe drive for the app and active weights. Do not use PyInstaller with Torch.
 
@@ -53,42 +53,42 @@ The core lockfile records the resolved package versions. `package-lock.json` pin
 Model names were checked against the official catalogues; references are in `docs/SOURCES.md`. These commands deliberately use the internet. The app itself has no automatic pull path.
 
 ```powershell
-.venv\Scripts\python.exe scripts/download_models.py --download --url http://127.0.0.1:11435 --models qwen3.5:4b qwen2.5-coder:7b qwen3.5:9b gemma4:e4b
+.venv\Scripts\python.exe scripts/download_models.py --download --url http://127.0.0.1:11434 --models qwen3.5:4b qwen2.5-coder:7b qwen3.5:9b gemma4:e4b
 powershell -ExecutionPolicy Bypass -File scripts/setup-images.ps1
 ```
 
-Change `--url` to match your local Ollama service. SD-Turbo is the default image model. The two upgrade profiles are experiments, **not proven 8 GB recommendations**:
+Change `--url` to match your local Ollama service. SD-Turbo is the default image model. The two experimental image profiles require separate downloads and hardware validation.
 
 ```powershell
 .venv\Scripts\python.exe scripts/download_models.py --download --image flux-klein-4bit
 .venv\Scripts\python.exe scripts/download_models.py --download --image z-image-turbo
 ```
 
-FLUX uses on-load NF4 quantization of its transformer and text encoder with CPU offload. Z-Image uses sequential CPU offload. Both can be slow or exhaust 16 GB RAM while loading; errors are reported, and the worker process exits to release memory. SD-Turbo uses 512 × 512, one step and guidance 0. Image inference runs in a separate killable Windows Job Object and uses local-only weights. Its process exits after every request, releasing Torch and CUDA allocations.
+FLUX uses on-load NF4 quantization of its transformer and text encoder with CPU offload. Z-Image uses sequential CPU offload. Either can exhaust available system memory while loading; errors are reported, and the worker process exits to release memory. SD-Turbo uses 512 × 512, one step and guidance 0. Image inference runs in a separate killable Windows Job Object and uses local-only weights. Its process exits after every request, releasing Torch and CUDA allocations.
 
-### Phase 0: benchmark before selecting the final lineup
+### Benchmarking local models
 
 Download the candidates first. Then turn off Wi-Fi, unplug Ethernet and run:
 
 ```powershell
-.venv\Scripts\python.exe -m local_foundry.benchmark --url http://127.0.0.1:11435
+.venv\Scripts\python.exe -m local_foundry.benchmark --url http://127.0.0.1:11434
 ```
 
 It checks interface state without contacting internet probes, refuses an online run, and never downloads weights. For every installed candidate it measures cold load, decode tokens/s, sampled peak total GPU memory (NVML), app/system/Ollama RAM, context residency, 20 tool requests and 10 tiny arithmetic coding tasks. All model answers and per-case outcomes are retained in JSON; coding expressions run through a bounded AST allowlist, not unrestricted generated code.
 
 The context sweep is 2048/4096/8192/16384/32768. `max_tested_gpu_context` is the largest tested allocation reported fully resident by Ollama, **not an exhaustive theoretical maximum or a long-document quality score**. Each context entry records requested/actual context and CPU/GPU residency. NVML peak is total device usage, including other apps. RAM readings distinguish app RSS, summed Ollama process RSS and total system usage; shared memory can be double-counted in summed RSS. Sampling is 100 ms, so brief spikes may be missed. The coding set is a deliberately tiny sanity check, not a general programming benchmark.
 
-`artifacts/benchmark/benchmark.csv` and `.json` contain results. A model needs at least 90% tool success, 80% coding success and a fully GPU-resident tested context to qualify. A passing offline run recommends a primary and writes `ollama-version.lock`. The launcher rejects a different server version when a pin exists. No pin is manufactured when models are missing or the offline gate fails. Optional specialist/fallback choices remain explicit in Settings until measured.
+A new benchmark writes its results locally. A model needs at least 90% tool success, 80% coding success and a fully GPU-resident tested context to qualify. A passing offline run recommends a primary and writes `ollama-version.lock`. The launcher checks the pinned server version when a pin exists. Optional specialist and fallback models remain explicit choices in Settings.
 
-A backend crash stops that candidate; unrun tool/coding cases remain unmeasured. The Gemma run on Ollama 0.32.14 crashed during context initialization, so its partial speed/context values do not establish a usable configuration. Early diagnostic Ollama RSS counted process names containing `ollama`; current telemetry also includes `llama-server`, and early RSS values can underreport runner memory. Total system RAM and NVML readings are preserved as measured.
+A backend crash stops that candidate and leaves unfinished cases unmeasured. Review the raw outcomes alongside timing and memory use before choosing a model.
 
-The experimental image preflight inspected publisher metadata only: FLUX component weights total about 16.0 GB and Z-Image about 32.8 GB. Their combined 48.8 GB exceeded the approximately 33.2 GB of free SSD space at the check, before the remaining SD download. Neither upgrade has an inference benchmark or a memory-fit certification. Downloads reserve 4 GiB of free space and never delete weights automatically. Do not treat available pipeline classes as proof an upgrade runs on this laptop.
+Check available disk space before downloading large image weights. The download helpers reserve 4 GiB of free space. Inference performance and memory fit require a run on the intended hardware.
 
 If full-file downloads stall, `scripts/fetch_torch.py --download` and `scripts/fetch_sd_turbo.py --download` provide publisher-hash-verified resumable transfers. They are explicit network utilities, not runtime dependencies. CUDA Torch was installed from the official verified wheel and the compatible image dependency versions are pinned in `pyproject.toml`, `constraints-images.txt` and `requirements-images.lock`.
 
 ## Use the workspace
 
-An Android companion with native home-screen widgets is available in `dist/naadan-ai-android.apk`. It connects to the laptop's local model through explicitly enabled, paired HTTPS access. See `mobile/README.md` for installation, pairing and widgets.
+The Android companion connects to the laptop's local model through paired HTTPS and provides two native home-screen widgets. Choose a release with a signed APK, then follow the pairing guide. [Releases](../../releases) · [Android installation, pairing and widgets](mobile/README.md)
 
 The interface combines a compact workspace sidebar with a spacious chat view. Conversation search and history stay in the sidebar. The sidebar switches between Chat and Work. The compact composer grows as you type; Options contains model, approved-memory and project controls. Dark mode uses graphite tones; light mode uses warm ivory. Task progress appears in the header, and the desktop pet has been removed. Press Ctrl+N for a new chat or Ctrl+K to search conversations.
 
@@ -115,13 +115,17 @@ The UI Automation wrapper is read-only and returns text from a PID whose executa
 
 ### Optional internet integrations
 
-This checkout is inside a OneDrive folder. Active app data and new projects use the current user's local app-data folder (`C:\Users\vasud\AppData\Local\naadan.ai` on this laptop). The original source-folder data is retained after migration. The app does not control Windows folder synchronization; choose an unsynced location for any generated files or weights that must remain device-only.
+Windows stores active app data and new projects under `%LOCALAPPDATA%\naadan.ai` by default. Moving a checkout into a synced directory can expose files saved in it to the sync provider. Use local, unsynced directories for private projects, evidence and model weights. Migration retains the original source-folder data.
 
 The **Plugins** page provides six built-in app connectors. Every connection starts disconnected. Connect, reconnect and load buttons initiate bounded reads; there is no startup or background provider polling. Tokens stay in memory by default. After verification, the optional **Remember this connection securely on this Windows account** choice saves credentials with Windows DPAPI protection under the app's local data folder. **Reconnect saved account** re-verifies them; **Disconnect** also removes the saved credentials. Redirects are refused, and a visible online indicator appears during each request. Retrieved data enters a chat draft only through **Add to chat**. The connectors do not send chat or memory to the providers and do not expose write actions. Real account access requires your provider token and permissions.
 
 Settings also retains **Advanced API requests** for one-time GitHub `/repos/` or Supabase `/rest/v1/` reads. These require enabling the provider and confirming the exact HTTPS GET URL. Supabase uses a publishable key and optional authenticated user token; existing tables need appropriate grants and RLS policies. The app neither creates a hosted schema nor accepts service-role keys. A cloud LLM fallback is absent, so connected-app data is still discussed using your local model.
 
-## Checks and laptop acceptance
+## Developing on non-Windows
+
+Linux and macOS contributors can work on the Python modules for answer preferences, lesson visuals and release verification using Python 3.12. The contributor guide includes a headless test command. Windows runs the complete desktop regression suite. DPAPI storage, native process containment, Windows UI Automation, installer activation and firewall repair need Windows. A successful portable test run establishes the tested logic only. [Development instructions](CONTRIBUTING.md) · [CI configuration](.github/workflows/ci.yml)
+
+## Checks and hardware acceptance
 
 The [desktop architecture](docs/ARCHITECTURE.md) separates owned page widgets,
 display-free controllers and Qt adapters behind the compatible `Window` entry.
@@ -142,7 +146,7 @@ in its existing environment; the quality environment uses a newer build tool.
 ```powershell
 python scripts/check.py
 # With Wi-Fi/Ethernet disabled:
-.venv\Scripts\python.exe scripts/verify_runtime.py --url http://127.0.0.1:11435 --portfolio --image sd-turbo
+.venv\Scripts\python.exe scripts/verify_runtime.py --url http://127.0.0.1:11434 --portfolio --image sd-turbo
 ```
 
 `--diagnostic` explicitly permits an online hardware diagnostic and labels it non-offline; it can never pin an Ollama version. Use `--benchmark` for the complete candidate matrix. Raw reports include real output, timing, residency, failures and memory. The test suite separates fixture-model workflow tests from actual model runs. Chromium tests are real browser executions. The Stop test starts a real parent/child process pair and verifies both terminate; the Qt test also clicks the Stop button on a cancellable stream.
@@ -153,4 +157,4 @@ Visual explanations retain their source in conversation history. The Workspace's
 
 ## Repository layout
 
-`local_foundry/` contains the app, policy, storage, workflow, benchmark, renderer and workers. `templates/portfolio/` is a checked static starter with clearly marked placeholder content. `scripts/` contains setup, explicit downloads, launcher and real-machine verification. `tests/` covers policies, storage, retries, cancellation, workflow, native UI and web rendering. `artifacts/` contains verification evidence. `data/`, `projects/`, `models/` and the virtual environment are local-only and ignored by Git.
+`local_foundry/` contains the app, policy, storage, workflow, benchmark, renderer and workers. `templates/portfolio/` is a checked static starter with clearly marked placeholder content. `scripts/` contains setup, explicit downloads, launcher and real-machine verification. `tests/` covers policies, storage, retries, cancellation, workflow, native UI and web rendering. `artifacts/VERIFICATION.md` summarizes checks and points to the evidence archive. `data/`, `projects/`, `models/` and the virtual environment are local-only and ignored by Git.

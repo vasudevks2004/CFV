@@ -1,4 +1,50 @@
-# Desktop composition and compatibility
+# naadan.ai architecture
+
+The Windows process owns the local model connection, conversation database and
+workspace. The Android app sends requests to an explicitly enabled phone bridge
+on that computer. The bridge, desktop UI and local workers run their requests
+through the application's storage and task services.
+
+```mermaid
+flowchart TD
+    Desktop["Windows desktop (PySide6)"] --> Services["Chat, Work and Sites services"]
+    Phone["Android app and widgets"] -->|Pinned HTTPS and pairing token| Bridge["Phone bridge"]
+    Bridge --> Services
+    Services -->|Loopback API| Ollama["Ollama and local models"]
+    Services -->|Conversations and task state| DB[(SQLite)]
+    Services --> Policy["Project folder and tool policy"]
+    Policy -->|Approved operations| Files["Local project files"]
+    Policy -->|Bounded process execution| Workers["Supervised local workers"]
+    Phone --> Cache["Android Keystore-protected pairing and offline data"]
+```
+
+For example, a phone chat goes through the pinned bridge, which authenticates
+the request before accepting its body. The phone can poll the job by its ID.
+The desktop stores the conversation locally, and the Android app can display
+its cached copy after a disconnect. A Work result becomes available to open
+when the application records completion and saved output. A generated answer
+alone does not establish that a file was written.
+[Phone bridge](PHONE-BRIDGE.md) · [Threat model](THREAT-MODEL.md)
+
+## Platform services
+
+`local_foundry/platform_services.py` separates host-dependent operations from
+the policies that call them. Windows account protection uses DPAPI and the
+existing current-user identity. The process runner starts a Windows child
+suspended, assigns it to a kill-on-close Job Object, then resumes it. Read-only
+Windows UI Automation checks the target executable against the folder policy
+before opening the accessibility tree.
+
+On POSIX, helper processes run in a new process group for cancellation and
+timeout. Saving or loading a Windows-protected connector credential and reading
+a Windows UI Automation tree are unavailable. The portable phone identity holds
+its record in memory for the lifetime of that identity object. TLS still needs
+a certificate and an encrypted private-key file to configure its local listener.
+These boundaries allow headless tests on other systems. The packaged desktop,
+activation, tray behavior and firewall repair require Windows verification.
+[Developing on non-Windows](../CONTRIBUTING.md#developing-on-non-windows)
+
+## Desktop composition and compatibility
 
 `local_foundry.app.Window` preserves the existing constructor and public access
 points. It delegates composition to `ui/main_window.py`; it no longer contains
@@ -18,7 +64,7 @@ flowchart LR
     Adapters -->|render state| Views
 ```
 
-## Ownership
+### Ownership
 
 `ui/views/` contains Chat, workspace, images, memory, recipes and settings widgets,
 plus the sidebar and header. Work retains its existing shared Chat/Work page and
@@ -43,7 +89,7 @@ the intentional Qt-dependent layer. Cross-thread events pass through concrete
 `SignalRelay` and `JobRelay` QObject slots so delivery stays on the GUI thread.
 Completed job relays release callbacks and schedule their own deletion.
 
-## Failure handling
+### Failure handling
 
 Expected validation and service failures retain their specific handling and
 existing user messages. Unexpected failures are caught only at explicitly
@@ -62,7 +108,7 @@ Unexpected callback failures are logged as metadata and propagated after cleanup
 real asynchronous cancellation entries catch them and publish safe feedback.
 Cleanup does not use bare catches, `BaseException` catches or silent suppression.
 
-## Mechanical gates
+### Mechanical gates
 
 `python scripts/check_architecture.py` checks every production Python module under
 `local_foundry/`, with no legacy size baseline or per-module size exemption:
@@ -79,7 +125,8 @@ the local check runner, pre-commit and both Python CI jobs. Characterization tes
 were committed and passed before production extraction. Prompt, theme and plugin
 request golden cases protect literal behavior in the smaller modules.
 
-No runtime network permissions, authentication rules, signing identity, model
-backend or paid service was added by this refactor. CI and dependency downloads
-remain development activities; hosted CI and physical-device validation must be
-reported separately from local results.
+The release pipeline verifies the signed desktop manifest, then records file
+checksums and a CycloneDX inventory of the supplied release assets. Release
+signing, Android screen ownership and the verification summary have separate
+guides. [Release trust](RELEASING.md) · [Android client](ANDROID-QUALITY.md) ·
+[Verification summary](../artifacts/VERIFICATION.md)

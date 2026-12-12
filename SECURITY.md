@@ -8,10 +8,10 @@ the potential impact. A small example using disposable data helps with triage.
 Redact pairing codes, tokens, chat content and identifying paths. Keep signing
 keys, certificate private keys and unredacted backups under your control.
 
-Use the repository’s private reporting form when available.
-[Report a vulnerability](https://github.com/vasudevks2004/CFV/security/advisories/new).
-If the form is unavailable, open an issue asking `@vasudevks2004` for a private
-contact channel. Share the details only after a channel is established.
+Open **Security** on the project's GitHub repository and choose **Report a
+vulnerability** when available. If the form is unavailable, open an issue
+asking the [repository owner](.github/CODEOWNERS) for a private contact
+channel. Share the details only after a private channel is established.
 [GitHub’s private reporting guide](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
 
 The maintainer can acknowledge and triage the report in a draft advisory,
@@ -33,7 +33,8 @@ a repository administrator. Committing this policy alone does not enable them.
    author. Before enforcing owner approval for the sole owner's PRs, add another
    trusted reviewer with write access to the relevant `CODEOWNERS` pattern.
 2. Require the checks that run on pull requests. Select the Windows and Ubuntu
-   `Python 3.12` jobs, `Android JVM tests and lint`, `Isolated Android UI and
+   `Python 3.12` jobs, both `Headless Python 3.12` jobs, `Android JVM tests and lint`,
+   `Isolated Android UI and
    Keystore checks`, the locked dependency audit, and both CodeQL analyses from
    the checks reported by GitHub. Release-only evidence jobs run after publication
    and cannot serve as pull-request gates.
