@@ -15,7 +15,9 @@ data/
 projects/
 models/
 node_modules/
-artifacts/screenshots/
+# Raw verification, device screenshots and recovery records stay local.
+/artifacts/*
+!/artifacts/VERIFICATION.md
 *.log
 mobile/android/.gradle/
 mobile/android/build/
@@ -39,7 +41,3 @@ dist/
 *.sqlite
 *.sqlite3
 *.sqlite3-*
-
-# User-specific recovery material is not application source.
-artifacts/recovery/
-artifacts/VASUDEV-SITE-RECOVERY.json
