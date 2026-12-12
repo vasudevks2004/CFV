@@ -36,7 +36,7 @@ The individual commands are:
 python -m ruff check local_foundry tests scripts postman
 python -m ruff format --check local_foundry tests scripts postman
 python scripts/check_architecture.py
-python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py scripts/release_assets.py scripts/release_evidence.py scripts/release_key_rotation.py
+python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py scripts/release_assets.py scripts/release_evidence.py scripts/release_key_rotation.py scripts/check_readme_links.py scripts/scrub_evidence.py
 $env:QT_QPA_PLATFORM = 'offscreen'
 $env:COVERAGE_FILE = '.runtime/.coverage'
 python -m pytest --cov=local_foundry --cov-config=pyproject.toml --cov-report=term-missing --cov-report=xml:.runtime/coverage.xml --cov-report=html:.runtime/htmlcov --junitxml=.runtime/test-results.xml
@@ -50,11 +50,13 @@ Android Gradle plugin. The Android CI job runs unit tests and lint without a
 private release signing identity. It must not change the public desktop release
 verification key or create a replacement signing identity.
 
-The Windows job is the primary application check. Ubuntu runs the documented
-pure-Python test selection; this is portability coverage for supporting code and
-does not claim that the desktop application supports Linux. Offscreen Qt checks
-also do not replace a manual Windows desktop review or a physical Android device
-test. CI reports must distinguish tests actually run from unavailable checks.
+The Windows job is the primary application check. Ubuntu runs the portable
+regression selection and checks both READMEs, including online links. A
+separate Linux and macOS matrix runs `python -m pytest -q -c pytest-portable.ini`
+with a minimal dependency set. These checks cover supporting logic only.
+The [contributor guide](../CONTRIBUTING.md#developing-on-non-windows) includes
+the setup commands. Offscreen Qt checks leave manual Windows desktop review
+and physical Android device testing to separate runs.
 
 ## Coverage
 
