@@ -6,6 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from local_foundry import platform_services
 from local_foundry.events import Cancellation
 
 _WORKERS = frozenset({"local_foundry.browser_worker", "local_foundry.image_worker"})
@@ -32,7 +33,7 @@ def worker_command(module: str, *args: str) -> tuple[list[str], dict[str, str]]:
             runtime.is_absolute()
             and runtime.is_file()
             and runtime.resolve() != Path(sys.executable).resolve()
-            and (os.name != "nt" or runtime.name.casefold() == "python.exe")
+            and (not platform_services.is_windows() or runtime.name.casefold() == "python.exe")
         )
     except OSError:
         valid = False
@@ -72,14 +73,9 @@ def run_process(
     environment = _environment(env)
     started = time.monotonic()
     with tempfile.TemporaryFile() as output, Path(os.devnull).open("rb") as input_stream:
-        if os.name == "nt":
-            from local_foundry import process_windows
-
-            code = process_windows.run(argv, cwd, cancel, timeout, environment, output, input_stream, started)
-        else:
-            from local_foundry import process_posix
-
-            code = process_posix.run(argv, cwd, cancel, timeout, environment, output, started)
+        code = platform_services.run_child(
+            argv, cwd, cancel, timeout, environment, output, input_stream, started
+        )
         output.seek(0)
         text = output.read(2**20).decode("utf-8", errors="replace")
         truncated = bool(output.read(1))

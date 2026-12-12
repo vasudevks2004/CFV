@@ -23,11 +23,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import RLock
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.x509 import ExtensionNotFound
 
+from local_foundry import platform_services
 from local_foundry.branding import APP_NAME
 from local_foundry.windows_errors import PROTECTED_DATA_ERRORS, WINDOWS_ERRORS
 
@@ -68,7 +69,7 @@ class PhoneIdentity:
 
     @staticmethod
     def _windows() -> bool:
-        return os.name == "nt"
+        return platform_services.is_windows()
 
     @staticmethod
     def _host(value: str) -> str:
@@ -93,37 +94,21 @@ class PhoneIdentity:
             if not self._windows():
                 yield
                 return
-            import win32event
-
             name = hashlib.sha256(str(self.folder.resolve()).casefold().encode()).hexdigest()
-            handle = win32event.CreateMutex(None, False, "Local\\naadan-phone-identity-" + name)
-            acquired = False
-            try:
-                result = win32event.WaitForSingleObject(handle, 5000)
-                acquired = result in (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
+            with platform_services.named_mutex("Local\\naadan-phone-identity-" + name, 5000) as acquired:
                 if not acquired:
                     raise PhoneIdentityError(
                         "Another naadan.ai window is setting up phone access. Try again shortly."
                     )
                 yield
-            finally:
-                if acquired:
-                    win32event.ReleaseMutex(handle)
-                handle.Close()
 
     @staticmethod
     def _protect(data: bytes) -> bytes:
-        import win32crypt
-
-        return cast(
-            bytes, win32crypt.CryptProtectData(data, "naadan.ai phone identity", _ENTROPY, None, None, 1)
-        )
+        return platform_services.protect_account_data(data, "naadan.ai phone identity", _ENTROPY)
 
     @staticmethod
     def _unprotect(data: bytes) -> bytes:
-        import win32crypt
-
-        return cast(bytes, win32crypt.CryptUnprotectData(data, _ENTROPY, None, None, 1)[1])
+        return platform_services.unprotect_account_data(data, _ENTROPY)
 
     def _atomic(self, name: str, data: bytes) -> None:
         target = self.folder / name

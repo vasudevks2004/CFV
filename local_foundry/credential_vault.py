@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
+from local_foundry import platform_services
 from local_foundry.windows_errors import PROTECTED_DATA_ERRORS
 
 MAX_PROTECTED_CREDENTIAL_BYTES = 65536
@@ -21,16 +22,15 @@ class CredentialVault:
         return self.folder / (provider + ".dpapi")
 
     def available(self, provider: str) -> bool:
-        return os.name == "nt" and self._path(provider).is_file()
+        return platform_services.is_windows() and self._path(provider).is_file()
 
     def save(self, provider: str, values: dict) -> None:
-        if os.name != "nt":
+        if not platform_services.is_windows():
             raise ValueError("Saved connections require Windows account protection.")
-        import win32crypt
 
         self.folder.mkdir(parents=True, exist_ok=True)
         data = json.dumps(values, separators=(",", ":")).encode("utf-8")
-        protected = win32crypt.CryptProtectData(data, "naadan.ai app connection", None, None, None, 1)
+        protected = platform_services.protect_account_data(data, "naadan.ai app connection")
         temporary = self.folder / (str(uuid4()) + ".tmp")
         try:
             with temporary.open("xb") as stream:
@@ -42,15 +42,14 @@ class CredentialVault:
             temporary.unlink(missing_ok=True)
 
     def load(self, provider: str) -> dict:
-        if os.name != "nt":
+        if not platform_services.is_windows():
             raise ValueError("Saved connections require Windows account protection.")
-        import win32crypt
 
         path = self._path(provider)
         if path.stat().st_size > MAX_PROTECTED_CREDENTIAL_BYTES:
             raise ValueError("The saved connection could not be unlocked.")
         try:
-            data = win32crypt.CryptUnprotectData(path.read_bytes(), None, None, None, 1)[1]
+            data = platform_services.unprotect_account_data(path.read_bytes())
             values = json.loads(data)
             if not isinstance(values, dict) or set(values) != {"token", "endpoint", "api_key"}:
                 raise ValueError()
