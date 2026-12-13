@@ -1,6 +1,7 @@
 """Optional tools use a captured, supervised console Python in frozen builds."""
 
 import json
+import runpy
 import sys
 import time
 from pathlib import Path
@@ -43,6 +44,23 @@ def installed_workers(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "executable", str(application))
     monkeypatch.setenv("NAADAN_TOOL_PYTHON", CONSOLE_PYTHON)
     return package
+
+
+def test_desktop_build_stages_importable_external_workers(tmp_path):
+    builder = Path(__file__).resolve().parents[1] / "scripts/build-desktop.py"
+    runtime = runpy.run_path(str(builder))["stage_workers"](tmp_path)
+    probe = (
+        "from pathlib import Path\n"
+        "from local_foundry import browser_worker, diagnostics, image_worker, telemetry\n"
+        "for module in (browser_worker, diagnostics, image_worker, telemetry):\n"
+        "    assert Path(module.__file__).resolve().is_relative_to(Path.cwd() / 'tool-runtime')\n"
+        "print('ready')"
+    )
+    result = run_process(
+        [CONSOLE_PYTHON, "-B", "-P", "-c", probe], tmp_path, Cancellation(), env={"PYTHONPATH": str(runtime)}
+    )
+    assert result["returncode"] == 0, result["output"]
+    assert result["output"].strip() == "ready"
 
 
 def test_source_worker_command_preserves_existing_interpreter_and_import_behavior(monkeypatch):

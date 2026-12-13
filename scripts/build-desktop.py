@@ -16,6 +16,15 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def stage_workers(work: Path) -> Path:
+    """Bundle the isolated helpers and their local dependencies for the external interpreter."""
+    tools = work / "tool-runtime/local_foundry"
+    tools.mkdir(parents=True, exist_ok=True)
+    for name in ("__init__.py", "image_worker.py", "browser_worker.py", "telemetry.py", "diagnostics.py"):
+        (tools / name).write_bytes((ROOT / "local_foundry" / name).read_bytes())
+    return tools.parent
+
+
 def signing_key() -> Ed25519PrivateKey:
     import win32crypt
 
@@ -141,11 +150,8 @@ def build(version: str, skip_app: bool = False, skip_setup: bool = False) -> Pat
             command.extend(["--exclude-module", name])
         if (output / "naadan-ai-android.apk").is_file():
             command.extend(["--add-data", f"{output / 'naadan-ai-android.apk'};dist"])
-        tools = work / "tool-runtime/local_foundry"
-        tools.mkdir(parents=True, exist_ok=True)
-        for name in ["__init__.py", "image_worker.py", "browser_worker.py", "telemetry.py"]:
-            (tools / name).write_bytes((ROOT / "local_foundry" / name).read_bytes())
-        command.extend(["--add-data", f"{tools.parent};tool-runtime", str(ROOT / "scripts/desktop_entry.py")])
+        tools = stage_workers(work)
+        command.extend(["--add-data", f"{tools};tool-runtime", str(ROOT / "scripts/desktop_entry.py")])
         # Fixed interpreter/build executable; arguments are fixtures or validated worker names.
         subprocess.run(command, check=True, cwd=ROOT)  # noqa: S603
     if not skip_setup:
@@ -235,7 +241,7 @@ def build(version: str, skip_app: bool = False, skip_setup: bool = False) -> Pat
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.4.3")
+    parser.add_argument("--version", default="1.4.4")
     parser.add_argument("--skip-app", action="store_true")
     parser.add_argument("--skip-setup", action="store_true")
     options = parser.parse_args()
