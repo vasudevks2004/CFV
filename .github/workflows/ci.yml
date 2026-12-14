@@ -51,9 +51,13 @@ jobs:
       - name: Install local browser test engine (Windows)
         if: runner.os == 'Windows'
         run: python -m playwright install chromium
-      - name: Install local browser test engine (Linux)
+      - name: Install browser and Qt test libraries (Linux)
         if: runner.os == 'Linux'
-        run: python -m playwright install --with-deps chromium
+        run: |
+          python -m playwright install --with-deps chromium
+          # pytest-qt imports QtGui before collection, even for offscreen tests.
+          sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
+          python -c "from PySide6 import QtGui, QtWidgets"
       - name: Ruff lint and formatting
         run: |
           python -m ruff check local_foundry tests scripts postman
