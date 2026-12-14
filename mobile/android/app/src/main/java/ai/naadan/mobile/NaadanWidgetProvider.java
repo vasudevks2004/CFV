@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.format.DateUtils;
 import android.view.View;
@@ -14,7 +13,6 @@ import android.widget.RemoteViews;
 
 /** Home-screen workspace actions with an explicitly dated, local status cache. */
 public class NaadanWidgetProvider extends AppWidgetProvider {
-    private static final String CACHE = "naadan_widget_status";
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
@@ -54,25 +52,25 @@ public class NaadanWidgetProvider extends AppWidgetProvider {
 
     static void updateIds(Context context, AppWidgetManager manager, int[] ids,
                           boolean workspace) {
-        SharedPreferences cache = context.getSharedPreferences(CACHE, Context.MODE_PRIVATE);
-        boolean paired = cache.getBoolean("paired", false);
-        String model = cache.getString("model", "");
-        String status = cache.getString("status", "");
-        long checked = cache.getLong("checked_at", 0L);
+        AppPreferences cache = AppPreferences.from(context);
+        boolean paired = cache.paired();
+        String model = cache.cachedModel("");
+        String status = cache.cachedStatus("");
+        long checked = cache.cachedCheckedAt();
         for (int id : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), workspace
                     ? R.layout.naadan_widget_workspace : R.layout.quick_widget_ask);
             if (workspace) {
-                String summary = statusSummary(paired, status, checked, System.currentTimeMillis());
+                String summary = statusSummary(context, paired, status, checked, System.currentTimeMillis());
                 views.setTextViewText(R.id.naadan_widget_status, summary);
                 String detail = !paired || model == null || model.isEmpty()
-                        ? "AI runs on your laptop" : shortText(model, 55);
+                        ? context.getString(R.string.widget_model_default) : shortText(model, 55);
                 views.setTextViewText(R.id.naadan_widget_model, detail);
                 String lastChecked = paired && checked > 0L
-                        ? "Last checked " + DateUtils.formatDateTime(context, checked,
+                        ? context.getString(R.string.ui_widget_last_checked, DateUtils.formatDateTime(context, checked,
                                 DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME
-                                        | DateUtils.FORMAT_ABBREV_ALL)
-                        : "No connection check yet";
+                                        | DateUtils.FORMAT_ABBREV_ALL))
+                        : context.getString(R.string.widget_not_checked);
                 views.setTextViewText(R.id.naadan_widget_checked, lastChecked);
                 views.setOnClickPendingIntent(R.id.naadan_widget_root,
                         open(context, id, "connect", 0));
@@ -88,7 +86,7 @@ public class NaadanWidgetProvider extends AppWidgetProvider {
                         height < 135 ? View.GONE : View.VISIBLE);
             } else {
                 views.setTextViewText(R.id.quick_widget_subtitle,
-                        paired ? "Start a new chat" : "Connect, then ask");
+                        context.getString(paired ? R.string.widget_start_chat : R.string.ui_widget_connect_then_ask));
                 views.setOnClickPendingIntent(R.id.quick_widget_root,
                         open(context, id, paired ? "new_chat" : "connect", 4));
             }
@@ -99,6 +97,12 @@ public class NaadanWidgetProvider extends AppWidgetProvider {
     private static String shortText(String text, int limit) {
         String oneLine = text.replace('\n', ' ').replace('\r', ' ');
         return oneLine.length() <= limit ? oneLine : oneLine.substring(0, limit - 1) + "…";
+    }
+
+    static String statusSummary(Context context, boolean paired, String status, long checked, long now) {
+        if (!paired) return context.getString(R.string.widget_connect_laptop);
+        if (checked <= 0 || now < checked || now - checked > 120000) return context.getString(R.string.ui_widget_stale);
+        return status == null || status.isEmpty() ? context.getString(R.string.ui_widget_open_check) : status;
     }
 
     static String statusSummary(boolean paired, String status, long checked, long now) {

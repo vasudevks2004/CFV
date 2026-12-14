@@ -4,7 +4,9 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 $androidRoot = Join-Path $projectRoot 'mobile\android'
 if (-not $AndroidSdk) { $AndroidSdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 if (-not (Test-Path -LiteralPath (Join-Path $JavaHome 'bin\keytool.exe'))) { throw 'Set -JavaHome to a working JDK 17 or newer.' }
-if (-not (Test-Path -LiteralPath (Join-Path $AndroidSdk 'platforms\android-36\android.jar'))) { throw 'Install Android SDK platform 36 first.' }
+if (-not (Test-Path -LiteralPath (Join-Path $AndroidSdk 'platforms\android-37.0\android.jar') -PathType Leaf)) {
+    throw 'Install Android SDK platform 37.0 first (platforms;android-37.0).'
+}
 $sdkProperty = 'sdk.dir=' + $AndroidSdk.Replace('\', '/').Replace(':', '\:')
 [IO.File]::WriteAllText((Join-Path $androidRoot 'local.properties'), $sdkProperty + "`n", [Text.UTF8Encoding]::new($false))
 $signingRoot = Join-Path $projectRoot 'data\android-signing'

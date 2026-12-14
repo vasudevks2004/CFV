@@ -1,8 +1,24 @@
+import sys
 import time
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from threading import Event, Lock
+
+from local_foundry.diagnostics import log_unexpected
+
+
+def _cancel_callback(callback: Callable[[], None]) -> None:
+    completed = False
+    try:
+        callback()
+        completed = True
+    finally:
+        if not completed:
+            error = sys.exception()
+            if error is not None:
+                log_unexpected("cancellation.callback", error)
 
 
 class State(StrEnum):
@@ -41,11 +57,9 @@ class Cancellation:
             self.event.set()
             callbacks = self._callbacks[:]
             self._callbacks.clear()
-        for callback in callbacks:
-            try:
-                callback()
-            except Exception:
-                pass
+        with ExitStack() as cleanup:
+            for callback in reversed(callbacks):
+                cleanup.callback(_cancel_callback, callback)
 
     def check(self) -> None:
         if self.event.is_set():

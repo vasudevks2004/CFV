@@ -1,0 +1,121 @@
+[
+  {
+    "provider": "github",
+    "identity": [
+      "GET",
+      "https://api.github.com/user",
+      null,
+      null
+    ],
+    "read": [
+      "GET",
+      "https://api.github.com/user/repos",
+      null,
+      {
+        "per_page": "30",
+        "sort": "updated"
+      }
+    ]
+  },
+  {
+    "provider": "notion",
+    "identity": [
+      "GET",
+      "https://api.notion.com/v1/users/me",
+      null,
+      null
+    ],
+    "read": [
+      "POST",
+      "https://api.notion.com/v1/search",
+      {
+        "page_size": 30,
+        "filter": {
+          "property": "object",
+          "value": "page"
+        },
+        "sort": {
+          "direction": "descending",
+          "timestamp": "last_edited_time"
+        }
+      },
+      null
+    ]
+  },
+  {
+    "provider": "slack",
+    "identity": [
+      "POST",
+      "https://slack.com/api/auth.test",
+      null,
+      null
+    ],
+    "read": [
+      "GET",
+      "https://slack.com/api/conversations.list",
+      null,
+      {
+        "limit": "30",
+        "exclude_archived": "true",
+        "types": "public_channel"
+      }
+    ]
+  },
+  {
+    "provider": "linear",
+    "identity": [
+      "POST",
+      "https://api.linear.app/graphql",
+      {
+        "query": "query { viewer { id name } }"
+      },
+      null
+    ],
+    "read": [
+      "POST",
+      "https://api.linear.app/graphql",
+      {
+        "query": "query { viewer { assignedIssues(first: 30) { nodes { id identifier title url state { name } } } } }"
+      },
+      null
+    ]
+  },
+  {
+    "provider": "todoist",
+    "identity": [
+      "GET",
+      "https://api.todoist.com/api/v1/user",
+      null,
+      null
+    ],
+    "read": [
+      "GET",
+      "https://api.todoist.com/api/v1/tasks",
+      null,
+      {
+        "limit": "30"
+      }
+    ]
+  },
+  {
+    "provider": "supabase",
+    "identity": [
+      "GET",
+      "https://fixtureproject.supabase.co/rest/v1/items",
+      null,
+      {
+        "select": "*",
+        "limit": "1"
+      }
+    ],
+    "read": [
+      "GET",
+      "https://fixtureproject.supabase.co/rest/v1/items",
+      null,
+      {
+        "select": "*",
+        "limit": "30"
+      }
+    ]
+  }
+]

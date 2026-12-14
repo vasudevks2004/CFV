@@ -21,17 +21,17 @@ public final class SiteExportActivity extends Activity {
     static String prepare(Context context, JSONObject export) throws IOException {
         try {
             if (!"application/zip".equals(export.optString("media_type")) || export.optString("data_base64").length() > 466668)
-                throw new IOException("The laptop returned an invalid website export.");
+                throw new IOException(context.getString(R.string.ui_export_the_laptop_returned_an_invalid_website_export));
             byte[] bytes = Base64.decode(export.getString("data_base64"), Base64.DEFAULT);
             if (bytes.length > 350000 || bytes.length < 4 || bytes.length != export.optInt("bytes")
-                    || bytes[0] != 'P' || bytes[1] != 'K') throw new IOException("The website ZIP is incomplete.");
+                    || bytes[0] != 'P' || bytes[1] != 'K') throw new IOException(context.getString(R.string.ui_export_the_website_zip_is_incomplete));
             byte[] expected = MessageDigest.getInstance("SHA-256").digest(bytes);
             StringBuilder digest = new StringBuilder(); for (byte value : expected) digest.append(String.format(java.util.Locale.ROOT, "%02x", value & 255));
-            if (!digest.toString().equals(export.optString("sha256"))) throw new IOException("The website ZIP failed its integrity check.");
+            if (!digest.toString().equals(export.optString("sha256"))) throw new IOException(context.getString(R.string.ui_export_the_website_zip_failed_its_integrity_check));
             String key = UUID.randomUUID().toString(); Files.write(new File(context.getCacheDir(), "site-export-" + key + ".zip").toPath(), bytes);
             return key;
         } catch (IOException error) { throw error; }
-        catch (Exception error) { throw new IOException("The website export could not be prepared."); }
+        catch (Exception error) { throw new IOException(context.getString(R.string.ui_export_the_website_export_could_not_be_prepared)); }
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); key = getIntent().getStringExtra("export_key");
@@ -53,13 +53,13 @@ public final class SiteExportActivity extends Activity {
         if (request == 71 && result == RESULT_OK && intent != null && intent.getData() != null) {
             try {
                 Uri destination = intent.getData(); File source = file();
-                if (source == null || source.length() > 350000) throw new IOException("The export is unavailable.");
+                if (source == null || source.length() > 350000) throw new IOException(getString(R.string.ui_export_the_export_is_unavailable));
                 try (OutputStream output = getContentResolver().openOutputStream(destination, "w")) {
-                    if (output == null) throw new IOException("The selected file could not be opened.");
+                    if (output == null) throw new IOException(getString(R.string.ui_export_the_selected_file_could_not_be_opened));
                     output.write(Files.readAllBytes(source.toPath()));
                 }
-                Toast.makeText(this, "Website ZIP saved", Toast.LENGTH_LONG).show();
-            } catch (Exception error) { Toast.makeText(this, "The ZIP could not be saved. Return to Sites and try again.", Toast.LENGTH_LONG).show(); }
+                Toast.makeText(this, getString(R.string.ui_export_website_zip_saved), Toast.LENGTH_LONG).show();
+            } catch (Exception error) { Toast.makeText(this, getString(R.string.ui_export_the_zip_could_not_be_saved_return_to_sites_and_try_again), Toast.LENGTH_LONG).show(); }
         }
         finish();
     }

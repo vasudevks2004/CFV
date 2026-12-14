@@ -1,20 +1,35 @@
+import json
 import math
 import re
-import json
+from collections.abc import Sequence
 from html import escape
 
 from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
+from markdown_it.token import Token
+from markdown_it.utils import EnvType, OptionsDict
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QTextOption
-from PySide6.QtWidgets import (QApplication, QFrame, QLabel, QPlainTextEdit, QPushButton,
-                               QTextBrowser, QVBoxLayout, QHBoxLayout, QGridLayout, QWidget, QSizePolicy)
+from PySide6.QtCore import QSizeF, Qt, Signal
+from PySide6.QtGui import QKeyEvent, QResizeEvent, QShowEvent, QTextOption
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QSizePolicy,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
 
-from local_foundry.lesson_visuals import parse_visual
 from local_foundry.lesson_visual_widgets import LessonVisual
+from local_foundry.lesson_visuals import parse_visual
 
 
 def highlighted(source: str, language: str, attrs: str = "") -> str:
@@ -26,17 +41,25 @@ def highlighted(source: str, language: str, attrs: str = "") -> str:
     language_label = escape((language.strip() or "Code")[:32])
     # QTextDocument supports table cell padding reliably. Keeping the fence as
     # one complete table also avoids Markdown's nested pre/div wrappers.
-    return ("<table width='100%' cellspacing='0' cellpadding='12' "
-            "style='background-color:#171717;color:#ededed;'><tr><td>"
-            f"<span style='font-size:11px;color:#aaaaaa;'>{language_label}</span>"
-            "<pre style='margin-top:8px;margin-bottom:0;white-space:pre-wrap;'>"
-            f"{content}</pre></td></tr></table>")
+    return (
+        "<table width='100%' cellspacing='0' cellpadding='12' "
+        "style='background-color:#171717;color:#ededed;'><tr><td>"
+        f"<span style='font-size:11px;color:#aaaaaa;'>{language_label}</span>"
+        "<pre style='margin-top:8px;margin-bottom:0;white-space:pre-wrap;'>"
+        f"{content}</pre></td></tr></table>"
+    )
 
 
-MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable('table')
+MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable("table")
 
 
-def _render_fence(renderer, tokens, index, options, env) -> str:
+def _render_fence(
+    renderer: RendererHTML,
+    tokens: Sequence[Token],
+    index: int,
+    options: OptionsDict,
+    env: EnvType,
+) -> str:
     token = tokens[index]
     info = token.info.strip().split(maxsplit=1)
     return highlighted(token.content, info[0] if info else "")
@@ -48,19 +71,19 @@ MARKDOWN.add_render_rule("fence", _render_fence)
 class _MessageBrowser(QTextBrowser):
     width_changed = Signal()
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width():
             self.width_changed.emit()
 
 
 class ChatMessage(QFrame):
-    def __init__(self, role: str, text: str, parent=None) -> None:
+    def __init__(self, role: str, text: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("userMessage" if role == "user" else "assistantMessage")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         self._is_user = role == "user"
-        self._allow_visuals = role == 'assistant'
+        self._allow_visuals = role == "assistant"
         self._body_signature: tuple = ()
         self.browsers: list[_MessageBrowser] = []
         self.text = text
@@ -132,23 +155,29 @@ class ChatMessage(QFrame):
         visuals = 0
         for token in MARKDOWN.parse(text):
             visual = None
-            if self._allow_visuals and token.type == 'fence' and token.info.strip() == 'naadan-visual' and visuals < 3:
+            if (
+                self._allow_visuals
+                and token.type == "fence"
+                and token.info.strip() == "naadan-visual"
+                and visuals < 3
+            ):
                 visual = parse_visual(token.content)
             if visual is None:
                 text_tokens.append(token)
                 continue
-            segments.append(('text', MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
-            segments.append(('visual', visual))
+            segments.append(("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+            segments.append(("visual", visual))
             text_tokens = []
             visuals += 1
-        segments.append(('text', MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+        segments.append(("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
         return segments
 
     def update_text(self, text: str) -> None:
         self.text = text
         segments = self._segments(text)
-        signature = tuple((kind, json.dumps(value, sort_keys=True) if kind == 'visual' else '')
-                          for kind, value in segments)
+        signature = tuple(
+            (kind, json.dumps(value, sort_keys=True) if kind == "visual" else "") for kind, value in segments
+        )
         if signature != self._body_signature:
             self._body_signature = signature
             self.browsers = []
@@ -159,20 +188,22 @@ class ChatMessage(QFrame):
                     widget.setParent(None)
                     widget.deleteLater()
             for kind, value in segments:
-                if kind == 'visual':
-                    assert isinstance(value, dict)
+                if kind == "visual":
+                    assert isinstance(value, dict)  # noqa: S101 -- Validated visual/text variant.
                     self.body_layout.addWidget(LessonVisual(value))
                 else:
                     browser = self._new_browser()
                     self.browsers.append(browser)
                     self.body_layout.addWidget(browser)
             self.browser = self.browsers[0]
-        for browser, (_, rendered) in zip(self.browsers, (part for part in segments if part[0] == 'text')):
+        for browser, (_, rendered) in zip(
+            self.browsers, (part for part in segments if part[0] == "text"), strict=False
+        ):
             # No JS, raw model HTML or image downloads. Visual labels are native plain text.
-            assert isinstance(rendered, str)
-            rendered = re.sub(r"<img\b[^>]*>", "[image omitted]", rendered)
-            browser.setVisible(bool(rendered.strip()))
-            browser.setHtml(rendered)
+            assert isinstance(rendered, str)  # noqa: S101 -- Validated visual/text variant.
+            safe_rendered = re.sub(r"<img\b[^>]*>", "[image omitted]", rendered)
+            browser.setVisible(bool(safe_rendered.strip()))
+            browser.setHtml(safe_rendered)
         self._size_browser()
 
     def _size_browser(self) -> None:
@@ -189,24 +220,31 @@ class ChatMessage(QFrame):
             widget = item.widget() if item else None
             if widget is not None:
                 widget.deleteLater()
-        blocks = [token.content for token in MARKDOWN.parse(self.text) if token.type == "fence"
-                  and not (self._allow_visuals and token.info.strip() == 'naadan-visual' and parse_visual(token.content))]
+        blocks = [
+            token.content
+            for token in MARKDOWN.parse(self.text)
+            if token.type == "fence"
+            and not (
+                self._allow_visuals and token.info.strip() == "naadan-visual" and parse_visual(token.content)
+            )
+        ]
         self.code_buttons.setVisible(bool(blocks))
         for number, code in enumerate(blocks, 1):
             button = QPushButton(f"Copy code {number}")
             button.setObjectName("messageCopy")
             button.setToolTip(f"Copy code block {number}")
             button.clicked.connect(lambda checked=False, value=code: QApplication.clipboard().setText(value))
-            self.code_layout.addWidget(button, (number - 1) // 3, (number - 1) % 3,
-                                       Qt.AlignmentFlag.AlignLeft)
+            self.code_layout.addWidget(
+                button, (number - 1) // 3, (number - 1) % 3, Qt.AlignmentFlag.AlignLeft
+            )
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if self._is_user:
             self.surface.setMaximumWidth(max(200, min(680, int(self.width() * 0.82))))
         self._size_browser()
 
-    def showEvent(self, event):
+    def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         self._size_browser()
 
@@ -225,9 +263,11 @@ class ToolCard(QFrame):
         body.setReadOnly(True)
         body.setMaximumHeight(240)
         body.hide()
+
         def expand(checked: bool) -> None:
             body.setVisible(checked)
             toggle.setText(("▾ " if checked else "▸ ") + display_title)
+
         toggle.toggled.connect(expand)
         layout.addWidget(toggle)
         layout.addWidget(body)
@@ -236,14 +276,14 @@ class ToolCard(QFrame):
 class Composer(QPlainTextEdit):
     submitted = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.document().documentLayout().documentSizeChanged.connect(self._fit_height)
         self.textChanged.connect(self._fit_height)
         self._fit_height()
 
-    def _fit_height(self, *_):
+    def _fit_height(self, *_: QSizeF) -> None:
         lines = 0
         block = self.document().begin()
         while block.isValid() and lines < 12:
@@ -252,13 +292,16 @@ class Composer(QPlainTextEdit):
         height = lines * self.fontMetrics().lineSpacing() + 2 * self.document().documentMargin() + 6
         self.setFixedHeight(max(38, min(126, math.ceil(height))))
 
-    def resizeEvent(self, event):
+    def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width():
             self._fit_height()
 
-    def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if (
+            event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
             self.submitted.emit()
             return
         super().keyPressEvent(event)

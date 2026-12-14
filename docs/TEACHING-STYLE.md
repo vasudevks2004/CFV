@@ -1,8 +1,8 @@
 # How naadan.ai explains concepts
 
-The user's shared [Django review example](https://chatgpt.com/share/6b0d1540-e8bc-83ee-b57e-49e84eb79778)
-is the reference for the teaching approach. The application uses one common
-Chat policy for the laptop and phone rather than separate, inconsistent prompts.
+Chat uses the same teaching policy on the laptop and phone. For example,
+a Django lesson can start with a concrete request and follow it through
+the view to the browser's response.
 
 For a concept question, the default **Step by step** style asks the local model to
 provide a simple meaning, a concrete example, and an explanation of how and why
@@ -59,8 +59,7 @@ existing safety/memory boundaries.
 
 ## Visual explanations
 
-The second [shared visual example](https://chatgpt.com/share/6b0ef2b2-8aec-83ee-be8c-e694d6c21e01)
-is the reference for inline diagrams. Chat can display named flows with rounded
+Chat can display named flows with rounded
 steps, arrows and short outcome notes directly among the explanation and code.
 The desktop uses horizontal flows when space permits; compact windows and the
 Android app stack steps vertically. Both use local native views. **Show visually**

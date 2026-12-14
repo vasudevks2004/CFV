@@ -10,8 +10,8 @@ This table maps the requested behavior to source and evidence. A feature impleme
 | Allowlisted files, destructive confirmations, untrusted results | `security.py`, `tools.py`, `app.py` | Policy, capability, provenance and UI tests |
 | Controlled subprocesses and whole-tree Stop | `processes.py` | Real Windows parent/child termination and timeout tests |
 | Portfolio spec, code, Git, preview, browser and four repairs | `workflow.py`, `webcheck.py`, `browser_worker.py` | Actual Qwen/Coder portfolio passed after one repair; fixture tests verify limits and no failed commit |
-| Lint, types and browser checks | `web-tools/`, `lint_commands`, `scripts/check.py` | Raw phase-by-phase command output in `artifacts/checks.txt` |
-| Events, workspace, diff, logs and local pet | `events.py`, `app.py`, `pet.py`, sprite asset | Qt state and Stop tests; actual task event report; original placeholder art |
+| Lint, types and browser checks | `web-tools/`, `lint_commands`, `scripts/check.py` | [Verification summary and evidence archive](../artifacts/VERIFICATION.md) |
+| Events, workspace, diff and logs | `events.py`, `ui/`, `app.py` | Qt state and Stop tests and task event reports |
 | Image model lease, CUDA Diffusers, release after request | `images.py`, `image_worker.py` | CUDA tensor test and image diagnostic; experimental upgrades require separate measured validation |
 | Visible, approvable and editable memory | `storage.py`, Memory screen | Real add/view/delete plus UI add/edit/approve/decline/delete tests |
 | GitHub/Supabase off by default and confirmed network calls | `integrations.py`, Settings screen | Provider/host/capability tests with mocked transport; no user credentials supplied for live provider reads |
@@ -22,4 +22,4 @@ This table maps the requested behavior to source and evidence. A feature impleme
 | Read-only Windows UI tree | `windows_ui.py`, `ui_tree` registry entry | Outside-allowlist rejection tested; successful traversal of a user project executable remains unverified |
 | README, changelog, rollback | `README.md`, `CHANGELOG.md`, local Git | Repository commits and workflow passing-state commit |
 
-The app's project allowlist is its `projects/` folder. The selected project must be a new empty subfolder for portfolio generation. Core data is held in the checkout's `data/`; if the checkout is synced by OneDrive, operating-system synchronization is outside the app's control. Schedules require the app to remain open. Cloud model fallback is optional and is not implemented.
+The app's project allowlist is its `projects/` folder. The selected project must be a new empty subfolder for portfolio generation. Windows uses `%LOCALAPPDATA%\naadan.ai` for active data by default. A development profile can override this location with `NAADAN_DATA_DIR`. Schedules require the app to remain open. Model inference uses the configured local engine.

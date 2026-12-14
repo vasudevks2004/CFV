@@ -1,0 +1,42 @@
+# Tool versions come from requirements.lock. Activate the Python 3.12 venv first.
+minimum_pre_commit_version: 4.7.0
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (locked environment)
+        entry: python -m ruff check
+        language: system
+        types: [python]
+        files: ^(local_foundry|tests|scripts|postman)/
+      - id: ruff-format
+        name: ruff-format (locked environment)
+        entry: python -m ruff format --check
+        language: system
+        types: [python]
+        files: ^(local_foundry|tests|scripts|postman)/
+      - id: mypy
+        name: mypy (full application)
+        entry: python -m mypy local_foundry scripts/check_coverage_floor.py scripts/check_architecture.py scripts/check.py scripts/release_assets.py scripts/release_evidence.py scripts/release_key_rotation.py scripts/check_readme_links.py scripts/scrub_evidence.py
+        language: system
+        pass_filenames: false
+        always_run: true
+        files: ^(local_foundry/|scripts/(check|check_coverage_floor|check_architecture|architecture_exceptions|release_assets|release_evidence|release_key_rotation|check_readme_links|scrub_evidence)\.py$|pyproject\.toml$|requirements\.lock$)
+      - id: architecture
+        name: architecture and exception boundaries
+        entry: python scripts/check_architecture.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: check-yaml
+        name: check-yaml
+        entry: python -m pre_commit_hooks.check_yaml
+        language: system
+        types: [yaml]
+      - id: detect-secrets
+        name: detect-secrets (offline)
+        entry: python -m detect_secrets.pre_commit_hook
+        args: [--baseline, .secrets.baseline, --no-verify]
+        language: system
+        types: [text]
+        exclude: ^(\.secrets\.baseline$|local_foundry/assets/vendor/)

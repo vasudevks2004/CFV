@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=84.1.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "local-foundry"
-version = "1.4.3"
+version = "1.4.4"
 description = "Offline Windows AI workspace with measured, controlled tools"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -15,7 +15,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-qt", "ruff", "mypy", "types-jsonschema", "types-psutil", "types-Pygments"]
+dev = [
+  "pytest", "pytest-qt", "pytest-cov", "ruff", "mypy", "types-jsonschema", "types-psutil",
+  "types-Pygments", "pip-audit", "pre-commit", "pre-commit-hooks", "detect-secrets", "hypothesis",
+]
 images = ["diffusers==0.39.0", "transformers==4.57.6", "huggingface-hub==0.36.2", "accelerate==1.16.0",
           "safetensors", "Pillow", "sentencepiece", "protobuf", "bitsandbytes==0.50.2"]
 
@@ -31,16 +34,73 @@ local_foundry = ["assets/**/*"]
 
 [tool.ruff]
 line-length = 110
+target-version = "py312"
+extend-exclude = [".runtime", "dist", "projects", "models", "data", "node_modules"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "E501", "F", "B", "UP", "SIM", "C4", "PL", "S", "RET", "PTH", "I"]
+# Optional Windows/Qt imports are deliberately lazy. Signature/branch-count rules
+# accommodate protocol/UI callbacks; the architecture gate enforces 400/300/50.
+ignore = ["PLC0415", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101", "PLR2004"]
+# This is an executable integration-test harness, not application authorization.
+"postman/run_plugins.py" = ["S101"]
+# UI dimensions and layout indexes read more clearly beside the widgets they size.
+"local_foundry/*_ui.py" = ["PLR2004"]
+"local_foundry/app.py" = ["PLR2004"]
+"local_foundry/chat_widgets.py" = ["PLR2004"]
+"local_foundry/diagrams.py" = ["PLR2004"]
+"local_foundry/lesson_visual_widgets.py" = ["PLR2004"]
+"local_foundry/theme.py" = ["PLR2004"]
 
 [tool.mypy]
 python_version = "3.12"
+platform = "win32"
 check_untyped_defs = true
+disallow_untyped_defs = true
+warn_return_any = true
 ignore_missing_imports = true
 exclude = [".venv", ".runtime", "projects"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
+
+[tool.coverage.run]
+source = ["local_foundry"]
+relative_files = true
+
+[tool.coverage.report]
+# Phase 3 Windows measurement: 86.43% (11044/12778), with room for asynchronous branches.
+# scripts/check_coverage_floor.py rejects reductions against the base commit.
+fail_under = 86.30
+precision = 2
+show_missing = true
+
+[tool.naadan.architecture]
+# Only reviewed UI, request and worker entry boundaries may catch Exception.
+exception_boundaries = [
+  "local_foundry.app:main",
+  "local_foundry.ui.workers:JobWorker.run",
+  "local_foundry.ui.bindings:ActionDispatcher.dispatch",
+  "local_foundry.ui.bindings:ActionDispatcher.callback",
+  "local_foundry.ui.adapters.runtime_status:refresh_models.work",
+  "local_foundry.ui.adapters.runtime_status:poll_telemetry.work",
+  "local_foundry.ui.adapters.readiness:check_health.checked",
+  "local_foundry.ui.adapters.readiness:check_feature_readiness.checked",
+  "local_foundry.ui.adapters.phone_lifecycle:check_phone_network.rebound",
+  "local_foundry.ui.adapters.backups:automatic_backup.saved",
+  "local_foundry.ui.adapters.updates:check_installed_update.checked",
+  "local_foundry.ui.adapters.updates:_start_restart_preparation.prepared",
+  "local_foundry.phone_http:_Handler._dispatch",
+  "local_foundry.phone_worker:_run_job",
+  "local_foundry.phone_connection_worker:run_connection_check",
+  "local_foundry.release_update:setup_main",
+  "local_foundry.browser_worker:main",
+  "local_foundry.site_job_worker:_run",
+  "local_foundry.desktop:main",
+  "local_foundry.cancellation_worker:run",
+]
+safe_message_helpers = ["local_foundry.site_job_contracts:_failure_message"]

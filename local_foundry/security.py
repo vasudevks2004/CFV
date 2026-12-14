@@ -31,8 +31,12 @@ class FolderPolicy:
             raise PolicyError("Protected metadata path")
         if any(":" in part or part.endswith((".", " ")) for part in relative.parts):
             raise PolicyError("Alternate streams and ambiguous paths are forbidden")
-        if any(part.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(10)],
-                *[f"LPT{i}" for i in range(10)]} for part in relative.parts):
+        device_digits = str.maketrans("¹²³", "123")
+        if any(
+            part.split(".")[0].translate(device_digits).upper()
+            in {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(10)], *[f"LPT{i}" for i in range(10)]}
+            for part in relative.parts
+        ):
             raise PolicyError("Reserved Windows filename")
         return resolved
 
@@ -45,6 +49,7 @@ class Grant:
 
 class Approvals:
     """Capabilities are issued only by UI actions, never by a model argument."""
+
     def __init__(self) -> None:
         self._grants: dict[str, Grant] = {}
         self._lock = Lock()

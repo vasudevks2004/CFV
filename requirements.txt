@@ -1,0 +1,2 @@
+# Canonical pins live in the lock file; this wrapper enables dependency discovery.
+-r requirements.lock

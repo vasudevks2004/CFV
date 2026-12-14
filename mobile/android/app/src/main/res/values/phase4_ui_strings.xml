@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_sites_sites_delivery_unconfirmed_open_sites" formatted="false">"Sites delivery unconfirmed · open Sites"</string>
+    <string name="ui_sites_sites_is_saving_on_your_laptop_open_sites" formatted="false">"Sites is saving on your laptop · open Sites"</string>
+    <string name="ui_sites_website_task_running_open_sites" formatted="false">"Website task running · open Sites"</string>
+    <string name="ui_sites_connect_your_laptop_to_build_or_refresh_websites_your_drafts_stay" formatted="false">"Connect your laptop to build or refresh websites. Your drafts stay on this phone."</string>
+    <string name="ui_sites_website_drafts_could_not_be_saved_on_this_phone_keep_the_app_inst" formatted="false">"Website drafts could not be saved on this phone. Keep the app installed."</string>
+    <string name="ui_sites_connect_your_laptop_to_continue_your_draft_is_kept" formatted="false">"Connect your laptop to continue. Your draft is kept."</string>
+    <string name="ui_sites_the_laptop_returned_an_invalid_website_response" formatted="false">"The laptop returned an invalid website response."</string>
+    <string name="ui_sites_the_website_list_could_not_be_read" formatted="false">"The website list could not be read."</string>
+    <string name="ui_sites_describe_a_website_to_create_your_first_project" formatted="false">"Describe a website to create your first project."</string>
+    <string name="ui_sites_website_projects_loaded_from_your_laptop" formatted="false">"Website projects loaded from your laptop."</string>
+    <string name="ui_sites_the_website_project_could_not_be_read" formatted="false">"The website project could not be read."</string>
+    <string name="ui_sites_finish_or_stop_the_current_chat_work_or_sites_task_first" formatted="false">"Finish or stop the current Chat, Work or Sites task first."</string>
+    <string name="ui_sites_add_a_title_and_describe_the_website_you_want" formatted="false">"Add a title and describe the website you want."</string>
+    <string name="ui_sites_describe_the_changes_you_want" formatted="false">"Describe the changes you want."</string>
+    <string name="ui_sites_this_website_request_could_not_be_prepared" formatted="false">"This website request could not be prepared."</string>
+    <string name="ui_sites_the_laptop_did_not_confirm_this_website_task_retry_safely_using_t" formatted="false">"The laptop did not confirm this website task. Retry safely using the same request."</string>
+    <string name="ui_sites_website_task_accepted_on_your_laptop" formatted="false">"Website task accepted on your laptop."</string>
+    <string name="ui_sites_the_full_build_request_is_kept_under_describe_changes_review_it_b" formatted="false">"The full build request is kept under Describe changes. Review it before trying again."</string>
+    <string name="ui_sites_the_earlier_build_request_is_still_available_through_recover_buil" formatted="false">"The earlier build request is still available through Recover build request."</string>
+    <string name="ui_sites_earlier_build_request" formatted="false">"Earlier build request"</string>
+    <string name="ui_sites_your_current_revision_draft_will_stay_unchanged" formatted="false">"\n\nYour current revision draft will stay unchanged."</string>
+    <string name="ui_sites_close" formatted="false">"Close"</string>
+    <string name="ui_sites_copy_request" formatted="false">"Copy request"</string>
+    <string name="ui_sites_website_build_request" formatted="false">"Website build request"</string>
+    <string name="ui_sites_website_progress_could_not_be_read_check_progress_again" formatted="false">"Website progress could not be read. Check progress again."</string>
+    <string name="ui_sites_laptop_storage_still_needs_attention_choose_check_progress_after" formatted="false">"Laptop storage still needs attention. Choose Check progress after fixing it on the laptop."</string>
+    <string name="ui_sites_connection_interrupted_the_laptop_task_may_still_be_running_check" formatted="false">"Connection interrupted. The laptop task may still be running. Check progress to reconnect."</string>
+    <string name="ui_sites_stop_requested_the_task_state_below_comes_from_your_laptop" formatted="false">"Stop requested. The task state below comes from your laptop."</string>
+    <string name="ui_sites_restore_this_version" formatted="false">"Restore this version?"</string>
+    <string name="ui_sites_make_this_saved_version_current_other_saved_versions_and_your_rev" formatted="false">"Make this saved version current. Other saved versions and your revision draft stay available."</string>
+    <string name="ui_sites_keep_current" formatted="false">"Keep current"</string>
+    <string name="ui_sites_restore" formatted="false">"Restore"</string>
+    <string name="ui_sites_the_restore_was_not_confirmed" formatted="false">"The restore was not confirmed."</string>
+    <string name="ui_sites_saved_version_restored_on_your_laptop" formatted="false">"Saved version restored on your laptop."</string>
+    <string name="ui_sites_the_restore_request_could_not_be_prepared" formatted="false">"The restore request could not be prepared."</string>
+    <string name="ui_sites_new_site" formatted="false">"New site"</string>
+    <string name="ui_sites_refresh" formatted="false">"Refresh"</string>
+    <string name="ui_sites_build_websites_on_your_laptop_review_versions_here_and_save_a_zip" formatted="false">"Build websites on your laptop. Review versions here and save a ZIP when ready."</string>
+    <string name="ui_sites_delivery_is_unconfirmed_retrying_checks_the_same_request_it_does" formatted="false">"Delivery is unconfirmed. Retrying checks the same request; it does not start a second website task."</string>
+    <string name="ui_sites_retry_safely" formatted="false">"Retry safely"</string>
+    <string name="ui_sites_local_preview_ready_on_the_laptop" formatted="false">"Local preview ready on the laptop."</string>
+    <string name="ui_sites_check_progress" formatted="false">"Check progress"</string>
+    <string name="ui_sites_stop" formatted="false">"Stop"</string>
+    <string name="ui_sites_recover_build_request" formatted="false">"Recover build request"</string>
+    <string name="ui_sites_your_websites" formatted="false">"Your websites"</string>
+    <string name="ui_sites_website" formatted="false">"Website"</string>
+    <string name="ui_sites_create_a_website" formatted="false">"Create a website"</string>
+    <string name="ui_sites_website_title" formatted="false">"Website title"</string>
+    <string name="ui_sites_describe_your_website" formatted="false">"Describe your website"</string>
+    <string name="ui_sites_build_website" formatted="false">"Build website"</string>
+    <string name="ui_sites_finish_or_stop_your_chat_or_work_task_before_building_a_website" formatted="false">"Finish or stop your Chat or Work task before building a website."</string>
+    <string name="ui_sites_select_refresh_to_load_this_project_from_your_laptop" formatted="false">"Select Refresh to load this project from your laptop."</string>
+    <string name="ui_sites_latest_build_checks" formatted="false">"Latest build checks"</string>
+    <string name="ui_sites_current" formatted="false">"Current"</string>
+    <string name="ui_sites_saved" formatted="false">"Saved"</string>
+    <string name="ui_sites_website_version" formatted="false">"Website version"</string>
+    <string name="ui_sites_website_version_history" formatted="false">"Website version history"</string>
+    <string name="ui_sites_preview" formatted="false">"Preview"</string>
+    <string name="ui_sites_save_zip" formatted="false">"Save ZIP…"</string>
+    <string name="ui_sites_restore_selected_version" formatted="false">"Restore selected version"</string>
+    <string name="ui_sites_phone_preview_is_visual_only_test_interactions_on_your_laptop" formatted="false">"Phone preview is visual only. Test interactions on your laptop."</string>
+    <string name="ui_sites_describe_changes" formatted="false">"Describe changes"</string>
+    <string name="ui_sites_revise_website" formatted="false">"Revise website"</string>
+    <string name="ui_sites_needs_attention" formatted="false">"needs attention"</string>
+    <string name="ui_sites_no_completed_check_results_are_available_yet" formatted="false">"\nNo completed check results are available yet."</string>
+    <string name="ui_rich_display_shortened_use_copy_message_for_the_full_response" formatted="false">"\n[Display shortened; use Copy message for the full response.]"</string>
+    <string name="ui_rich_more_content_is_available_using_copy_message" formatted="false">"More content is available using Copy message."</string>
+    <string name="ui_rich_copy_complete_message" formatted="false">"Copy complete message"</string>
+    <string name="ui_rich_naadan_ai_message" formatted="false">"naadan.ai message"</string>
+    <string name="ui_rich_code" formatted="false">"Code"</string>
+    <string name="ui_rich_copy_code_example" formatted="false">"Copy code example"</string>
+    <string name="ui_rich_naadan_ai_code" formatted="false">"naadan.ai code"</string>
+    <string name="ui_rich_comparison_table" formatted="false">"Comparison table"</string>
+    <string name="ui_discovery_usb_testing_addresses_need_a_new_wi_fi_connection_code_from_your" formatted="false">"USB testing addresses need a new Wi-Fi connection code from your laptop."</string>
+    <string name="ui_discovery_connect_this_phone_to_wi_fi_before_finding_your_laptop" formatted="false">"Connect this phone to Wi-Fi before finding your laptop."</string>
+    <string name="ui_discovery_the_wi_fi_search_could_not_finish_try_find_laptop_again_or_copy_a" formatted="false">"The Wi-Fi search could not finish. Try Find laptop again, or copy a fresh connection code."</string>
+    <string name="ui_site_preview_description" formatted="false">"Website visual preview"</string>
+    <string name="ui_export_the_laptop_returned_an_invalid_website_export" formatted="false">"The laptop returned an invalid website export."</string>
+    <string name="ui_export_the_website_zip_is_incomplete" formatted="false">"The website ZIP is incomplete."</string>
+    <string name="ui_export_the_website_zip_failed_its_integrity_check" formatted="false">"The website ZIP failed its integrity check."</string>
+    <string name="ui_export_the_website_export_could_not_be_prepared" formatted="false">"The website export could not be prepared."</string>
+    <string name="ui_export_the_export_is_unavailable" formatted="false">"The export is unavailable."</string>
+    <string name="ui_export_the_selected_file_could_not_be_opened" formatted="false">"The selected file could not be opened."</string>
+    <string name="ui_export_website_zip_saved" formatted="false">"Website ZIP saved"</string>
+    <string name="ui_export_the_zip_could_not_be_saved_return_to_sites_and_try_again" formatted="false">"The ZIP could not be saved. Return to Sites and try again."</string>
+    <string name="ui_sites_request_rejected_draft">"Request not accepted. %1$s Your draft is kept."</string>
+    <string name="ui_sites_task_state">"Website task · %1$s"</string>
+    <string name="ui_sites_event_state">"%1$s · %2$s"</string>
+    <string name="ui_state_working" formatted="false">"working"</string>
+    <string name="ui_state_queued" formatted="false">"queued"</string>
+    <string name="ui_state_finished" formatted="false">"finished"</string>
+    <string name="ui_state_failed" formatted="false">"failed"</string>
+    <string name="ui_state_stopped" formatted="false">"stopped"</string>
+    <string name="ui_state_ready" formatted="false">"ready"</string>
+    <string name="ui_state_saved" formatted="false">"saved"</string>
+    <string name="ui_state_saving" formatted="false">"saving"</string>
+    <string name="ui_state_draft" formatted="false">"draft"</string>
+    <string name="ui_state_unknown" formatted="false">"unknown"</string>
+    <string name="ui_next_step" formatted="false">"Next step"</string>
+    <string name="ui_step_description">"Step %1$d: %2$s"</string>
+    <string name="ui_collapse_diagram" formatted="false">"Collapse diagram"</string>
+    <string name="ui_expand_diagram" formatted="false">"Expand diagram"</string>
+    <string name="ui_widget_last_checked">"Last checked %1$s"</string>
+    <string name="ui_widget_connect_then_ask" formatted="false">"Connect, then ask"</string>
+    <string name="ui_widget_stale" formatted="false">"Status may have changed · tap to check"</string>
+    <string name="ui_widget_open_check" formatted="false">"Open app to check laptop"</string>
+    <string name="ui_answer_quick" formatted="false">"Quick answer"</string>
+    <string name="ui_answer_step" formatted="false">"Step by step"</string>
+    <string name="ui_answer_lesson" formatted="false">"Detailed lesson"</string>
+    <string name="ui_answer_short" formatted="false">"Short"</string>
+    <string name="ui_answer_balanced" formatted="false">"Balanced"</string>
+    <string name="ui_answer_detailed" formatted="false">"Detailed"</string>
+    <string name="ui_answer_beginner" formatted="false">"Beginner"</string>
+    <string name="ui_answer_general" formatted="false">"General"</string>
+    <string name="ui_answer_advanced" formatted="false">"Advanced"</string>
+    <string name="ui_answer_skip" formatted="false">"Skip"</string>
+    <string name="ui_not_checked_yet" formatted="false">"Not checked yet"</string>
+    <string name="ui_local_ai_on_laptop" formatted="false">"Local AI on your laptop"</string>
+    <string name="ui_sites_version_label">"%1$s · %2$s · %3$s"</string>
+    <string name="ui_sites_version_timestamp" formatted="false">"version"</string>
+    <string name="ui_sites_latest_build_state">"Latest build: %1$s"</string>
+    <string name="ui_sites_passed" formatted="false">"passed"</string>
+    <string name="ui_state_unavailable" formatted="false">"unavailable"</string>
+    <plurals name="ui_expand_diagram_count">
+        <item quantity="one">Expand diagram (%1$d step)</item>
+        <item quantity="other">Expand diagram (%1$d steps)</item>
+    </plurals>
+    <string name="ui_enter_text">Enter text</string>
+</resources>

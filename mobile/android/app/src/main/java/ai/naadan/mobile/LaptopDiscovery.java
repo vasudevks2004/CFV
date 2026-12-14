@@ -62,9 +62,10 @@ public final class LaptopDiscovery {
     }
 
     public static Found find(Context context, PairingStore.Pairing paired, boolean extended, BooleanSupplier allowed) throws IOException {
+        if (!LocalNetworkAccess.allowed(context)) return null;
         try {
             URI old = new URI(paired.url);
-            if (old.getHost().startsWith("127.")) throw new IOException("USB testing addresses need a new Wi-Fi connection code from your laptop.");
+            if (old.getHost().startsWith("127.")) throw new IOException(context.getString(R.string.ui_discovery_usb_testing_addresses_need_a_new_wi_fi_connection_code_from_your));
             ConnectivityManager manager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
             Network wifi = null; LinkAddress local = null;
             for (Network candidate : manager.getAllNetworks()) {
@@ -74,7 +75,7 @@ public final class LaptopDiscovery {
                 for (LinkAddress value : properties.getLinkAddresses()) if (value.getAddress() instanceof Inet4Address && value.getAddress().isSiteLocalAddress()) { wifi = candidate; local = value; break; }
                 if (wifi != null) break;
             }
-            if (wifi == null || local == null) throw new IOException("Connect this phone to Wi-Fi before finding your laptop.");
+            if (wifi == null || local == null) throw new IOException(context.getString(R.string.ui_discovery_connect_this_phone_to_wi_fi_before_finding_your_laptop));
             final Network activeWifi = wifi;
             ArrayList<String> hosts = candidates(number(local.getAddress().getAddress()), local.getPrefixLength(), old.getHost(), extended ? 1024 : 256);
             ExecutorService workers = Executors.newFixedThreadPool(16);
@@ -91,6 +92,7 @@ public final class LaptopDiscovery {
                     PairingStore.Pairing candidate;
                     try { candidate = new PairingStore.Pairing("https://" + host + ":" + old.getPort(), paired.token, paired.fingerprint); }
                     catch (IOException invalid) { return null; }
+                    if (!allowed.getAsBoolean() || !LocalNetworkAccess.allowed(context)) return null;
                     try (BridgeClient client = new BridgeClient(candidate, activeWifi, 500, 700)) {
                         active.add(client);
                         try {
@@ -113,7 +115,7 @@ public final class LaptopDiscovery {
                 workers.shutdownNow();
             }
         } catch (IOException error) { throw error; }
-        catch (Exception error) { throw new IOException("The Wi-Fi search could not finish. Try Find laptop again, or copy a fresh connection code."); }
+        catch (Exception error) { throw new IOException(context.getString(R.string.ui_discovery_the_wi_fi_search_could_not_finish_try_find_laptop_again_or_copy_a)); }
     }
 
     private LaptopDiscovery() { }

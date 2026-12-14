@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="answer_style_button">Answer style ▾</string>
+    <string name="answer_preferences_changed">The conversation changed. Close this panel and try again.</string>
+    <string name="answer_preferences_saving">Saving answer preferences…</string>
+    <string name="answer_preferences_unavailable">These preferences could not be prepared.</string>
+    <string name="history_connect_refresh">Cached on phone · connect your laptop to refresh</string>
+    <string name="history_offline_cached">Offline · cached titles shown. Recent cached chats are available on this phone.</string>
+    <string name="connection_connecting">Connecting securely to your laptop…</string>
+    <string name="connection_sites_busy">Finish, stop or check the Sites task before changing laptops.</string>
+    <string name="try_again">Try again</string>
+    <string name="copy_message">Copy message</string>
+    <string name="copy_code">Copy code</string>
+    <string name="sites_back">Back to Sites</string>
+    <string name="sites_preview_explanation">Visual preview only · test interactions on your laptop</string>
+    <string name="sites_preview_unavailable">This preview is unavailable. Return to Sites and open it again.</string>
+    <string name="widget_workspace_description">naadan.ai workspace. Open connection settings.</string>
+    <string name="app_name">naadan.ai</string>
+    <string name="widget_local_ai">LOCAL AI</string>
+    <string name="widget_connect_laptop">Connect your laptop</string>
+    <string name="widget_model_default">AI runs on your laptop</string>
+    <string name="widget_not_checked">No connection check yet</string>
+    <string name="widget_new_chat_description">Start a new naadan.ai chat</string>
+    <string name="widget_new_chat">New chat</string>
+    <string name="widget_chats_description">Open recent naadan.ai chats</string>
+    <string name="widget_chats">Chats</string>
+    <string name="widget_connection_description">Check the laptop connection</string>
+    <string name="widget_laptop">Laptop</string>
+    <string name="widget_quick_description">Ask naadan.ai. Open a new chat.</string>
+    <string name="widget_ask">Ask naadan.ai</string>
+    <string name="widget_start_chat">Start a new chat</string>
+</resources>

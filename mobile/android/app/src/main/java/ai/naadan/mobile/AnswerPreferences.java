@@ -1,6 +1,7 @@
 package ai.naadan.mobile;
 
 import org.json.JSONObject;
+import android.content.Context;
 
 /** Typed presentation preferences; never personal memory or an instruction to act. */
 final class AnswerPreferences {
@@ -71,4 +72,13 @@ final class AnswerPreferences {
     static String draftChoice(String current, String requested) {
         return current == null || current.trim().isEmpty() ? requested : current;
     }
+    static String[] styleLabels(Context context) { return context.getResources().getStringArray(R.array.ui_answer_style_labels); }
+    static String[] lengthLabels(Context context) { return context.getResources().getStringArray(R.array.ui_answer_length_labels); }
+    static String[] levelLabels(Context context) { return context.getResources().getStringArray(R.array.ui_answer_level_labels); }
+    static String[] choiceLabels(Context context) { return context.getResources().getStringArray(R.array.ui_answer_choice_labels); }
+    static String[] choiceDrafts(Context context) { return context.getResources().getStringArray(R.array.ui_answer_choice_drafts); }
+    static String label(Context context, JSONObject value) {
+        return styleLabels(context)[index(STYLE_VALUES, profile(value).optString("style"))];
+    }
+
 }

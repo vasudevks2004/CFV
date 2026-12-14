@@ -1,5 +1,6 @@
 package ai.naadan.mobile;
 
+import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -21,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /** Bounded native lesson rendering: no HTML execution, JavaScript or remote loads. */
+// Constructed with message data and theme colors, never inflated from XML.
+@SuppressLint("ViewConstructor")
 public final class RichMessageView extends LinearLayout {
     private final int ink, muted, panel, line;
     public RichMessageView(Context context, String source, int ink, int muted, int panel, int line) {
@@ -28,8 +31,8 @@ public final class RichMessageView extends LinearLayout {
     }
     RichMessageView(Context context, String source, int ink, int muted, int panel, int line, Map<String, Boolean> visualStates) {
         super(context); this.ink = ink; this.muted = muted; this.panel = panel; this.line = line;
-        setOrientation(VERTICAL); setContentDescription("Lesson content");
-        String bounded = source.length() > 128000 ? source.substring(0, 128000) + "\n[Display shortened; use Copy message for the full response.]" : source;
+        setOrientation(VERTICAL);
+        String bounded = source.length() > 128000 ? source.substring(0, 128000) + s(R.string.ui_rich_display_shortened_use_copy_message_for_the_full_response) : source;
         String[] rows = bounded.split("\n", -1); int cursor = 0, blocks = 0;
         while (cursor < rows.length && blocks++ < 240) {
             String value = rows[cursor], trimmed = value.trim();
@@ -74,12 +77,12 @@ public final class RichMessageView extends LinearLayout {
             }
             addView(text, new LayoutParams(-1, -2)); cursor++;
         }
-        if (cursor < rows.length) addView(label("More content is available using Copy message.", 12, muted));
-        Button copyMessage = new Button(getContext()); copyMessage.setText("Copy message"); copyMessage.setAllCaps(false);
-        copyMessage.setTextSize(12); copyMessage.setContentDescription("Copy complete message");
+        if (cursor < rows.length) addView(label(s(R.string.ui_rich_more_content_is_available_using_copy_message), 12, muted));
+        Button copyMessage = (Button) android.view.LayoutInflater.from(getContext()).inflate(R.layout.ui_action_button, this, false); copyMessage.setText(R.string.copy_message); copyMessage.setAllCaps(false);
+        copyMessage.setTextColor(ink); copyMessage.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel)); copyMessage.setMinHeight(dp(48)); copyMessage.setMinWidth(dp(48)); copyMessage.setTextSize(12); copyMessage.setContentDescription(s(R.string.ui_rich_copy_complete_message));
         copyMessage.setOnClickListener(view -> ((ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE))
-            .setPrimaryClip(ClipData.newPlainText("naadan.ai message", source)));
-        addView(copyMessage, new LayoutParams(-2, dp(44)));
+            .setPrimaryClip(ClipData.newPlainText(s(R.string.ui_rich_naadan_ai_message), source)));
+        addView(copyMessage, new LayoutParams(-2, -2));
     }
     private static boolean closingFence(String line, char character, int length) {
         String value = line.trim(); if (value.length() < length) return false;
@@ -100,20 +103,20 @@ public final class RichMessageView extends LinearLayout {
         LinearLayout frame = new LinearLayout(getContext()); frame.setOrientation(VERTICAL); frame.setBackground(card());
         frame.setPadding(dp(12), dp(6), dp(12), dp(10));
         LinearLayout header = new LinearLayout(getContext());
-        header.addView(label(language.isEmpty() ? "Code" : language.substring(0, Math.min(32, language.length())), 12, muted), new LayoutParams(0, -2, 1));
-        Button copy = new Button(getContext()); copy.setText("Copy code"); copy.setAllCaps(false); copy.setTextSize(12);
-        copy.setMinHeight(dp(44)); copy.setContentDescription("Copy code example");
+        header.addView(label(language.isEmpty() ? s(R.string.ui_rich_code) : language.substring(0, Math.min(32, language.length())), 12, muted), new LayoutParams(0, -2, 1));
+        Button copy = (Button) android.view.LayoutInflater.from(getContext()).inflate(R.layout.ui_action_button, this, false); copy.setText(R.string.copy_code); copy.setAllCaps(false); copy.setTextSize(12);
+        copy.setTextColor(ink); copy.setBackgroundTintList(android.content.res.ColorStateList.valueOf(panel)); copy.setMinHeight(dp(48)); copy.setMinWidth(dp(48)); copy.setContentDescription(s(R.string.ui_rich_copy_code_example));
         copy.setOnClickListener(view -> ((ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE))
-            .setPrimaryClip(ClipData.newPlainText("naadan.ai code", value)));
-        header.addView(copy, new LayoutParams(-2, dp(44))); frame.addView(header);
+            .setPrimaryClip(ClipData.newPlainText(s(R.string.ui_rich_naadan_ai_code), value)));
+        header.addView(copy, new LayoutParams(-2, -2)); frame.addView(header);
         HorizontalScrollView scroll = new HorizontalScrollView(getContext());
         TextView code = label("", 14, ink); code.setText(value); code.setTypeface(Typeface.MONOSPACE);
-        code.setHorizontallyScrolling(true); code.setContentDescription("Code example"); scroll.addView(code);
+        code.setHorizontallyScrolling(true); scroll.addView(code);
         frame.addView(scroll, new LayoutParams(-1, -2)); LayoutParams params = new LayoutParams(-1, -2);
         params.setMargins(0, dp(8), 0, dp(10)); addView(frame, params);
     }
     private void tableBlock(List<List<String>> values) {
-        HorizontalScrollView scroll = new HorizontalScrollView(getContext()); scroll.setContentDescription("Comparison table");
+        HorizontalScrollView scroll = new HorizontalScrollView(getContext()); scroll.setContentDescription(s(R.string.ui_rich_comparison_table));
         TableLayout table = new TableLayout(getContext()); table.setBackground(card());
         for (int rowIndex = 0; rowIndex < values.size(); rowIndex++) {
             TableRow row = new TableRow(getContext()); List<String> valuesRow = values.get(rowIndex);
@@ -160,4 +163,6 @@ public final class RichMessageView extends LinearLayout {
         }
         return output;
     }
+    private String s(int resource, Object... values) { return values.length == 0 ? getContext().getString(resource) : getContext().getString(resource, values); }
+
 }

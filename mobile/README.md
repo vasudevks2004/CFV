@@ -4,7 +4,7 @@ The Android companion provides Chat, Work, cached conversation history, confirme
 
 ## Update, connect and pair
 
-The update is **1.4.0, version code 7**, using the existing local release signing identity. Install `dist/naadan-ai-android.apk` over the previous app so its saved connection remains available. Current reliability, installer and teaching evidence is recorded in `artifacts/DAILY-RELEASE.md`.
+To update an existing installation, download the signed APK from a release that includes `naadan-ai-android.apk` and install it over the current app. Android requires the matching signing identity to preserve the installation and its saved connection. [Releases](../../../releases) · [Verification summary](../artifacts/VERIFICATION.md)
 
 1. Transfer the updated APK to your Android phone and open it to update naadan.ai. Android may ask you to allow installation from the file source you chose. This is a locally signed APK, not a Play Store listing.
 2. Reopen the updated laptop app and choose **Connect phone** in its header. This opens guided setup and prepares the phone service on the laptop's selected Wi-Fi address. Keep both devices on the same Wi-Fi and leave naadan.ai open.
@@ -14,7 +14,13 @@ The update is **1.4.0, version code 7**, using the existing local release signin
 
 Pairing survives ordinary restarts and changing laptop addresses on the same Windows account. Once enabled, phone access restarts with naadan.ai. Foreground phone discovery checks the saved port only and verifies the exact trusted TLS pin before sending a token or saving a new address. **Find trusted laptop** performs a bounded wider search. A different Wi-Fi subnet can require a new scoped Windows rule. **Pause phone access** retains trust and prevents automatic activation; choose **Connect phone → Prepare connection** to enable it again.
 
-Use **Advanced connection options → Forget paired phones…** to deliberately replace the pairing identity. A port change requires an updated connection URL. If Windows cannot unlock the protected identity, or its certificate expires, follow the reset instruction and pair again. Discovery does not bypass identity checks.
+Open **Connect phone** on the laptop to manage pairing. A port change requires an updated connection URL.
+
+- Choose **Rotate phone credential** to revoke the old code while keeping the trusted certificate. Scan the new code on each phone.
+- When the certificate is near expiry or has expired, finish active work, choose **Pause phone access**, then **Renew phone certificate…**. This changes the certificate and code. Pair each phone again using the code shown on the trusted laptop.
+- If Windows cannot unlock the saved identity, use **Advanced connection options → Forget paired phones…** to reset it and pair again. Never bypass a certificate warning.
+
+[Pairing, renewal and recovery](../docs/PHONE-BRIDGE.md#credential-rotation-and-certificate-renewal)
 
 ## Website projects on your phone
 
@@ -44,7 +50,7 @@ For USB installation with Android debugging already authorized:
 pwsh -File scripts/install-phone.ps1
 ```
 
-The helper selects one authorized physical Android device, or accepts `-Serial` when you deliberately choose a device. It does not uninstall an existing app to bypass a signing conflict. The original installation was verified in an Android emulator. Check the connection-fix report for the latest physical-device and update verification status.
+The helper selects one authorized physical Android device, or accepts `-Serial` when you deliberately choose a device. It does not uninstall an existing app to bypass a signing conflict. Consult the verification summary for the distinction between emulator and physical-device results.
 
 ## Add widgets
 
@@ -71,20 +77,20 @@ The listener binds only to the chosen private/loopback IPv4 address. It has no a
 
 If the phone says it cannot reach the laptop, open **Connect phone** on the laptop first and use its checks. The guide separates service availability from Windows network access and offers the scoped repair when needed. Its advanced options let you choose another laptop interface or port. The laptop-only address `127.0.0.1` is intended for USB forwarding/testing rather than Wi-Fi pairing.
 
-The Windows repair targets the exact naadan.ai runtime, phone TCP port, selected Wi-Fi interface and current remote Wi-Fi subnet. The rule accepts local addresses only on that interface, allowing ordinary same-subnet laptop address changes. It adds a matching allow rule and excludes that port from a matching local runtime-specific TCP block while preserving the remaining blocked ports. It keeps the network's existing Public/Private category and does not disable Windows Firewall. Managed/domain policies are left for their administrator. A backup of intended rule changes is saved under `phone-network/` in the app's local data folder (`C:\Users\vasud\AppData\Local\naadan.ai` on this laptop); the helper attempts to roll back its changes if repair fails.
+The Windows repair targets the exact naadan.ai runtime, phone TCP port, selected Wi-Fi interface and current remote Wi-Fi subnet. The rule accepts local addresses only on that interface, allowing ordinary same-subnet laptop address changes. It adds a matching allow rule and excludes that port from a matching local runtime-specific TCP block while preserving the remaining blocked ports. It keeps the network's existing Public/Private category and does not disable Windows Firewall. Managed/domain policies are left for their administrator. The helper saves a backup of intended rule changes in the app's local data folder, under `%LOCALAPPDATA%\naadan.ai\phone-network` by default. It attempts to roll back its changes if repair fails.
 
 If Windows checks pass but the phone still cannot connect, check that the laptop is awake and both devices use the same Wi-Fi rather than mobile data or different guest networks. Guest-network client isolation can prevent device-to-device traffic. If the error instead says the laptop identity changed, use a fresh code from this laptop rather than bypassing certificate verification.
 
 ## Build and verification
 
-The app targets Android API 36 with minimum API 26 (Android 8). It uses native Android views and AppWidgetProvider/RemoteViews rather than a web shortcut. An iPhone/WidgetKit package is not included in this Windows build.
+The app targets Android API 37 with minimum API 26 (Android 8). It uses native Android views and AppWidgetProvider/RemoteViews. An iPhone/WidgetKit package is not included in this Windows build.
+
+On Android 17 and later, go to **Connect → Allow local network access** to reach your laptop. If access is off, you can read cached chats and edit drafts offline. Your pairing stays saved. If the prompt no longer appears, use **Open app settings** to change the permission.
 
 ```powershell
-pwsh -File scripts/build-mobile.ps1 -JavaHome 'C:\Program Files\Java\jdk-24'
+pwsh -File scripts/build-mobile.ps1 -JavaHome $env:JAVA_HOME
 ```
 
-The build uses pinned Gradle/Android plugin versions, verifies the Gradle distribution checksum, creates a local signing identity and verifies the final APK signature. Signing material stays in ignored `data/android-signing/`; its password is protected with Windows DPAPI for the current user. Preserve that signing identity for updates.
+Set `JAVA_HOME` to a supported JDK and install the Android SDK packages listed in the Android quality guide. For an official update, confirm that the established keystore and its protected password are present before running the signing helper. It can create a new identity if the keystore is absent. Follow the signing guide to verify the expected identity. [Android quality checks](../docs/ANDROID-QUALITY.md) · [Release signing](../docs/RELEASING.md)
 
-The original mobile validation is recorded in `artifacts/MOBILE.md`. Current connection/UI update evidence and pending checks are recorded separately in `artifacts/PHONE-CONNECTION-FIX.md`. No iPhone package or certification is included.
-
-The 1.3.0 preference/UI update, final signing identity, 106 native emulator checks, direct laptop Wi-Fi status check and remaining physical-phone acceptance limits are recorded in `artifacts/USABILITY-RELEASE.md`.
+For build results, emulator checks and the limits of device testing, see the [verification summary](../artifacts/VERIFICATION.md).

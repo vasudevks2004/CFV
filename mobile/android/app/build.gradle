@@ -1,35 +1,54 @@
 plugins { id 'com.android.application' }
 
+def ciAndroidTest = providers.gradleProperty('ciAndroidTest').map { it.toBoolean() }.getOrElse(false)
+def unsignedRelease = providers.gradleProperty('unsignedRelease').map { it.toBoolean() }.getOrElse(false)
+
 android {
-    namespace 'ai.naadan.mobile'
-    compileSdk 36
+    namespace = 'ai.naadan.mobile'
+    compileSdk = 37
     defaultConfig {
-        applicationId 'ai.naadan.mobile'
-        minSdk 26
-        targetSdk 36
-        versionCode 7
-        versionName '1.4.0'
-        testInstrumentationRunner 'ai.naadan.mobile.MobileReviewInstrumentation'
+        applicationId = 'ai.naadan.mobile'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 7
+        versionName = '1.4.0'
+        testInstrumentationRunner = ciAndroidTest
+                ? 'ai.naadan.mobile.QualitySmokeInstrumentation'
+                : 'ai.naadan.mobile.MobileReviewInstrumentation'
     }
     signingConfigs {
         localRelease {
-            storeFile rootProject.file('../../data/android-signing/naadan-ai.p12')
-            storePassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
-            keyAlias 'naadan-ai'
-            keyPassword System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
-            storeType 'PKCS12'
+            storeFile = rootProject.file('../../data/android-signing/naadan-ai.p12')
+            storePassword = System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            keyAlias = 'naadan-ai'
+            keyPassword = System.getenv('NAADAN_KEYSTORE_PASSWORD') ?: ''
+            storeType = 'PKCS12'
         }
     }
     buildTypes {
+        debug {
+            // CI device checks must never share storage with the installed companion.
+            if (ciAndroidTest) applicationIdSuffix = '.quality'
+        }
         release {
-            minifyEnabled false
-            signingConfig signingConfigs.localRelease
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (!unsignedRelease) signingConfig = signingConfigs.localRelease
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    lint { abortOnError true }
-    testBuildType 'release'
+    lint {
+        lintConfig = rootProject.file('lint.xml')
+        abortOnError = true
+        warningsAsErrors = true
+    }
+    testBuildType = ciAndroidTest ? 'debug' : 'release'
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

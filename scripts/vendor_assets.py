@@ -1,7 +1,8 @@
 """Copy installed open-license web assets into the Python package, including notices."""
-from pathlib import Path
-import shutil
+
 import json
+import shutil
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "node_modules"
@@ -28,14 +29,35 @@ def main():
         copy(f"@fontsource/{font}/LICENSE", f"licenses/{font}-OFL.txt")
     for name in ("mermaid", "chart.js", "katex", "lucide-static"):
         package = SOURCE / name
-        license_file = next((file for file in package.iterdir() if file.name.lower().startswith("license")), None)
+        license_file = next(
+            (file for file in package.iterdir() if file.name.lower().startswith("license")), None
+        )
         if license_file is None:
             raise FileNotFoundError(f"Missing license for {name}")
         copy(f"{name}/{license_file.name}", f"licenses/{name}-LICENSE.txt")
-    for icon in ("message-square", "folder-code", "brain", "settings", "square", "send", "image", "cpu", "sparkles"):
+    for icon in (
+        "message-square",
+        "folder-code",
+        "brain",
+        "settings",
+        "square",
+        "send",
+        "image",
+        "cpu",
+        "sparkles",
+    ):
         copy(f"lucide-static/icons/{icon}.svg", f"icons/{icon}.svg")
-    versions = {name: json.loads((SOURCE / name / "package.json").read_text())["version"]
-                for name in ("mermaid", "chart.js", "katex", "lucide-static", "@fontsource/inter", "@fontsource/jetbrains-mono")}
+    versions = {
+        name: json.loads((SOURCE / name / "package.json").read_text())["version"]
+        for name in (
+            "mermaid",
+            "chart.js",
+            "katex",
+            "lucide-static",
+            "@fontsource/inter",
+            "@fontsource/jetbrains-mono",
+        )
+    }
     (TARGET / "versions.json").write_text(json.dumps(versions, indent=2), encoding="utf-8")
     print(json.dumps(versions, indent=2))
 

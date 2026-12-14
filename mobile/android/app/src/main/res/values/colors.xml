@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="main_background">#ffffff</color>
+    <color name="main_panel">#f7f7f7</color>
+    <color name="main_raised">#ededeb</color>
+    <color name="main_ink">#202123</color>
+    <color name="main_muted">#63666b</color>
+    <color name="main_line">#c8c9cb</color>
+    <color name="main_accent">#202123</color>
+    <color name="main_on_accent">#ffffff</color>
+</resources>

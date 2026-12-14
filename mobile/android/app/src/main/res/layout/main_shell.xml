@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/main_shell" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:fitsSystemWindows="true">
+    <LinearLayout android:id="@+id/main_header" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:id="@+id/main_header_row" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:gravity="center_vertical"
+            android:paddingStart="12dp" android:paddingEnd="4dp" android:orientation="horizontal">
+            <Button android:id="@+id/main_back" style="@style/Widget.Naadan.MainAction"
+                android:layout_width="48dp" android:layout_height="wrap_content" android:padding="0dp"
+                android:text="@string/main_back_symbol" android:textSize="26sp"
+                android:contentDescription="@string/main_back_to_conversation" />
+            <ImageView android:id="@+id/main_logo" android:layout_width="22dp" android:layout_height="22dp"
+                android:src="@drawable/naadan_logo" android:contentDescription="@string/main_naadan_ai_logo" />
+            <TextView android:id="@+id/main_header_title" style="@style/Widget.Naadan.MainText"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:paddingStart="7dp" android:paddingEnd="0dp" android:text="@string/main_naadan_ai"
+                android:textSize="16sp" android:textStyle="bold" />
+            <Button android:id="@+id/main_new_chat" style="@style/Widget.Naadan.MainAction"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/main_new_chat" android:textSize="13sp" />
+            <Button android:id="@+id/main_menu" style="@style/Widget.Naadan.MainAction"
+                android:layout_width="48dp" android:layout_height="wrap_content" android:padding="0dp"
+                android:text="@string/main_menu_symbol" android:textSize="25sp"
+                android:contentDescription="@string/main_more_options_search_chats_connect_laptop_and" />
+        </LinearLayout>
+        <FrameLayout android:id="@+id/main_header_actions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+    <FrameLayout android:id="@+id/main_content" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" />
+</LinearLayout>

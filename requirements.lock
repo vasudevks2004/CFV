@@ -5,7 +5,7 @@ attrs==26.1.0
 certifi==2026.11.20
 cffi==2.1.1
 colorama==0.4.6
-comtypes==1.5.0
+comtypes==1.5.0; sys_platform == "win32"
 cryptography==50.0.2
 greenlet==3.5.6
 h11==0.16.0
@@ -35,8 +35,8 @@ PySide6_Pdf==6.12.0.140
 PySide6_WebEngine==6.12.0.140
 pytest==9.2.0
 pytest-qt==4.5.0
-pywin32==312
-pywinauto==0.6.9
+pywin32==312; sys_platform == "win32"
+pywinauto==0.6.9; sys_platform == "win32"
 qrcode==8.2
 referencing==0.37.0
 rpds-py==2026.9.1
@@ -49,4 +49,41 @@ types-Pygments==2.21.0.20261122
 typing_extensions==4.16.0
 tzdata==2026.6
 tzlocal==5.4.5
-setuptools==81.0.0
+setuptools==84.1.0
+
+# Development quality gates and their resolved dependencies (Python 3.12).
+boolean.py==5.0
+CacheControl==0.15.0
+cfgv==3.5.0
+charset-normalizer==3.5.3
+coverage==7.18.0
+cyclonedx-python-lib==11.14.0
+defusedxml==0.7.1
+detect-secrets==1.5.0
+hypothesis==6.170.35
+distlib==0.4.4
+filelock==4.3.2
+identify==2.6.20
+license-expression==30.4.4
+msgpack==1.2.4
+nodeenv==1.12.0
+packageurl-python==0.17.6
+pip_api==0.0.35
+pip_audit==2.10.1
+pip-requirements-parser==32.0.1
+platformdirs==4.14.9
+pre_commit==4.7.0
+pre_commit_hooks==6.0.0
+py-serializable==2.2.0
+pyparsing==3.3.3
+pytest-cov==7.1.0
+python-discovery==1.9.10
+PyYAML==6.0.4
+requests==2.34.2
+rich==15.0.0
+ruamel.yaml==0.19.1
+sortedcontainers==2.4.0
+tomli==2.5.0
+tomli_w==1.2.0
+urllib3==2.8.0
+virtualenv==21.16.0

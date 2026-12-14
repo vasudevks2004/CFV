@@ -1,58 +1,66 @@
-"""Native, explicit app connections. Credentials and loaded data stay in this session."""
-from collections.abc import Callable
-import json
+"""Native, explicit app connections; credentials remain in their approved scope."""
 
-from PySide6.QtCore import Qt, Signal, QUrl, QSize
-from PySide6.QtGui import QDesktopServices, QColor, QIcon, QPainter, QPixmap
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+
+from PySide6.QtCore import QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QCheckBox,
-    QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QCheckBox,
+    QFrame,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QWidget,
 )
 
 from local_foundry.events import State, Task
-from local_foundry.plugins import CATALOG, Connection, PluginManager, PluginSpec
-
-
-def _label(text: str, style: str = "muted") -> QLabel:
-    result = QLabel(text)
-    result.setObjectName(style)
-    result.setTextFormat(Qt.TextFormat.PlainText)
-    result.setWordWrap(True)
-    return result
-
-
-def _button(text: str, action: Callable, style: str = "") -> QPushButton:
-    result = QPushButton(text)
-    result.clicked.connect(action)
-    result.setCursor(Qt.CursorShape.PointingHandCursor)
-    if style:
-        result.setObjectName(style)
-    return result
-
-
-def _monogram(spec: PluginSpec) -> QIcon:
-    """A neutral app initial, rather than a borrowed product logo."""
-    pixmap = QPixmap(36, 36)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#545755"))
-    painter.drawRoundedRect(0, 0, 36, 36, 9, 9)
-    painter.setPen(QColor("#faf9f5"))
-    font = painter.font()
-    font.setPixelSize(16)
-    font.setBold(True)
-    painter.setFont(font)
-    painter.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, spec.name[0])
-    painter.end()
-    return QIcon(pixmap)
+from local_foundry.plugins import CATALOG, Connection, PluginError, PluginManager, PluginSpec
+from local_foundry.ui.plugin_layout import _monogram, build_plugins
 
 
 class PluginPage(QWidget):
+    account: QLabel
+    api_key: QLineEdit
+    api_key_label: QLabel
+    app_category: QLabel
+    app_icon: QLabel
+    app_name: QLabel
+    capabilities: QLabel
+    catalog: QListWidget
+    connect_button: QPushButton
+    connection_label: QLabel
+    count: QLabel
+    credentials: QWidget
+    data_section: QFrame
+    description: QLabel
+    detail: QFrame
+    detail_scroll: QScrollArea
+    disconnect_button: QPushButton
+    empty_detail: QLabel
+    endpoint: QLineEdit
+    endpoint_label: QLabel
+    help_text: QLabel
+    load_button: QPushButton
+    no_matches: QLabel
+    output: QPlainTextEdit
+    reconnect_button: QPushButton
+    remember_connection: QCheckBox
+    search: QLineEdit
+    setup_button: QPushButton
+    status: QLabel
+    token: QLineEdit
+    token_label: QLabel
+    use_button: QPushButton
     context_ready = Signal(str, str, str)
 
-    def __init__(self, manager: PluginManager, run_job: Callable, parent=None) -> None:
+    def __init__(self, manager: PluginManager, run_job: Callable, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.manager = manager
         self.run_job = run_job
@@ -69,152 +77,9 @@ class PluginPage(QWidget):
         return self._selected
 
     def _build(self) -> None:
-        layout = QVBoxLayout(self)
-        layout.setSpacing(18)
-        title_row = QHBoxLayout()
-        title_row.addWidget(_label("Your apps, connected.", "title"))
-        title_row.addStretch()
-        self.count = _label("0 connected", "badge")
-        self.count.setWordWrap(False)
-        title_row.addWidget(self.count, alignment=Qt.AlignmentFlag.AlignVCenter)
-        layout.addLayout(title_row)
-        layout.addWidget(_label("Connect an account, choose what to load, and add the useful parts to your chat.",
-                                "pluginSubtitle"))
-        body = QHBoxLayout()
-        body.setSpacing(22)
-        catalog_panel = QWidget()
-        catalog_panel.setFixedWidth(210)
-        catalog_layout = QVBoxLayout(catalog_panel)
-        catalog_layout.setContentsMargins(0, 0, 0, 0)
-        catalog_layout.setSpacing(10)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Find an app…")
-        self.search.setAccessibleName("Search plugins")
-        self.search.setClearButtonEnabled(True)
-        self.search.textChanged.connect(self.refresh_connections)
-        catalog_layout.addWidget(self.search)
-        self.catalog = QListWidget()
-        self.catalog.setObjectName("pluginCatalog")
-        self.catalog.setAccessibleName("Available app plugins")
-        self.catalog.setIconSize(QSize(36, 36))
-        self.catalog.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.catalog.currentItemChanged.connect(self._selection_changed)
-        catalog_layout.addWidget(self.catalog, 1)
-        self.no_matches = _label("No apps match your search.")
-        catalog_layout.addWidget(self.no_matches)
-        body.addWidget(catalog_panel)
+        build_plugins(self)
 
-        self.detail_scroll = QScrollArea()
-        self.detail_scroll.setWidgetResizable(True)
-        self.detail_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        detail_shell = QWidget()
-        detail_layout = QVBoxLayout(detail_shell)
-        detail_layout.setContentsMargins(0, 0, 8, 0)
-        detail_layout.setSpacing(14)
-        self.detail = QFrame()
-        self.detail.setObjectName("pluginCard")
-        card = QVBoxLayout(self.detail)
-        card.setContentsMargins(22, 22, 22, 22)
-        card.setSpacing(14)
-        heading = QHBoxLayout()
-        self.app_icon = QLabel()
-        self.app_icon.setFixedSize(42, 42)
-        heading.addWidget(self.app_icon)
-        titles = QVBoxLayout()
-        titles.setSpacing(4)
-        self.app_name = _label("", "pluginName")
-        self.app_category = _label("", "pluginSubtitle")
-        titles.addWidget(self.app_name)
-        titles.addWidget(self.app_category)
-        heading.addLayout(titles, 1)
-        self.connection_label = _label("Not connected", "pluginState")
-        self.connection_label.setWordWrap(False)
-        heading.addWidget(self.connection_label, alignment=Qt.AlignmentFlag.AlignVCenter)
-        card.addLayout(heading)
-        self.description = _label("", "pluginSubtitle")
-        card.addWidget(self.description)
-        self.capabilities = _label("", "muted")
-        card.addWidget(self.capabilities)
-        self.setup_button = _button("Connection instructions ↗", self.open_setup, "ghost")
-        self.setup_button.setAccessibleName("Open official connection instructions")
-        card.addWidget(self.setup_button, alignment=Qt.AlignmentFlag.AlignLeft)
-
-        self.credentials = QWidget()
-        credentials_layout = QVBoxLayout(self.credentials)
-        credentials_layout.setContentsMargins(0, 0, 0, 0)
-        credentials_layout.setSpacing(8)
-        self.help_text = _label("", "muted")
-        credentials_layout.addWidget(self.help_text)
-        self.endpoint_label = _label("Table endpoint", "pluginField")
-        credentials_layout.addWidget(self.endpoint_label)
-        self.endpoint = QLineEdit()
-        self.endpoint.setPlaceholderText("https://your-project.supabase.co/rest/v1/your_table")
-        self.endpoint.setAccessibleName("Supabase table endpoint")
-        credentials_layout.addWidget(self.endpoint)
-        self.api_key_label = _label("Publishable key", "pluginField")
-        credentials_layout.addWidget(self.api_key_label)
-        self.api_key = QLineEdit()
-        self.api_key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key.setPlaceholderText("sb_publishable_…")
-        self.api_key.setAccessibleName("Supabase publishable key")
-        credentials_layout.addWidget(self.api_key)
-        self.token_label = _label("Access token", "pluginField")
-        credentials_layout.addWidget(self.token_label)
-        self.token = QLineEdit()
-        self.token.setEchoMode(QLineEdit.EchoMode.Password)
-        self.token.setAccessibleName("Plugin access token")
-        self.token.returnPressed.connect(self.connect_selected)
-        credentials_layout.addWidget(self.token)
-        self.remember_connection = QCheckBox('Remember this connection securely on this Windows account')
-        self.remember_connection.setEnabled(self.manager.vault is not None)
-        credentials_layout.addWidget(self.remember_connection)
-        card.addWidget(self.credentials)
-        self.account = _label("", "pluginSubtitle")
-        card.addWidget(self.account)
-        controls = QHBoxLayout()
-        controls.setSpacing(10)
-        self.connect_button = _button("Connect && verify", self.connect_selected, "primary")
-        self.disconnect_button = _button("Disconnect", self.disconnect_selected, "ghost")
-        controls.addWidget(self.connect_button)
-        self.reconnect_button = _button('Reconnect saved account', self.reconnect_selected)
-        controls.addWidget(self.reconnect_button)
-        controls.addWidget(self.disconnect_button)
-        controls.addStretch()
-        card.addLayout(controls)
-        self.status = _label("", "pluginSubtitle")
-        self.status.setAccessibleName("Plugin operation status")
-        self.status.setTextFormat(Qt.TextFormat.PlainText)
-        card.addWidget(self.status)
-        self.load_button = _button("Load data", self.load_selected)
-        card.addWidget(self.load_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        detail_layout.addWidget(self.detail)
-
-        self.data_section = QFrame()
-        self.data_section.setObjectName("pluginCard")
-        data_layout = QVBoxLayout(self.data_section)
-        data_layout.setContentsMargins(18, 16, 18, 16)
-        data_layout.setSpacing(10)
-        data_layout.addWidget(_label("Loaded from this app", "pluginField"))
-        self.output = QPlainTextEdit()
-        self.output.setReadOnly(True)
-        self.output.setAccessibleName("Loaded plugin data")
-        self.output.setMinimumHeight(160)
-        self.output.setMaximumHeight(260)
-        data_layout.addWidget(self.output)
-        self.use_button = _button("Add to chat", self.use_in_chat, "primary")
-        self.use_button.setToolTip("Append this data to your draft. You decide when to send it.")
-        data_layout.addWidget(self.use_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        detail_layout.addWidget(self.data_section)
-        self.empty_detail = _label("Choose an app from the list.", "pluginSubtitle")
-        detail_layout.addWidget(self.empty_detail)
-        detail_layout.addStretch()
-        self.detail_scroll.setWidget(detail_shell)
-        body.addWidget(self.detail_scroll, 1)
-        layout.addLayout(body, 1)
-        layout.addWidget(_label("Saving a connection is optional and protected by your Windows account. Nothing is fetched until you connect or load data.",
-                                "composerHint"))
-
-    def refresh_connections(self, *args) -> None:
+    def refresh_connections(self, *args: object) -> None:
         previous = self._selected
         query = self.search.text().casefold().strip()
         self._building_catalog = True
@@ -298,7 +163,13 @@ class PluginPage(QWidget):
         self.catalog.setEnabled(not self._busy)
         self.search.setEnabled(not self._busy)
         self.credentials.setEnabled(available)
-        for widget in (self.connect_button, self.reconnect_button, self.disconnect_button, self.load_button, self.use_button):
+        for widget in (
+            self.connect_button,
+            self.reconnect_button,
+            self.disconnect_button,
+            self.load_button,
+            self.use_button,
+        ):
             widget.setEnabled(available)
         self.disconnect_button.setEnabled(available and connected)
         self.load_button.setEnabled(available and connected)
@@ -330,21 +201,27 @@ class PluginPage(QWidget):
         spec = self._spec()
         if spec is None or self._busy:
             return
-        token, endpoint, api_key = self.token.text().strip(), self.endpoint.text().strip(), self.api_key.text().strip()
+        token, endpoint, api_key = (
+            self.token.text().strip(),
+            self.endpoint.text().strip(),
+            self.api_key.text().strip(),
+        )
         self.status.setText(f"Verifying your {spec.name} connection…")
         self.status.setProperty("error", False)
         self._pending_action = (spec.id, "connect")
 
         def operation(task: Task) -> Connection:
             task.transition(State.WORKING, f"Connecting to {spec.name}")
-            return self.manager.connect(spec.id, token, endpoint=endpoint, api_key=api_key, cancel=task.cancel)
+            return self.manager.connect(
+                spec.id, token, endpoint=endpoint, api_key=api_key, cancel=task.cancel
+            )
 
         def connected(connection: Connection) -> None:
             if self.remember_connection.isChecked():
                 try:
                     self.manager.remember(spec.id)
-                except Exception:
-                    self.status.setText('Connected for this session. Windows could not save it securely.')
+                except PluginError:
+                    self.status.setText("Connected for this session. Windows could not save it securely.")
                     self.refresh_connections()
                     return
             self.token.clear()
@@ -361,14 +238,17 @@ class PluginPage(QWidget):
         spec = self._spec()
         if spec is None or self._busy:
             return
-        self._pending_action = (spec.id, 'connect')
-        self.status.setText('Verifying the saved connection…')
-        def operation(task):
-            task.transition(State.WORKING, 'Verifying saved app connection')
+        self._pending_action = (spec.id, "connect")
+        self.status.setText("Verifying the saved connection…")
+
+        def operation(task: Task) -> Connection:
+            task.transition(State.WORKING, "Verifying saved app connection")
             return self.manager.reconnect(spec.id, task.cancel)
-        def connected(connection):
-            self.status.setText('Saved connection verified. Choose what to load.')
+
+        def connected(connection: Connection) -> None:
+            self.status.setText("Saved connection verified. Choose what to load.")
             self.refresh_connections()
+
         self.run_job(operation, connected)
 
     def disconnect_selected(self) -> None:

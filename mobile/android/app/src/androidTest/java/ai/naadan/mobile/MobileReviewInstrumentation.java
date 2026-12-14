@@ -191,13 +191,13 @@ public class MobileReviewInstrumentation extends Instrumentation {
             check(activity.hasWindowFocus(), "Review activity must be foreground for clipboard checks");
             check(waitForWindowText("Live link ready", 5000) != null,
                     "A reachable laptop with a cached transcript must identify both states truthfully");
-            check(MainActivity.phoneStatus(true, false, true, true, true, false, false, false).startsWith("Checking laptop"),
+            check(MainActivity.phoneStatus(context, true, false, true, true, true, false, false, false).startsWith("Checking laptop"),
                     "A cache reload hid the in-progress laptop check");
-            check(MainActivity.phoneStatus(true, false, true, true, false, false, false, false).equals("Offline · showing a saved copy"),
+            check(MainActivity.phoneStatus(context, true, false, true, true, false, false, false, false).equals("Offline · showing a saved copy"),
                     "An offline saved copy claimed live readiness");
-            check(MainActivity.phoneStatus(true, true, false, true, false, false, false, false).startsWith("AI unavailable on laptop"),
+            check(MainActivity.phoneStatus(context, true, true, false, true, false, false, false, false).startsWith("AI unavailable on laptop"),
                     "Transport readiness incorrectly claimed AI readiness");
-            check(MainActivity.phoneStatus(true, true, true, true, false, false, false, true).startsWith("Phone saving needs attention"),
+            check(MainActivity.phoneStatus(context, true, true, true, true, false, false, false, true).startsWith("Phone saving needs attention"),
                     "Live connection status hid a local saving failure");
             runOnMainSync(() -> {
                 View root = activity.getWindow().getDecorView();
@@ -211,7 +211,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 check(viewport != null && viewport.getHeight() >= activity.getResources().getDisplayMetrics().heightPixels * .45,
                         "Navigation chrome left too little room for conversation messages");
                 View quick = find(root, "Quick answer"); check(quick != null, "Preference answer options missing"); quick.performClick();
-                android.widget.EditText draft = (android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai");
+                android.widget.EditText draft = activity.findViewById(R.id.main_composer);
                 check(draft != null && "Quick answer".contentEquals(draft.getText()), "Preference option did not prepare a draft");
                 check(PairingStore.loadPendingRequest(context) == null, "A preference choice silently sent a message");
                 draft.setText("My unsent draft remains safe"); find(root, "Detailed lesson").performClick();
@@ -228,7 +228,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 find(activity.getWindow().getDecorView(), "Hide completed steps (1)").performClick();
                 check(find(activity.getWindow().getDecorView(), "Open result") != null,
                         "Collapsing completed steps hid the saved result action");
-                ((android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai")).setText("");
+                ((android.widget.EditText)activity.findViewById(R.id.main_composer)).setText("");
                 String code = "\nx = 1\n\nprint(x)";
                 String sample = "## Teaching example\n| Code | Purpose |\n| --- | --- |\n| `x` | Named value |\n```python\n" + code + "\n```";
                 RichMessageView lesson = new RichMessageView(activity, sample, 0xffeeeeee, 0xffaaaaaa, 0xff2b2b2b, 0xff444444);
@@ -270,7 +270,7 @@ public class MobileReviewInstrumentation extends Instrumentation {
                 find(activity.getWindow().getDecorView(), "New chat").performClick();
                 View starter = find(activity.getWindow().getDecorView(), "Explore an idea");
                 check(starter != null, "New chat did not return to the clear Chat starting point");
-                android.widget.EditText draft = (android.widget.EditText)findDescription(activity.getWindow().getDecorView(), "Message to naadan.ai");
+                android.widget.EditText draft = activity.findViewById(R.id.main_composer);
                 draft.setText("A welcome draft remains safe"); starter.performClick();
                 check("A welcome draft remains safe".contentEquals(draft.getText()), "A welcome suggestion replaced an unsent draft");
             });
@@ -284,8 +284,8 @@ public class MobileReviewInstrumentation extends Instrumentation {
                     "Preference rows still consume nearly the whole phone screen");
             preferencesWindow.findAccessibilityNodeInfosByText("Cancel").get(0).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK);
             waitForIdleSync();
-            runOnMainSync(() -> check("A welcome draft remains safe".contentEquals(((android.widget.EditText)findDescription(
-                            activity.getWindow().getDecorView(), "Message to naadan.ai")).getText()),
+            runOnMainSync(() -> check("A welcome draft remains safe".contentEquals(((android.widget.EditText)activity.findViewById(
+                            R.id.main_composer)).getText()),
                     "Opening compact preferences changed an unsent draft"));
             result.putString("stream", "Native phone checks passed: " + checks + ". TLS, encrypted pairing, work, history, delete and widgets verified.");
             result.putInt("checks", checks);

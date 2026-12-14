@@ -6,9 +6,6 @@
     android:minHeight="56dp"
     android:minResizeWidth="120dp"
     android:minResizeHeight="56dp"
-    android:previewLayout="@layout/quick_widget_ask"
     android:resizeMode="horizontal"
-    android:targetCellWidth="2"
-    android:targetCellHeight="1"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

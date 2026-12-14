@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connection_identity_busy">Finish or stop the active task before replacing the laptop certificate.</string>
+    <string name="connection_identity_unsent">Your unsent Chat/Work/Sites drafts or queued messages are kept. Copy or finish them before replacing this laptop certificate. Choose Keep current if you are unsure.</string>
+</resources>
