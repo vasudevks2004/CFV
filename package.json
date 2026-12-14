@@ -8,7 +8,7 @@
     "chart.js": "4.6.2",
     "katex": "0.19.1",
     "lucide-static": "1.81.0",
-    "mermaid": "12.3.0"
+    "mermaid": "12.4.1"
   },
   "devDependencies": {
     "acorn": "8.19.0",
