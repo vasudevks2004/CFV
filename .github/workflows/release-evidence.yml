@@ -43,7 +43,7 @@ jobs:
           fi
           python -m scripts.release_evidence --tag="$RELEASE_TAG" --commit "$GITHUB_SHA" --output "$RUNNER_TEMP/evidence" -- "${assets[@]}"
           if [[ -n "${source_zip:-}" ]]; then cp "$source_zip" "$RUNNER_TEMP/evidence/"; fi
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-evidence-${{ github.event.release.id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evidence/
