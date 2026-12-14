@@ -36,7 +36,9 @@ def test_real_offline_renderers_and_error_feedback():
                 ),
             )
             page.goto(preview.url + "/renderer.html")
-            page.wait_for_function('typeof window.renderFoundry === "function"')
+            # The module registers at page load. wait_for_function uses eval,
+            # which the local renderer deliberately forbids.
+            assert page.evaluate('() => typeof window.renderFoundry === "function"')
             specs = [
                 {
                     "kind": "mermaid",
