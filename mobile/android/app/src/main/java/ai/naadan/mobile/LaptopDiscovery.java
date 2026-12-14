@@ -62,6 +62,7 @@ public final class LaptopDiscovery {
     }
 
     public static Found find(Context context, PairingStore.Pairing paired, boolean extended, BooleanSupplier allowed) throws IOException {
+        if (!LocalNetworkAccess.allowed(context)) return null;
         try {
             URI old = new URI(paired.url);
             if (old.getHost().startsWith("127.")) throw new IOException("USB testing addresses need a new Wi-Fi connection code from your laptop.");
@@ -91,6 +92,7 @@ public final class LaptopDiscovery {
                     PairingStore.Pairing candidate;
                     try { candidate = new PairingStore.Pairing("https://" + host + ":" + old.getPort(), paired.token, paired.fingerprint); }
                     catch (IOException invalid) { return null; }
+                    if (!allowed.getAsBoolean() || !LocalNetworkAccess.allowed(context)) return null;
                     try (BridgeClient client = new BridgeClient(candidate, activeWifi, 500, 700)) {
                         active.add(client);
                         try {
