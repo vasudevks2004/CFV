@@ -164,6 +164,16 @@ def static_check(folder: Path) -> dict:
 
 
 class SafeHandler(SimpleHTTPRequestHandler):
+    # Platform associations can mislabel modules as plain text. Serve the
+    # standard web media types without relaxing the browser's nosniff policy.
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".html": "text/html",
+        ".css": "text/css",
+        ".js": "text/javascript",
+        ".mjs": "text/javascript",
+    }
+
     def __init__(
         self,
         request: socket.socket,
