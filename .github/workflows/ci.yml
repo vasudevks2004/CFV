@@ -221,18 +221,10 @@ jobs:
           profile: pixel_2
           working-directory: mobile/android
           disable-animations: true
+          # The action checks each line in a separate sh process. Use one Bash
+          # invocation so strict mode covers both runs and their report copies.
           script: |
-            set -euo pipefail
-            adb shell settings put system font_scale 1.0
-            adb shell cmd uimode night no
-            bash ./gradlew -PciAndroidTest=true :app:connectedDebugAndroidTest --no-daemon --console=plain --warning-mode=fail
-            mkdir -p app/build/reports/quality/day
-            cp -R app/build/outputs/androidTest-results/connected/. app/build/reports/quality/day/
-            adb shell settings put system font_scale 2.0
-            adb shell cmd uimode night yes
-            bash ./gradlew -PciAndroidTest=true :app:connectedDebugAndroidTest --rerun-tasks --no-daemon --console=plain --warning-mode=fail
-            mkdir -p app/build/reports/quality/night-large-font
-            cp -R app/build/outputs/androidTest-results/connected/. app/build/reports/quality/night-large-font/
+            bash ./ci-device-tests.sh
       - name: Publish instrumented reports
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
