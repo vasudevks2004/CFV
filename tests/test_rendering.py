@@ -1,5 +1,7 @@
 import json
+import mimetypes
 
+import httpx
 import pytest
 from jsonschema import Draft202012Validator, ValidationError
 from playwright.sync_api import sync_playwright
@@ -7,6 +9,26 @@ from playwright.sync_api import sync_playwright
 from local_foundry.diagrams import CHART_SCHEMA
 from local_foundry.theme import ASSETS
 from local_foundry.webcheck import Preview
+
+
+def test_preview_uses_web_media_types_despite_incorrect_file_associations(tmp_path, monkeypatch):
+    types = {"html": "text/html", "css": "text/css", "js": "text/javascript", "mjs": "text/javascript"}
+    mimetypes.guess_type("index.html")  # Load the platform registry before overriding it.
+    for extension in types:
+        monkeypatch.setitem(mimetypes.types_map, "." + extension, "text/plain")
+        (tmp_path / f"sample.{extension}").write_bytes(b"")
+    preview = Preview(tmp_path)
+    try:
+        with httpx.Client(trust_env=False) as client:
+            for extension, media_type in types.items():
+                response = client.get(f"{preview.url}/sample.{extension}")
+                assert response.status_code == 200
+                assert response.headers["content-type"] == media_type
+                assert response.headers["x-content-type-options"] == "nosniff"
+                policy = response.headers["content-security-policy"]
+                assert "script-src 'self'" in policy and "'unsafe-eval'" not in policy
+    finally:
+        preview.close()
 
 
 def test_real_offline_renderers_and_error_feedback():
@@ -27,6 +49,10 @@ def test_real_offline_renderers_and_error_feedback():
             context.route("**/*", route)
             page = context.new_page()
             outcomes = []
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)[:240]))
+            page.on("requestfailed", lambda req: errors.append((req.url, req.failure)))
+            page.on("console", lambda msg: errors.append(msg.text[:240]) if msg.type == "error" else None)
             page.on(
                 "console",
                 lambda message: (
@@ -35,10 +61,11 @@ def test_real_offline_renderers_and_error_feedback():
                     else None
                 ),
             )
-            page.goto(preview.url + "/renderer.html")
+            response = page.goto(preview.url + "/renderer.html")
+            assert response is not None and response.ok, errors[:4]
             # The module registers at page load. wait_for_function uses eval,
             # which the local renderer deliberately forbids.
-            assert page.evaluate('() => typeof window.renderFoundry === "function"')
+            assert page.evaluate('() => typeof window.renderFoundry === "function"'), errors[:4]
             specs = [
                 {
                     "kind": "mermaid",
