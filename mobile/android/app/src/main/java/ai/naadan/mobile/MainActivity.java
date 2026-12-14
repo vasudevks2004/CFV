@@ -49,6 +49,15 @@ public final class MainActivity extends Activity {
         session.lifecycle.newIntent(intent);
     }
 
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != LocalNetworkAccess.REQUEST) return;
+        session.lifecycle.networkPermissionChanged();
+        if (grantResults.length > 0 && !LocalNetworkAccess.allowed(this))
+            LocalNetworkAccess.offerSettings(this);
+    }
+
     static String phoneStatus(
             Context context,
             boolean paired,

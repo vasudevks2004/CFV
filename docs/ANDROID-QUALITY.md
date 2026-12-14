@@ -2,7 +2,7 @@
 
 ## Screen and storage ownership
 
-`MainActivity` is a 73-line lifecycle shell. `MobileSession` owns its collaborators
+`MainActivity` is a lifecycle shell. `MobileSession` owns its collaborators
 for one activity instance, and `MobileState` holds presentation state. Chat,
 transcript rendering, request transport, history, outbox, connection/pairing,
 preferences, navigation and Work-result presentation have separate owners.
@@ -30,15 +30,19 @@ version and SDK Build Tools 36.0.0. See the
 file operations. Raising a minimum SDK would unnecessarily remove supported
 phones; it is not a substitute for targeting a current platform.
 
-`targetSdk = 36` remains deliberate. As of this phase, Google Play requires API
-36 for normal phone-app updates. Targeting API 37 would newly block LAN traffic
-until a local-network permission or system-mediated picker flow is implemented.
-This companion uses direct pinned HTTPS and private-address discovery, so that
-change needs its own permission and denial/revocation design. This phase adds no
-new network permission or verification fallback. Android explicitly says not to
-request `ACCESS_LOCAL_NETWORK` while targeting API 36 or lower. Sources:
-[Play target requirements](https://developer.android.com/google/play/requirements/target-sdk),
-[Android local-network permission](https://developer.android.com/privacy-and-security/local-network-permission).
+`targetSdk = 37` enables Android 17 local network protections. On Android 17
+and later, **Connect → Allow local network access** requests
+[`ACCESS_LOCAL_NETWORK`](https://developer.android.com/privacy-and-security/local-network-permission).
+The app checks the current grant before using the saved connection or discovering a
+laptop. Earlier versions of Android skip this permission. Background refreshes
+never request access.
+
+Denial or revocation leaves encrypted pairing, cached conversations and drafts in
+place. Granting access allows the app to check the saved laptop again. Pasted codes
+and pending messages still require an explicit action. A grant does not establish
+trust in a laptop. The HTTPS client still requires the saved certificate pin and
+credential. If Android stops showing its prompt, use **Open app settings** to
+review Permissions and return to the app.
 
 ## Release optimization and signing
 
