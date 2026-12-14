@@ -3,9 +3,27 @@
 **12 December 2026 · Windows desktop, phone bridge and Android companion**
 
 Windows statement coverage rose **5.71 percentage points**. The suite left
-**204 fewer statements untested** even as the application grew. The biggest
-remaining verification gap is hosted CI. Local checks passed on the final
-source, but no hosted result is available for that revision.
+**204 fewer statements untested** even as the application grew. The scorecard
+records the original local measurements. Later hosted results follow separately.
+
+## GitHub checks on 14 December 2026
+
+All 41 jobs across the six phase branches passed after fixes to the Linux test
+libraries, Windows preview file types and Android build. The Windows tray test
+timed out once on Phase 4. It passed ten local repetitions and the
+[Phase 4 retry](https://github.com/vasudevks2004/CFV/actions/runs/49290980596)
+at the same commit. The timeout may be intermittent.
+
+| Combined phase commit `5b0ff9d` | Hosted result |
+| --- | --- |
+| [Windows](https://github.com/vasudevks2004/CFV/actions/runs/49290999086/job/151658116330) | 967 passed, no skips, 86.52% statement coverage |
+| [Ubuntu](https://github.com/vasudevks2004/CFV/actions/runs/49290999086/job/151658116500) | 696 passed, 39 skipped, 28 README links checked |
+| [Headless Ubuntu and macOS, Android build and emulator](https://github.com/vasudevks2004/CFV/actions/runs/49290999086) | 160 passed and 7 skipped per headless job. Android lint, JVM tests, optimized build and both device modes passed. |
+| [Dependency audit](https://github.com/vasudevks2004/CFV/actions/runs/49290999135) and [CodeQL](https://github.com/vasudevks2004/CFV/actions/runs/49290999009) | Both workflows passed. |
+
+An isolated Android 17 emulator also exercised local network permission denial,
+grant and revocation. Physical phone pairing and the release publication event
+remain outside these measurements.
 
 ## Before and after
 
@@ -192,9 +210,9 @@ try {
 } finally { Pop-Location }
 ```
 
-Hosted CI, macOS, CodeQL analysis and production of checksums and a CycloneDX
-SBOM by a real release event remain unverified. A physical phone and a signed
-production installation were outside these measurements.
+The original local comparison excluded hosted CI, macOS, CodeQL analysis,
+release publication, physical phones and signed production installations.
+See [the later hosted checks](#github-checks-on-14-december-2026) for subsequent results.
 
 ## Documentation
 
