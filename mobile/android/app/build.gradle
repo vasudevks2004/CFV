@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = 'ai.naadan.mobile'
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 7
         versionName = '1.4.0'
         testInstrumentationRunner = ciAndroidTest

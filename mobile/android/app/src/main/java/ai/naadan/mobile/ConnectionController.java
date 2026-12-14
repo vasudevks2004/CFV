@@ -11,6 +11,7 @@ final class ConnectionController extends MobileComponent {
     }
 
     void checkConnection(boolean report) {
+        if (!LocalNetworkAccess.allowed(activity)) return;
         if (session.client == null) {
             if (report) session.connection.showConnect(null);
             return;
@@ -25,7 +26,8 @@ final class ConnectionController extends MobileComponent {
                         JSONObject info = current.request("GET", "/v1/status", null);
                         session.ui(
                                 () -> {
-                                    if (current != session.client) return;
+                                    if (current != session.client || !LocalNetworkAccess.allowed(activity))
+                                        return;
                                     modelState.checkingConnection = false;
                                     session.connectivity.setStatus(
                                             session.connectivity.runtimeStatus(info), true);
@@ -38,7 +40,8 @@ final class ConnectionController extends MobileComponent {
                     } catch (IOException error) {
                         session.ui(
                                 () -> {
-                                    if (current != session.client) return;
+                                    if (current != session.client || !LocalNetworkAccess.allowed(activity))
+                                        return;
                                     modelState.checkingConnection = false;
                                     session.connectivity.setStatus(UiErrors.message(activity, error), false);
                                     if (report) session.widgets.notice(UiErrors.message(activity, error));
@@ -49,9 +52,12 @@ final class ConnectionController extends MobileComponent {
                 });
     }
 
+    private boolean discoveryAllowed() {
+        return modelState.visible && !modelState.destroyed && LocalNetworkAccess.allowed(activity);
+    }
+
     void findLaptop(boolean extended) {
-        if (session.pairing == null || modelState.searching || !modelState.visible || modelState.destroyed)
-            return;
+        if (session.pairing == null || modelState.searching || !discoveryAllowed()) return;
         if (!extended && System.currentTimeMillis() < modelState.nextAutoSearch) return;
         modelState.nextAutoSearch = System.currentTimeMillis() + 60000;
         modelState.searching = true;
@@ -62,16 +68,12 @@ final class ConnectionController extends MobileComponent {
                 () -> {
                     try {
                         LaptopDiscovery.Found found =
-                                LaptopDiscovery.find(
-                                        activity,
-                                        previous,
-                                        extended,
-                                        () -> modelState.visible && !modelState.destroyed);
-                        if (found == null) {
+                                LaptopDiscovery.find(activity, previous, extended, this::discoveryAllowed);
+                        if (found == null || !discoveryAllowed()) {
                             session.ui(
                                     () -> {
                                         modelState.searching = false;
-                                        if (session.pairing != previous) return;
+                                        if (session.pairing != previous || !discoveryAllowed()) return;
                                         session.connectivity.setStatus(
                                                 activity.getString(
                                                         R.string
@@ -89,7 +91,7 @@ final class ConnectionController extends MobileComponent {
                         session.ui(
                                 () -> {
                                     modelState.searching = false;
-                                    if (session.pairing != previous || !modelState.visible) {
+                                    if (session.pairing != previous || !discoveryAllowed()) {
                                         next.close();
                                         return;
                                     }
@@ -108,14 +110,13 @@ final class ConnectionController extends MobileComponent {
                                     session.connectivity.setStatus(
                                             session.connectivity.runtimeStatus(found.status), true);
                                     if (modelState.activeJob != null) session.actions.schedulePoll(0);
-                                    if ("connect".equals(modelState.page))
-                                        session.connection.showConnect(null);
+                                    session.connection.refreshAddress();
                                 });
                     } catch (IOException error) {
                         session.ui(
                                 () -> {
                                     modelState.searching = false;
-                                    if (session.pairing == previous) {
+                                    if (session.pairing == previous && discoveryAllowed()) {
                                         session.connectivity.setStatus(
                                                 UiErrors.message(activity, error), false);
                                         if (extended)

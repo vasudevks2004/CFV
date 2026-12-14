@@ -33,15 +33,8 @@ final class MobileLifecycle extends MobileComponent {
         }
         if (state != null) modelState.draft = state.getString("draft", modelState.draft);
         session.pairing = PairingStore.load(activity);
-        if (session.pairing != null) {
-            try {
-                session.client = new BridgeClient(session.pairing);
-                modelState.status = activity.getString(R.string.main_checking_laptop);
-            } catch (IOException error) {
-                modelState.status = UiErrors.message(activity, error);
-            }
-            modelState.model = PairingStore.cachedModel(activity);
-        }
+        if (session.pairing != null) modelState.model = PairingStore.cachedModel(activity);
+        syncNetworkAccess();
         modelState.pendingSubmission = PairingStore.loadPendingRequest(activity);
         modelState.activeJob = AppPreferences.from(activity).activeJob();
         modelState.conversationId = AppPreferences.from(activity).conversation();
@@ -147,8 +140,45 @@ final class MobileLifecycle extends MobileComponent {
         session.shell.content.addView(session.sites.show(), new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void syncNetworkAccess() {
+        if (!LocalNetworkAccess.allowed(activity)) {
+            if (session.client != null) {
+                modelState.pollSerial++;
+                if (session.polling != null) session.polling.cancel(false);
+                session.client.close();
+                session.client = null;
+            }
+            modelState.laptopReachable = false;
+            modelState.checkingConnection = false;
+            modelState.searching = false;
+            modelState.status = activity.getString(R.string.lan_offline);
+        } else if (session.pairing != null && session.client == null) {
+            try {
+                session.client = new BridgeClient(session.pairing);
+                modelState.status = activity.getString(R.string.main_checking_laptop);
+            } catch (IOException error) {
+                modelState.status = UiErrors.message(activity, error);
+            }
+        }
+    }
+
+    void networkPermissionChanged() {
+        syncNetworkAccess();
+        session.connection.refreshPermission();
+        session.chat.updateControls();
+        if (!LocalNetworkAccess.allowed(activity)) {
+            session.widgets.notice(activity.getString(R.string.lan_offline));
+        } else if (modelState.visible && session.client != null) {
+            // Only refresh the saved laptop. A pasted code or pending message still needs a tap.
+            session.connectivity.checkConnection(false);
+        }
+    }
+
     void start() {
         modelState.visible = true;
+        syncNetworkAccess();
+        session.connection.refreshPermission();
+        session.chat.updateControls();
         if (session.client != null) {
             modelState.laptopReachable = false;
             session.connectivity.checkConnection(false);

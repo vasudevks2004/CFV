@@ -22,6 +22,17 @@ final class PairingPanel extends MobileComponent {
         super(session);
     }
 
+    private JSONObject verifyLaptop(BridgeClient candidate) throws IOException {
+        // Permission may have changed while the user reviewed a certificate change.
+        if (!LocalNetworkAccess.allowed(activity))
+            throw new IOException(activity.getString(R.string.lan_offline));
+        return candidate.request("GET", "/v1/status", null);
+    }
+
+    private boolean canPair(PairingStore.Pairing previous) {
+        return session.pairing == previous && LocalNetworkAccess.allowed(activity);
+    }
+
     EditText build(LinearLayout layout, String initialCode, android.widget.ScrollView scroll) {
         LinearLayout setup = session.widgets.vertical();
         if (session.pairing != null && initialCode == null) {
@@ -107,6 +118,12 @@ final class PairingPanel extends MobileComponent {
                         activity.getString(R.string.main_connect),
                         true,
                         view -> {
+                            if (!LocalNetworkAccess.allowed(activity)) {
+                                session.connection.refreshPermission();
+                                scroll.smoothScrollTo(0, 0);
+                                session.widgets.notice(activity.getString(R.string.lan_offline));
+                                return;
+                            }
                             if (modelState.submitting) {
                                 session.widgets.notice(
                                         activity.getString(
@@ -155,13 +172,10 @@ final class PairingPanel extends MobileComponent {
                                                 session.network.execute(
                                                         () -> {
                                                             try {
-                                                                JSONObject info =
-                                                                        next.request(
-                                                                                "GET", "/v1/status", null);
+                                                                JSONObject info = verifyLaptop(next);
                                                                 session.ui(
                                                                         () -> {
-                                                                            if (session.pairing
-                                                                                    != startedWith) {
+                                                                            if (!canPair(startedWith)) {
                                                                                 next.close();
                                                                                 view.setEnabled(true);
                                                                                 return;

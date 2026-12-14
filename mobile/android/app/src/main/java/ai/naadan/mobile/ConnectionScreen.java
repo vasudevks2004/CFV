@@ -16,6 +16,8 @@ import java.net.URI;
 /** ConnectionScreen responsibilities extracted from the existing activity. */
 final class ConnectionScreen extends MobileComponent {
     TextView connectionPageState, connectionPageDetail;
+    private LinearLayout permissionCard, networkActions;
+    private TextView addressDetails;
 
     ConnectionScreen(MobileSession session) {
         super(session);
@@ -67,12 +69,47 @@ final class ConnectionScreen extends MobileComponent {
         return UiErrors.message(activity, error);
     }
 
+    void refreshPermission() {
+        if (!"connect".equals(modelState.page) || permissionCard == null) return;
+        boolean allowed = LocalNetworkAccess.allowed(activity);
+        permissionCard.setVisibility(allowed ? View.GONE : View.VISIBLE);
+        if (networkActions != null) networkActions.setVisibility(allowed ? View.VISIBLE : View.GONE);
+        // Update the existing form in place. The pairing code must stay out of saved state.
+        session.chat.renderPhoneState();
+    }
+
+    private void addPermissionCard(LinearLayout layout) {
+        permissionCard = card();
+        permissionCard.addView(
+                session.widgets.text(activity.getString(R.string.lan_explanation), 14, session.widgets.ink));
+        session.widgets.gap(permissionCard, 12);
+        permissionCard.addView(
+                session.widgets.button(
+                        activity.getString(R.string.lan_allow),
+                        true,
+                        view -> LocalNetworkAccess.request(activity)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = session.widgets.dp(20);
+        layout.addView(permissionCard, params);
+    }
+
+    void refreshAddress() {
+        if (!"connect".equals(modelState.page) || addressDetails == null || session.pairing == null) return;
+        try {
+            addressDetails.setText(URI.create(session.pairing.url).getHost());
+        } catch (IllegalArgumentException error) {
+            addressDetails.setText(R.string.main_your_laptop);
+        }
+    }
+
     void showConnect(String initialCode) {
         if (session.sites != null) session.sites.hide();
         modelState.conversationLoadSerial++;
         modelState.page = "connect";
         session.connection.connectionPageState = null;
         session.connection.connectionPageDetail = null;
+        networkActions = null;
+        addressDetails = null;
         session.shell.content.removeAllViews();
         session.shell.updateNavigation();
         ScrollView scroll = new ScrollView(activity);
@@ -96,21 +133,17 @@ final class ConnectionScreen extends MobileComponent {
                         15,
                         session.widgets.muted));
         session.widgets.gap(layout, 22);
+        addPermissionCard(layout);
         if (session.pairing != null) {
             LinearLayout paired = session.connection.card();
-            String address;
-            try {
-                address = new URI(session.pairing.url).getHost();
-            } catch (Exception error) {
-                address = activity.getString(R.string.main_your_laptop);
-            }
             TextView saved =
                     session.widgets.text(
                             activity.getString(R.string.main_saved_laptop), 16, session.widgets.ink);
             saved.setTypeface(null, Typeface.BOLD);
             paired.addView(saved);
             session.widgets.gap(paired, 6);
-            TextView addressDetails = session.widgets.text(address, 13, session.widgets.muted);
+            addressDetails = session.widgets.text("", 13, session.widgets.muted);
+            refreshAddress();
             addressDetails.setVisibility(View.GONE);
             paired.addView(
                     session.widgets.quietButton(
@@ -140,22 +173,23 @@ final class ConnectionScreen extends MobileComponent {
             session.widgets.gap(paired, 10);
             session.connection.connectionPageDetail = session.widgets.text("", 12, session.widgets.muted);
             paired.addView(session.connection.connectionPageDetail);
-            session.chat.renderPhoneState();
-            paired.addView(
+            networkActions = session.widgets.vertical();
+            networkActions.addView(
                     session.widgets.button(
                             activity.getString(R.string.main_check_connection),
                             false,
                             view -> session.connectivity.checkConnection(true)));
-            paired.addView(
+            networkActions.addView(
                     session.widgets.button(
                             activity.getString(R.string.main_find_laptop_on_wi_fi),
                             false,
                             view -> session.connectivity.findLaptop(true)));
-            paired.addView(
+            networkActions.addView(
                     session.widgets.text(
                             activity.getString(R.string.main_finds_your_saved_laptop_on_the_current),
                             12,
                             session.widgets.muted));
+            paired.addView(networkActions);
             paired.addView(
                     session.widgets.quietButton(
                             activity.getString(R.string.main_forget_this_laptop),
@@ -217,6 +251,7 @@ final class ConnectionScreen extends MobileComponent {
             layout.addView(paired);
             session.widgets.gap(layout, 20);
         }
+        refreshPermission();
         EditText code = session.pairingPanel.build(layout, initialCode, scroll);
         session.widgets.gap(layout, 28);
         TextView widgetTitle =
