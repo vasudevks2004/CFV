@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_explanation">Allow local network access to find and connect to your laptop over Wi-Fi. You can still read saved chats and edit drafts offline.</string>
+    <string name="lan_allow">Allow local network access</string>
+    <string name="lan_offline">Offline · Local network access is off</string>
+    <string name="lan_settings_help">To connect, open Android app settings and allow local network access under Permissions. Your saved laptop and drafts are still here.</string>
+    <string name="lan_settings">Open app settings</string>
+    <string name="lan_stay_offline">Stay offline</string>
+</resources>

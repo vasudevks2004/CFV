@@ -75,6 +75,10 @@ public final class MainActivity extends Activity {
     private long conversationLoadSerial;
     private PairingStore.Pairing pairing;
     private BridgeClient client;
+    private boolean lanAllowed;
+    private View lanPrompt, lanActions;
+    private TextView savedAddress;
+    private Button connectButton;
     private FrameLayout content;
     private TextView headerTitle, chatStatus, connectionPageState, connectionPageDetail;
     private ImageView brandLogo;
@@ -120,10 +124,10 @@ public final class MainActivity extends Activity {
         } catch (IOException error) { savingProblem = true; status = error.getMessage(); }
         if (state != null) draft = state.getString("draft", draft);
         pairing = PairingStore.load(this);
+        lanAllowed = LocalNetworkAccess.allowed(this);
         if (pairing != null) {
-            try { client = new BridgeClient(pairing); status = "Checking laptop…"; }
-            catch (IOException error) { status = error.getMessage(); }
             model = PairingStore.cachedModel(this);
+            if (lanAllowed) openSavedConnection();
         }
         pendingSubmission = PairingStore.loadPendingRequest(this);
         activeJob = getSharedPreferences("naadan_ui", MODE_PRIVATE).getString("job", null);
@@ -168,8 +172,62 @@ public final class MainActivity extends Activity {
         content.addView(sites.show(), new FrameLayout.LayoutParams(-1, -1));
     }
 
+    private void openSavedConnection() {
+        if (pairing == null || client != null || !LocalNetworkAccess.allowed(this)) return;
+        try {
+            client = new BridgeClient(pairing);
+            status = "Checking laptop…";
+        } catch (IOException error) { status = error.getMessage(); }
+    }
+
+    // Permission changes affect the transport only. Keep the current editor, cached
+    // messages, drafts and unconfirmed requests. Never submit on a permission grant.
+    private void refreshLanAccess() {
+        boolean granted = LocalNetworkAccess.allowed(this);
+        if (destroyed || granted == lanAllowed) return;
+        lanAllowed = granted;
+        if (!granted) {
+            pollSerial++;
+            if (polling != null) polling.cancel(false);
+            if (client != null) client.close();
+            client = null;
+            laptopReachable = checkingConnection = searching = false;
+            status = getString(R.string.lan_offline);
+        } else {
+            openSavedConnection();
+            if (visible && client != null) {
+                checkConnection(false);
+                if (activeJob != null) schedulePoll(0);
+                if (sites != null) sites.resume();
+            }
+        }
+        updateLanControls();
+        updateControls();
+        renderPhoneState();
+    }
+
+    private void updateLanControls() {
+        if (lanPrompt != null) lanPrompt.setVisibility(lanAllowed ? View.GONE : View.VISIBLE);
+        if (lanActions != null) lanActions.setVisibility(lanAllowed ? View.VISIBLE : View.GONE);
+        if (connectButton != null) connectButton.setEnabled(lanAllowed);
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != LocalNetworkAccess.REQUEST) return;
+        refreshLanAccess();
+        if (results.length > 0 && !LocalNetworkAccess.allowed(this)) LocalNetworkAccess.offerSettings(this);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshLanAccess();
+    }
+
     @Override protected void onStart() {
-        super.onStart(); visible = true;
+        super.onStart();
+        refreshLanAccess();
+        visible = true;
         if (client != null) { laptopReachable = false; checkConnection(false); }
         heartbeat = network.scheduleWithFixedDelay(() -> ui(() -> {
             if (visible && client != null && activeJob == null) checkConnection(false);
@@ -248,6 +306,9 @@ public final class MainActivity extends Activity {
     }
     private void updateNavigation() {
         if (headerTitle == null) return;
+        lanPrompt = lanActions = null;
+        connectButton = null;
+        savedAddress = null;
         boolean chat = "chat".equals(page);
         headerTitle.setText(chat ? "naadan.ai" : "history".equals(page) ? "Chat history" : "sites".equals(page) ? "Sites" : "Connect laptop");
         backButton.setVisibility(chat ? View.GONE : View.VISIBLE);
@@ -383,10 +444,11 @@ public final class MainActivity extends Activity {
 
     private void renderPhoneState() {
         if ("connect".equals(page) && connectionPageState != null) {
-            connectionPageState.setText(phoneStatus(pairing != null, laptopReachable, engineReady, false,
-                    checkingConnection, searching, working, savingProblem));
+            String label = phoneStatus(pairing != null, laptopReachable, engineReady, false,
+                    checkingConnection, searching, working, savingProblem);
+            connectionPageState.setText(lanAllowed || savingProblem ? label : getString(R.string.lan_offline));
             if (connectionPageDetail != null) {
-                boolean showHelp = !laptopReachable && !checkingConnection && !searching;
+                boolean showHelp = lanAllowed && !laptopReachable && !checkingConnection && !searching;
                 connectionPageDetail.setVisibility(showHelp ? View.VISIBLE : View.GONE);
                 if (showHelp) connectionPageDetail.setText(connectionAdvice(new IOException(status)));
             }
@@ -396,6 +458,7 @@ public final class MainActivity extends Activity {
         String label = phoneStatus(pairing != null, laptopReachable, engineReady, cached, checkingConnection,
                 searching, working, savingProblem);
         if (sites != null && sites.isBusy() && !working && laptopReachable && engineReady && !savingProblem) label = sites.activeLabel();
+        if (!lanAllowed && !savingProblem) label = getString(R.string.lan_offline);
         boolean refresh = cached && laptopReachable && engineReady && !working && conversationId > 0;
         if (refresh) label += " · Refresh";
         boolean action = refresh || pairing == null || !laptopReachable || !engineReady;
@@ -1124,20 +1187,30 @@ public final class MainActivity extends Activity {
         LinearLayout layout = vertical(); layout.setPadding(dp(20), dp(18), dp(20), dp(24)); scroll.addView(layout);
         TextView title = text("Connect your laptop", 28, ink); title.setTypeface(null, Typeface.BOLD); layout.addView(title); gap(layout, 10);
         layout.addView(text("Your phone, powered by the local AI on your laptop.", 15, muted)); gap(layout, 22);
+        LinearLayout permission = card();
+        permission.addView(text(getString(R.string.lan_explanation), 14, ink));
+        gap(permission, 12);
+        permission.addView(button(getString(R.string.lan_allow), true, view -> LocalNetworkAccess.request(this)));
+        lanPrompt = permission;
+        layout.addView(permission);
         if (pairing != null) {
             LinearLayout paired = card();
             String address; try { address = new URI(pairing.url).getHost(); } catch (Exception error) { address = "your laptop"; }
             TextView saved = text("Saved laptop", 16, ink); saved.setTypeface(null, Typeface.BOLD); paired.addView(saved); gap(paired, 6);
             TextView addressDetails = text(address, 13, muted); addressDetails.setVisibility(View.GONE);
             paired.addView(quietButton("Connection details", view -> addressDetails.setVisibility(addressDetails.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE)));
+            savedAddress = addressDetails;
             paired.addView(addressDetails); gap(paired, 8);
             connectionPageState = text(phoneStatus(true, laptopReachable, engineReady, false, checkingConnection,
                     searching, working, savingProblem), 13, muted);
             paired.addView(connectionPageState); gap(paired, 10);
             connectionPageDetail = text("", 12, muted); paired.addView(connectionPageDetail); renderPhoneState();
-            paired.addView(button("Check connection", false, view -> checkConnection(true)));
-            paired.addView(button("Find laptop on Wi-Fi", false, view -> findLaptop(true)));
-            paired.addView(text("Finds your saved laptop on the current Wi-Fi and verifies its existing identity. No messages are sent automatically.", 12, muted));
+            LinearLayout actions = vertical();
+            actions.addView(button("Check connection", false, view -> checkConnection(true)));
+            actions.addView(button("Find laptop on Wi-Fi", false, view -> findLaptop(true)));
+            actions.addView(text("Finds your saved laptop on the current Wi-Fi and verifies its existing identity. No messages are sent automatically.", 12, muted));
+            lanActions = actions;
+            paired.addView(actions);
             paired.addView(quietButton("Forget this laptop", view -> {
                 if (working || sites != null && sites.isBusy()) { notice("Finish or stop current Chat, Work and Sites tasks before forgetting this laptop."); return; }
                 new AlertDialog.Builder(this).setTitle("Forget this laptop?").setMessage("This removes its phone cache, drafts and queued messages. Your saved chats stay on the laptop.")
@@ -1177,6 +1250,7 @@ public final class MainActivity extends Activity {
         })); gap(setup, 6);
         TextView resultLabel = text("Only use a code from your own laptop.", 12, muted);
         Button connect = button("Connect", true, view -> {
+            if (!LocalNetworkAccess.allowed(this)) { refreshLanAccess(); return; }
             if (submitting) { notice("Wait for this delivery attempt to finish before updating the connection. Your pending message is kept."); return; }
             try {
                 PairingStore.Pairing candidate = PairingStore.parse(code.getText().toString()); BridgeClient next = new BridgeClient(candidate);
@@ -1196,8 +1270,15 @@ public final class MainActivity extends Activity {
                     next.close(); view.setEnabled(true); resultLabel.setText(R.string.connection_sites_busy); return;
                 }
                 Runnable connectNow = () -> network.execute(() -> {
+                    if (!LocalNetworkAccess.allowed(this)) {
+                        next.close();
+                        ui(() -> { refreshLanAccess(); view.setEnabled(lanAllowed); });
+                        return;
+                    }
                     try { JSONObject info = next.request("GET", "/v1/status", null); ui(() -> {
-                        if (pairing != startedWith) { next.close(); view.setEnabled(true); return; }
+                        if (pairing != startedWith || !LocalNetworkAccess.allowed(this)) {
+                            next.close(); refreshLanAccess(); view.setEnabled(lanAllowed); return;
+                        }
                         try { PairingStore.save(this, candidate); }
                         catch (IOException error) { next.close(); view.setEnabled(true); resultLabel.setText(error.getMessage()); return; }
                         if (changedLaptop && sites != null) sites.close();
@@ -1215,7 +1296,7 @@ public final class MainActivity extends Activity {
                         setStatus(runtimeStatus(info), true); showChat(); loadDefaultPreferences();
                         if (credentialRefresh && activeJob != null) schedulePoll(0);
                     }); } catch (IOException error) { next.close(); ui(() -> {
-                        view.setEnabled(true); ((Button) view).setText(R.string.try_again); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
+                        view.setEnabled(lanAllowed); ((Button) view).setText(R.string.try_again); resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink);
                         scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, setup.getTop() + resultLabel.getTop() - dp(200))));
                     }); }
                 });
@@ -1226,6 +1307,8 @@ public final class MainActivity extends Activity {
                 else connectNow.run();
             } catch (IOException error) { resultLabel.setText(connectionAdvice(error)); resultLabel.setTextColor(ink); }
         }); setup.addView(connect, new LinearLayout.LayoutParams(-1, dp(48))); gap(setup, 12); setup.addView(resultLabel); gap(layout, 28);
+        connectButton = connect;
+        updateLanControls();
         TextView widgetTitle = text("Add to your home screen", 20, ink); widgetTitle.setTypeface(null, Typeface.BOLD); layout.addView(widgetTitle); gap(layout, 8);
         layout.addView(text("Start a chat or open your workspace with a widget. Your private messages stay inside the app.", 13, muted)); gap(layout, 14);
         layout.addView(button("Add workspace widget", false, view -> {
@@ -1243,7 +1326,8 @@ public final class MainActivity extends Activity {
     }
 
     private void checkConnection(boolean report) {
-        if (client == null) { if (report) showConnect(null); return; }
+        if (!LocalNetworkAccess.allowed(this)) { refreshLanAccess(); return; }
+        if (client == null) { if (report) notice(status); return; }
         if (checkingConnection || searching) return;
         checkingConnection = true; renderPhoneState();
         BridgeClient current = client;
@@ -1264,14 +1348,23 @@ public final class MainActivity extends Activity {
     }
 
     private void findLaptop(boolean extended) {
-        if (pairing == null || searching || !visible || destroyed) return;
+        if (pairing == null || searching || !visible || destroyed || !LocalNetworkAccess.allowed(this)) return;
         if (!extended && System.currentTimeMillis() < nextAutoSearch) return;
         nextAutoSearch = System.currentTimeMillis() + 60000;
         searching = true; setStatus("Finding your trusted laptop on Wi-Fi…", false);
         PairingStore.Pairing previous = pairing;
         network.execute(() -> {
             try {
-                LaptopDiscovery.Found found = LaptopDiscovery.find(this, previous, extended, () -> visible && !destroyed);
+                if (!LocalNetworkAccess.allowed(this)) {
+                    ui(() -> { searching = false; refreshLanAccess(); });
+                    return;
+                }
+                LaptopDiscovery.Found found = LaptopDiscovery.find(this, previous, extended,
+                        () -> visible && !destroyed && LocalNetworkAccess.allowed(this));
+                if (!LocalNetworkAccess.allowed(this)) {
+                    ui(() -> { searching = false; refreshLanAccess(); });
+                    return;
+                }
                 if (found == null) { ui(() -> {
                     searching = false;
                     if (pairing != previous) return;
@@ -1281,13 +1374,13 @@ public final class MainActivity extends Activity {
                 BridgeClient next = new BridgeClient(found.pairing, found.network, 4000, 8000);
                 ui(() -> {
                     searching = false;
-                    if (pairing != previous || !visible) { next.close(); return; }
+                    if (pairing != previous || !visible || !LocalNetworkAccess.allowed(this)) { next.close(); return; }
                     try { PairingStore.save(this, found.pairing); }
                     catch (IOException error) { next.close(); setStatus(error.getMessage(), false); return; }
                     if (client != null) client.close(); pairing = found.pairing; client = next; checkingConnection = false;
                     setStatus(runtimeStatus(found.status), true);
                     if (activeJob != null) schedulePoll(0);
-                    if ("connect".equals(page)) showConnect(null);
+                    if (savedAddress != null) savedAddress.setText(URI.create(pairing.url).getHost());
                 });
             } catch (IOException error) { ui(() -> { searching = false; if (pairing == previous) { setStatus(error.getMessage(), false); if (extended) notice(error.getMessage()); } }); }
         });

@@ -2,11 +2,11 @@ plugins { id 'com.android.application' }
 
 android {
     namespace = 'ai.naadan.mobile'
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = 'ai.naadan.mobile'
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 7
         versionName = '1.4.0'
         testInstrumentationRunner = 'ai.naadan.mobile.MobileReviewInstrumentation'

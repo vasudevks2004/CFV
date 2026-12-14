@@ -77,7 +77,9 @@ If Windows checks pass but the phone still cannot connect, check that the laptop
 
 ## Build and verification
 
-The app targets Android API 36 with minimum API 26 (Android 8). It uses native Android views and AppWidgetProvider/RemoteViews rather than a web shortcut. An iPhone/WidgetKit package is not included in this Windows build.
+The app targets Android API 37 with minimum API 26 (Android 8). It uses native Android views and AppWidgetProvider/RemoteViews. An iPhone/WidgetKit package is not included in this Windows build.
+
+On Android 17 and later, go to **Connect → Allow local network access** to reach your laptop. If access is off, you can read cached chats and edit drafts offline. Your pairing stays saved. If the prompt no longer appears, use **Open app settings** to change the permission.
 
 ```powershell
 pwsh -File scripts/build-mobile.ps1 -JavaHome 'C:\Program Files\Java\jdk-24'
