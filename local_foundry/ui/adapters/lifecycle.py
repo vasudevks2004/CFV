@@ -22,6 +22,11 @@ def closeEvent(window: MainWindow, event: QCloseEvent) -> None:
     sites_saved = window.save_sites_drafts()
     if _hide_to_tray(window, event):
         return
+    if not window._discard_unsaved and not window.assistants.flush():
+        window.statusBar().showMessage("Assistants has unsaved work. Check free space before quitting.")
+        window.recovery_quit_button.show()
+        event.ignore()
+        return
     if _protect_work(window, event, draft_saved, sites_saved) or _protect_tasks(window, event):
         return
     try:
@@ -109,6 +114,7 @@ def _protect_tasks(window: MainWindow, event: QCloseEvent) -> bool:
 
 def _shutdown(window: MainWindow) -> None:
     window.closing = True
+    window.assistants.stop()
     window.activation_timer.stop()
     window._readiness_cancel.stop()
     for timer in (

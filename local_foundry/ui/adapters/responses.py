@@ -44,6 +44,7 @@ def job_failed(window: MainWindow, error: str) -> None:
     window._draft_loading = False
     if window._restore_in_progress:
         window._restore_in_progress = False
+        window.assistants.reload()
         window.restart_recipes()
         QTimer.singleShot(100, window.restore_phone_access)
 

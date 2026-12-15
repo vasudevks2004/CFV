@@ -95,6 +95,7 @@ class SidebarView(QFrame):
             ("Plugins", "plug"),
             ("Settings", "settings"),
             ("Sites", "folder-code"),
+            ("Assistants", "sparkles"),
         ]
         for name, _ in names:
             item = QListWidgetItem(name)
@@ -104,7 +105,7 @@ class SidebarView(QFrame):
         self.nav.itemClicked.connect(lambda item: self.navigate_requested.emit(self.nav.row(item)))
         for index in range(2, 7):
             self.nav.item(index).setHidden(True)
-        self.nav.setFixedHeight(116)
+        self.nav.setFixedHeight(152)
         side.addWidget(self.nav)
         tools_menu = QMenu(self)
         for index in range(2, 6):

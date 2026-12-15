@@ -37,15 +37,26 @@ def is_busy(window: MainWindow) -> bool:
     return False
 
 
-def start_job(window: MainWindow, operation: Callable, callback: Callable | None = None) -> bool:
+def start_job(
+    window: MainWindow,
+    operation: Callable,
+    callback: Callable | None = None,
+    *,
+    relay: JobRelay | None = None,
+) -> bool:
     if window.is_busy():
         return False
     try:
         with window.mobile.desktop_guard():
             window.worker = JobWorker(operation)
-            if window.active_message and window.conversation_id and window.live_response_id is None:
+            if (
+                relay is None
+                and window.active_message
+                and window.conversation_id
+                and window.live_response_id is None
+            ):
                 window.live_response_id = window.store.begin_response(window.conversation_id)
-            window._job_relay = JobRelay(window, callback)
+            window._job_relay = relay or JobRelay(window, callback)
             window.worker.task_event.connect(window._job_relay.task_event)
             window.worker.ask.connect(window._job_relay.ask)
             window.worker.done.connect(window._job_relay.done)

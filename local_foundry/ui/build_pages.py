@@ -12,6 +12,7 @@ from local_foundry.desktop_lifecycle import login_start_enabled
 from local_foundry.diagnostics import log_unexpected
 from local_foundry.plugins_ui import PluginPage
 from local_foundry.sites_ui import SitesPage
+from local_foundry.ui.adapters.assistants import Assistants
 from local_foundry.ui.views.chat import ChatPage
 from local_foundry.ui.views.header import HeaderView
 from local_foundry.ui.views.images import ImagesPage
@@ -108,8 +109,19 @@ def _create_pages(window: MainWindow) -> tuple[QWidget, ...]:
     window.plugins_page.context_ready.connect(window.attach_plugin_context)
     settings = _settings(window)
     window.sites_page = _sites(window)
+    window.assistants = Assistants(window)
     _connect_features(window, chat, workspace, images, memory, recipes)
-    return chat, workspace, images, memory, recipes, window.plugins_page, settings, window.sites_page
+    return (
+        chat,
+        workspace,
+        images,
+        memory,
+        recipes,
+        window.plugins_page,
+        settings,
+        window.sites_page,
+        window.assistants.page,
+    )
 
 
 def _connect_features(

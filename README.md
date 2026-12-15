@@ -25,6 +25,16 @@ The [daily-use guide](docs/DAILY-RELIABILITY.md) covers drafts, task recovery, b
 
 To contribute a fix, set up a development profile and run the checks for the affected component. [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md)
 
+## Assistants on Windows
+
+Open **Assistants** in the sidebar for a separate conversation with the local model selected in Chat. The two example buttons fill an empty draft. Press **Send** or Enter to submit. Use **Memory** on this page to add, edit or forget notes. Recent notes help with replies as context space allows. The model cannot save notes or run actions.
+
+Try “Remind me in 10 minutes to stretch” or “Remind me every Monday at 9am to plan my week”. English reminder commands work even when the model is offline. For precise dates, time zones and repeats, select **+ Reminder**. Schedules use the PC’s detected zone by default and keep the selected zone when you travel. **Edit** and **Cancel** appear on a card only after a successful save. Generated text alone never schedules anything.
+
+**Activity** shows upcoming, delivered and missed reminders. Keep the PC awake and naadan.ai running for on-time delivery. The app can run in the tray. It cannot wake a sleeping or powered-off PC. Windows may suppress pop-ups, so the saved Activity record is the reliable place to check. After a delay of more than a minute, Activity marks the reminder missed. Missed repeats are grouped into one entry and the schedule continues at the next future occurrence. Calendar repeats skip a nonexistent local time and run only once during a repeated hour.
+
+The Assistants conversation, draft, notes, schedules and Activity stay in the local database. SQLite backups include them. Restoring an older backup also rolls back delivery history and may reactivate a reminder. Ordinary Chat exports and phone chat history exclude Assistants.
+
 ## Sites
 
 Open **Sites** on the laptop, or choose **Sites** from the phone menu. Describe a website or a small browser tool, then create it and request changes within the same project. Saved versions have a preview, check results, ZIP export and reversible version restore. Creation, revisions and Chat/Work share one task slot. Existing chats remain separate.

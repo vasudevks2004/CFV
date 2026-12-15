@@ -49,7 +49,17 @@ def apply_theme(window: MainWindow) -> None:
         mode = "dark"
     window.setStyleSheet(stylesheet(mode, window.store.setting("accent")))
     for index, name in enumerate(
-        ["message-square", "folder-code", "image", "brain", "sparkles", "plug", "settings", "folder-code"]
+        [
+            "message-square",
+            "folder-code",
+            "image",
+            "brain",
+            "sparkles",
+            "plug",
+            "settings",
+            "folder-code",
+            "sparkles",
+        ]
     ):
         window.nav.item(index).setIcon(icon(name, TOKENS[mode]["muted"]))
     window.new_chat_button.setIcon(icon("message-square", TOKENS[mode]["text"]))
@@ -69,6 +79,8 @@ def navigate(window: MainWindow, index: int) -> None:
         index < CHAT_WORK_DESTINATION_COUNT and window.conversation_id is not None
     )
     window.sidebar_stack.setCurrentIndex(1 if index == SITES_NAVIGATION_INDEX else 0)
+    if window.pages.currentWidget() is window.assistants.page:
+        window.assistants.open()
     if index == SITES_NAVIGATION_INDEX:
         window.refresh_sites()
         if window.background_enabled:

@@ -58,7 +58,7 @@ def automatic_backup(window: MainWindow) -> None:
 
 
 def backup_chats(window: MainWindow) -> None:
-    if window.is_busy():
+    if window.is_busy() or not window.assistants.flush():
         return
     window.save_current_draft()
 
@@ -92,29 +92,36 @@ def export_chats(window: MainWindow) -> None:
 
 
 def restore_chats(window: MainWindow) -> None:
-    if window.is_busy():
+    if window.is_busy() or not window.assistants.flush():
         return
     filename, _ = QFileDialog.getOpenFileName(
         window, "Restore chats", str(window.config.home / "backups"), "SQLite backups (*.sqlite3 *.db)"
     )
-    if not filename:
+    if not filename or not _confirm_restore(window):
         return
-    if (
+    _restore_backup(window, filename)
+
+
+def _confirm_restore(window: MainWindow) -> bool:
+    return bool(
         QMessageBox.question(
             window,
             "Restore saved chats?",
             (
-                "Replace saved chats and settings with this backup? A safety "
-                "backup will preserve your current data."
+                "Replace chats, settings and Assistants data with this backup? This resets reminder "
+                "history to that point. A safety backup will preserve your current data."
             ),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
-        != QMessageBox.StandardButton.Yes
-    ):
-        return
+        == QMessageBox.StandardButton.Yes
+    )
+
+
+def _restore_backup(window: MainWindow, filename: str) -> None:
     window._draft_loading = True
     window._restore_in_progress = True
+    window.assistants.page.setEnabled(False)
 
     def restored(task: Task) -> str:
         task.transition(State.WORKING, "Validating and restoring saved chats")
@@ -132,11 +139,13 @@ def restore_chats(window: MainWindow) -> None:
         window.refresh_recipes()
         window._draft_loading = False
         window._restore_in_progress = False
+        window.assistants.reload()
         window.statusBar().showMessage("Chats restored. Previous data saved in " + path, 15000)
         QTimer.singleShot(100, window.restore_current_draft)
         QTimer.singleShot(150, window.restore_phone_access)
 
     if not window.start_job(restored, complete):
+        window.assistants.page.setEnabled(True)
         window._draft_loading = False
         window._restore_in_progress = False
 

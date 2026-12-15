@@ -49,6 +49,7 @@ def initialize_window(window: MainWindow) -> None:
     window.health = RuntimeHealth(window.config.ollama_url, window.config.home)
     _configure_timers(window)
     _start_views(window)
+    window.assistants.start()
     _schedule_initial_checks(window)
 
 

@@ -21,7 +21,7 @@ def window(qtbot, tmp_path, monkeypatch):
 
 
 def test_screens_and_themes(window):
-    assert window.pages.count() == 8
+    assert window.pages.count() == 9
     destinations = [
         ("Chat", 0),
         ("Work", 0),
@@ -31,6 +31,7 @@ def test_screens_and_themes(window):
         ("Plugins", 5),
         ("Settings", 6),
         ("Sites", 7),
+        ("Assistants", 8),
     ]
     assert window.nav.count() == len(destinations)
     for index, (title, page_index) in enumerate(destinations):

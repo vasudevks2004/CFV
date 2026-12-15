@@ -90,6 +90,7 @@ def install_tray(window: MainWindow) -> None:
     menu.addSeparator()
     menu.addAction("Quit naadan.ai", window.quit_application)
     window.tray.setContextMenu(menu)
+    window.tray.messageClicked.connect(window.show_from_tray)
     window.tray.activated.connect(
         lambda reason: (
             window.show_from_tray()
@@ -132,6 +133,7 @@ def quit_without_saving(window: MainWindow) -> None:
     ):
         return
     values = [window.composer.toPlainText()]
+    values.extend(window.assistants.unsaved())
     if window._unsaved_response:
         values.append(window._unsaved_response[1])
     QApplication.clipboard().setText("\n\n".join(value for value in values if value))

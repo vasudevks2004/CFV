@@ -93,6 +93,7 @@ def refresh_restart_state(window: MainWindow) -> None:
         return
     if (
         not window.save_current_draft()
+        or not window.assistants.flush()
         or not window.save_sites_drafts()
         or not window.retry_unsaved_response()
     ):

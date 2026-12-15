@@ -47,6 +47,8 @@ def restore_current_draft(window: MainWindow) -> None:
     saved = window.store.load_draft("desktop")
     if not saved:
         return
+    # A queued restore may finish after the user has already opened Assistants.
+    assistants_open = window.pages.currentWidget() is window.assistants.page
     window._draft_loading = True
     conversation = saved.get("conversation_id")
     found = False
@@ -68,6 +70,8 @@ def restore_current_draft(window: MainWindow) -> None:
     window.composer.setPlainText(saved["text"])
     window.draft_timer.stop()
     window._draft_loading = False
+    if assistants_open:
+        window.nav.setCurrentRow(window.pages.indexOf(window.assistants.page))
 
 
 def retry_last_message(window: MainWindow) -> None:
