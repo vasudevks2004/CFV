@@ -57,6 +57,12 @@ class DesktopVoice:
         except self._errors as error:
             raise SpeechUnavailable(UNAVAILABLE) from error
 
+    def check_english(self) -> None:
+        try:
+            _select_voice(self._speaker, "English")
+        except self._errors as error:
+            raise SpeechUnavailable(UNAVAILABLE) from error
+
     def speak(self, text: str) -> None:
         try:
             self._speaker.Voice = _select_voice(self._speaker, text)
