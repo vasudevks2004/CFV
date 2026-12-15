@@ -12,7 +12,13 @@ Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.5
 
 **Windows chat preview.** In Chat and Assistants, scroll up to read while a reply is coming in. Select **↓ Latest**, press **Ctrl+End** with the transcript focused, or scroll near the bottom to follow again. Chat formats Markdown, code and diagrams when the reply finishes.
 
-Choose **Read aloud** on a reply to start listening. **Stop** ends playback. The app uses installed Microsoft desktop voices locally and never plays a reply automatically. Malayalam text requires a matching offline desktop voice. If one is unavailable, the reply stays on screen. The quality of Malayalam answers also depends on the selected local model.
+Choose **Read aloud** on a reply to start listening. **Stop** ends playback. Chat and Assistants use installed Microsoft desktop voices locally and only play replies you select. Malayalam text requires a matching offline desktop voice. If one is unavailable, the reply stays on screen. The quality of Malayalam answers also depends on the selected local model.
+
+**Call Naadan in the Windows source preview.** Choose **Call** beside Send and select **Start call**. Hold **V** and release to send, or choose **Talk** and **Done speaking**. Each turn lasts up to 20 seconds. Naadan shows what it heard and speaks the reply. Recognition can make mistakes. Choose **Interrupt** to stop a reply and **Talk** to correct it.
+
+If you opt into **Hands-free** before starting, the microphone opens on Start and after each spoken reply. Pause briefly to send. **Mute** or switching away stops capture and playback and cancels the current turn. After unmuting or an error, choose **Talk** to resume. **End call** or Escape clears the temporary transcript. Naadan keeps a short conversation in memory for follow-ups. It does not save recordings, add calls to history, read approved memories, place phone calls or run tools from speech.
+
+Call needs the selected local Chat model running in Ollama, a default Windows microphone supporting 16 kHz mono PCM, microphone permission for desktop apps, the English (United States) desktop Speech pack with Microsoft Speech Recognizer 8.0 (SAPI), and an English Microsoft desktop voice such as David or Zira. This preview recognizes US English only. It has no Malayalam dictation, online fallback or automatic downloads.
 
 This repository contains the desktop and Android source, tests, bundled offline UI assets and build scripts. Installers, model weights, chats, saved projects, backups, credentials and private signing keys stay outside Git. The checked-in desktop release key is a **public verification key**, not a signing secret.
 

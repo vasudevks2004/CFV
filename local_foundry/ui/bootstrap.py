@@ -11,6 +11,7 @@ from local_foundry import update_activation
 from local_foundry.branding import APP_ICON, APP_NAME
 from local_foundry.runtime_health import RuntimeHealth
 from local_foundry.ui.build_pages import build_pages
+from local_foundry.ui.call_dialog import CallDialog
 from local_foundry.ui.signal_relay import SignalRelay
 
 if TYPE_CHECKING:
@@ -44,6 +45,8 @@ def initialize_window(window: MainWindow) -> None:
     window.resize(1360, 900)
     window.setMinimumSize(840, 660)
     build_pages(window)
+    window.voice_call = CallDialog(window)
+    window.call_button.clicked.connect(window.voice_call.open)
     window.activation_monitor = update_activation.UpdateActivationMonitor()
     window.running_version.setText("Running version: " + window.activation_monitor.running_identity().label)
     window.health = RuntimeHealth(window.config.ollama_url, window.config.home)

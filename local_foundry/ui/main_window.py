@@ -105,6 +105,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         # An unexpected shutdown fault must leave the window available for recovery.
         event.ignore()
+        self.voice_call.hide()
         self.dispatcher.callback(self._bindings.invoke, "closeEvent", event)
 
     # These entry methods remain explicit for existing integrations/test hooks.

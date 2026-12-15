@@ -25,6 +25,7 @@ from local_foundry.work_ui import WorkStatusPanel
 class ChatPage(QWidget):
     EXPORTED_FIELDS = (
         "answer_style_button",
+        "call_button",
         "chat_mode_button",
         "chat_scroll",
         "composer",
@@ -272,6 +273,12 @@ class ChatPage(QWidget):
         extra_options.addStretch()
         extra_options.addWidget(self.model)
         extra_options.addWidget(button("Refresh", self.refresh_models_requested.emit, "secondaryCompact"))
+        self.call_button = QPushButton("Call")
+        self.call_button.setObjectName("secondaryCompact")
+        self.call_button.setMinimumHeight(36)
+        self.call_button.setAccessibleName("Call Naadan")
+        self.call_button.setToolTip("Talk to Naadan with offline Windows speech")
+        options.addWidget(self.call_button)
         self.send_button = button("↑", self.send_requested.emit, "sendButton")
         self.send_button.setFixedSize(36, 36)
         self.send_button.setAccessibleName("Send message")

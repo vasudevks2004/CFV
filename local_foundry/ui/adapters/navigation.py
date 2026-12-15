@@ -80,6 +80,7 @@ def _theme_icons(window: MainWindow, mode: str, highlight: str) -> None:
         glyph.addPixmap(icon(name, highlight).pixmap(22, 22), QIcon.Mode.Selected)
         window.nav.item(index).setIcon(glyph)
     window.new_chat_button.setIcon(icon("message-square", highlight))
+    window.call_button.setIcon(icon("call", highlight))
     for suggestion, name in zip(
         window.suggestion_buttons, ["folder-code", "sparkles", "brain"], strict=False
     ):
