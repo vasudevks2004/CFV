@@ -241,7 +241,7 @@ def build(version: str, skip_app: bool = False, skip_setup: bool = False) -> Pat
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.4.4")
+    parser.add_argument("--version", default="1.5.0")
     parser.add_argument("--skip-app", action="store_true")
     parser.add_argument("--skip-setup", action="store_true")
     options = parser.parse_args()

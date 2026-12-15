@@ -81,8 +81,10 @@ class ChatPage(QWidget):
         empty_layout.setContentsMargins(0, 0, 0, 32)
         empty_layout.addStretch(3)
         welcome = QWidget()
+        welcome.setMinimumWidth(510)
         welcome.setMaximumWidth(780)
         greeting = QVBoxLayout(welcome)
+        greeting.setContentsMargins(0, 0, 0, 8)
         greeting.setSpacing(14)
         greeting.addWidget(label("What can I help with?", "welcomeTitle"))
         greeting.addWidget(

@@ -7,7 +7,7 @@ from jsonschema import Draft202012Validator, ValidationError
 from playwright.sync_api import sync_playwright
 
 from local_foundry.diagrams import CHART_SCHEMA
-from local_foundry.theme import ASSETS
+from local_foundry.theme import ASSETS, TOKENS, accent_colors
 from local_foundry.webcheck import Preview
 
 
@@ -88,6 +88,18 @@ def test_real_offline_renderers_and_error_feedback():
             for spec in specs:
                 page.evaluate("spec => window.renderFoundry(spec)", spec)
                 assert outcomes[-1]["ok"], outcomes[-1]
+                for mode in ("dark", "light"):
+                    colors = {**TOKENS[mode], **accent_colors(mode, "#795100")}
+                    page.evaluate("colors => window.setFoundryPalette(colors)", colors)
+                    bg = page.evaluate("() => document.documentElement.style.getPropertyValue('--bg')")
+                    assert bg == colors["bg"]
+                    assert page.locator("#explanation").text_content() == spec["explanation"]
+                    if spec["kind"] == "chart":
+                        color = page.evaluate(
+                            "() => Chart.getChart(document.querySelector('canvas')).data.datasets[0]"
+                            ".backgroundColor"
+                        )
+                        assert color == colors["accent_text"]
             page.evaluate(
                 "spec => window.renderFoundry(spec)",
                 {"kind": "mermaid", "source": "flowchart LR\n A -->> ]broken", "explanation": "Bad source"},

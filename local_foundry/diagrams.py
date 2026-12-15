@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from local_foundry.diagnostics import log_unexpected
-from local_foundry.theme import ASSETS
+from local_foundry.theme import ASSETS, TOKENS, accent_colors
 from local_foundry.tools import object_schema
 
 VISUAL_SCHEMA = object_schema(
@@ -127,10 +127,21 @@ class DiagramPanel(QWidget):
 
     def loaded(self, ok: bool) -> None:
         self.ready = ok
+        self.apply_theme()
         if ok and self.pending:
             self.render_spec(self.pending)
         elif not ok:
             self.completed(False, "Could not load bundled renderer")
+
+    def apply_theme(self) -> None:
+        if not self.ready:
+            return
+        # Send only normalized color tokens, independently from diagram data.
+        mode = self.window().property("themeMode") or "dark"
+        colors = TOKENS[mode]
+        values = {key: colors[key] for key in ("bg", "text", "muted", "border")}
+        values.update(accent_colors(mode, self.window().property("themeAccent")))
+        self.page.runJavaScript("window.setFoundryPalette(" + json.dumps(values) + ")")
 
     def render_editor(self) -> None:
         self.render_spec(

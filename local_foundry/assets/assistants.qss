@@ -1,36 +1,47 @@
-QWidget { background: transparent; color: #f5f6f3; font-size: 14px; }
-QFrame#assistCanvas, QDialog { background: #1c1d1c; border: none; }
+QFrame#assistCanvas, QDialog#assistReminder, QDialog#assistMemory { background: ${colors_bg}; border: none; }
 QLabel#assistWelcome { font-size: 30px; font-weight: 600; }
 QLabel#assistTitle { font-size: 18px; font-weight: 600; }
-QLabel#assistHint { color: #b4b9b2; font-size: 12px; }
-QLabel#assistAccent, QLabel#assistSection { color: #c3f56a; font-size: 12px; font-weight: 600; }
+QLabel#assistHint { color: ${colors_muted}; font-size: ${t_small}px; }
+QLabel#assistAccent, QLabel#assistSection { color: ${accent_text}; font-size: ${t_small}px; font-weight: 600; }
 QLabel#assistSubject { font-weight: 600; }
-QLabel#assistError { background: #382d26; color: #ffceab; padding: 10px; border-radius: 9px; }
-QLabel#assistUser { background: #30322f; padding: 12px 16px; border-radius: 14px; }
+QLabel#assistError { background: ${colors_problem_bg}; color: ${colors_danger}; padding: 10px; border-radius: 9px; }
+QLabel#assistUser { background: ${colors_user}; padding: 12px 16px; border-radius: 14px; }
 QLabel#assistBody { font-size: 15px; }
-QFrame#assistCard { background: #252924; border: 1px solid #46523b; border-radius: 15px; }
-QFrame#assistPanel { background: #242524; border: 1px solid #363835; border-radius: 16px; }
-QFrame#assistComposer { background: #292b29; border: 1px solid #434642; border-radius: 19px; }
-QPushButton { color: #e9ece6; background: #282a28; border: 1px solid #414540;
-              padding: 8px 12px; border-radius: 10px; font-size: 13px; }
+QFrame#assistCard, QFrame#assistPanel, QFrame#assistComposer {
+    background: ${colors_panel}; border: 1px solid ${colors_border}; border-radius: 16px;
+}
+QFrame#assistCard[active="true"] { background: ${accent_soft}; border-color: ${accent_edge}; }
+QFrame#assistComposer { border-radius: 19px; }
+QPlainTextEdit#assistEditor { background: transparent; border: none; padding: 3px; font-size: 15px; }
 QPushButton#assistExample { text-align: left; padding: 13px 16px; border-radius: 12px; }
-QPushButton#assistEdit, QPushButton#assistCancel { padding: 5px 12px; font-size: 12px; }
-QPushButton#assistCancel { background: transparent; color: #d0d3cf; }
-QPushButton#assistPrimary { background: #c3f56a; border-color: #c3f56a; color: #171b11;
-                            font-weight: 600; padding: 8px 17px; border-radius: 15px; }
-QPushButton#assistPrimary:hover { background: #d5ff8e; }
-QPushButton#assistToggle:checked { background: #343c2b; color: #d7f7a2; border-color: #52633d; }
-QPushButton:hover, QPushButton#assistCancel:hover { background: #393c38; }
-QPushButton:focus, QPushButton#assistPrimary:focus { border-color: #efffd8; }
-QPushButton:disabled, QPushButton#assistPrimary:disabled {
-    background: #313330; border-color: #3e403d; color: #9fa49d;
+QPushButton#assistExample:enabled:hover { background: ${accent_soft}; border-color: ${accent_edge}; }
+QPushButton#assistEdit, QPushButton#assistCancel { padding: 5px 12px; font-size: ${t_small}px; }
+QPushButton#assistCancel { background: transparent; color: ${colors_text}; }
+QPushButton#assistCancel:hover { background: ${colors_problem_bg}; color: ${colors_danger}; }
+QPushButton#assistPrimary {
+    background: ${accent}; border: 1px solid ${accent}; color: ${on_accent};
+    font-weight: 600; padding: 8px 17px; border-radius: 15px;
 }
-QLineEdit, QPlainTextEdit, QDateEdit, QTimeEdit, QComboBox, QListWidget, QComboBox QAbstractItemView {
-    background: #292b29; color: #f5f6f3; border: 1px solid #484b47; border-radius: 8px;
-    padding: 7px; selection-background-color: #45533a; selection-color: #f5f6f3;
+QPushButton#assistPrimary:hover { background: ${accent_hover}; border-color: ${accent_hover}; }
+QPushButton#assistPrimary:focus { border-color: ${colors_text}; }
+QPushButton#assistPrimary:disabled {
+    background: ${colors_elevated}; border-color: ${colors_border}; color: ${colors_muted};
 }
-QPlainTextEdit#assistEditor, QComboBox QLineEdit { background: transparent; border: none; padding: 3px; }
-QPlainTextEdit#assistEditor { font-size: 15px; }
-QListWidget::item:hover, QListWidget::item:selected { background: #40493a; color: white; }
-QScrollArea { border: none; background: transparent; }
-QScrollBar::handle:vertical { background: #565a53; }
+QPushButton#assistToggle:checked { background: ${accent_soft}; color: ${accent_text}; border-color: ${accent_edge}; }
+QDialog#assistReminder QComboBox QLineEdit { background: transparent; border: none; padding: 0; }
+QDialog#assistReminder QDateEdit, QDialog#assistReminder QTimeEdit {
+    background: ${colors_panel}; color: ${colors_text}; border: 1px solid ${colors_border};
+    border-radius: ${r_sm}px; padding: 7px; selection-background-color: ${accent}; selection-color: ${on_accent};
+}
+QDialog#assistReminder QDateEdit:focus, QDialog#assistReminder QTimeEdit:focus { border-color: ${accent_edge}; }
+QDialog#assistReminder QDateEdit::drop-down { border: none; width: 20px; }
+QDialog#assistReminder QDateEdit::down-arrow { image: url("${arrow}"); width: 12px; height: 12px; }
+QCalendarWidget#assistCalendar, QCalendarWidget#assistCalendar QWidget#qt_calendar_navigationbar {
+    background: ${colors_panel}; color: ${colors_text};
+}
+QCalendarWidget#assistCalendar QAbstractItemView {
+    background: ${colors_bg}; color: ${colors_text}; alternate-background-color: ${colors_panel};
+    selection-background-color: ${accent}; selection-color: ${on_accent};
+}
+QCalendarWidget#assistCalendar QToolButton { padding: 4px 8px; }
+QDialog#assistMemory QListWidget::item:selected { background: ${accent_soft}; color: ${colors_text}; }

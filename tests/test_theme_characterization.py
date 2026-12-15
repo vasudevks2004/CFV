@@ -1,4 +1,4 @@
-"""Byte-for-byte stylesheet baselines captured before extracting the QSS data."""
+"""Byte-for-byte Citrus Noir desktop and Assistants theme snapshots."""
 
 import hashlib
 from pathlib import Path
@@ -15,53 +15,53 @@ from local_foundry import theme
             "dark",
             None,
             "C:/characterized/theme assets",
-            "ac5413144e263cfa1ff7df677008f4082f94fb7556258eb9419a993654e30300",
+            "3fa9b7cd29e0e1234661ed4187909bc6481721a45b9e6e8f3017641f0b4ccace",
         ),
         (
             "light",
             None,
             "C:/characterized/theme assets",
-            "548f832cc828ad8e316cefb9ba14b03c1628efc61decc9a406469d65ce5a9852",
+            "96cea4394895a917547c76bf67f257531fdd4add995ee656e1e724e6a69fec24",
         ),
         (
             "dark",
             "#ffd54f",
             "C:/characterized/theme assets",
-            "d02d68f8fbb559cb497a9e4a90a0698bcb77529ee11eb5ea883fd1e031da5044",
+            "3fc31dc61136e546152e4eb9e9af5711f6283142617e25e3366f7e5cf2dad388",
         ),
         (
             "light",
             "#ffd54f",
             "C:/characterized/theme assets",
-            "c5afd93eb85f68b1a8762a4e0ba1b463daae2556e8b726b8163271d4ca3fe503",
+            "f616a6c68d27bad7dee1ecf88ae5c98dcfb88e067708f994f040db3ce29902b8",
         ),
         (
             "dark",
             "#ffffff",
             "relative/assets",
-            "83891e2eb9e07e1c324c2d7f7196618e380040ea1419399e09d7442aafe81e58",
+            "5a7269878a5e02e0c9887b48256cbaa15f99c122ccb9fc7faaab603535d811e9",
         ),
         (
             "light",
             "#000000",
             "relative/assets",
-            "f97ef03e1078f7d50c9786fa7b777f889e5412fa9a0d1f86ecfd93b3e7439cef",
+            "5792f0ff897b32ed23b7479e28f4f63688048948c6ea8ce153eecd4b4e5c138c",
         ),
         (
             "dark",
             "#27b8a9",
             "relative/assets",
-            "dcec9d5d085ff3627a19532379ea3bc24a4c1e8868a7581e1bbd500de81ada34",
+            "08fc65d3df79a58a1574e1c8841d1b2d611342b1ae76bd2f6a28e238b5f1bb3a",
         ),
         (
             "light",
             "not-a-color",
             "relative/assets",
-            "e6b9b48856ea550c7490b78833ff5cb721ad6fe0cefdaf0f17fb48c74798ccd5",
+            "a457fd2dffc25bc011b5a30c23488ebe77ff2dd720580551fca8c0888f1c7a66",
         ),
     ],
 )
-def test_stylesheet_matches_original_output(mode, accent, assets, digest, monkeypatch):
+def test_stylesheet_matches_citrus_snapshot(mode, accent, assets, digest, monkeypatch):
     monkeypatch.setattr(theme, "ASSETS", Path(assets))
     output = theme.stylesheet(mode, accent)
     assert hashlib.sha256(output.encode()).hexdigest() == digest

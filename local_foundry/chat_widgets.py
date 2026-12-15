@@ -30,21 +30,24 @@ from PySide6.QtWidgets import (
 
 from local_foundry.lesson_visual_widgets import LessonVisual
 from local_foundry.lesson_visuals import parse_visual
+from local_foundry.theme import TOKENS
 
 
-def highlighted(source: str, language: str, attrs: str = "") -> str:
+def highlighted(source: str, language: str, attrs: str = "", *, mode: str = "dark") -> str:
     try:
         lexer = get_lexer_by_name(language or "text")
     except ClassNotFound:
         lexer = get_lexer_by_name("text")
-    content = highlight(source, lexer, HtmlFormatter(noclasses=True, style="native", nowrap=True))
+    colors = TOKENS[mode]
+    style = "friendly" if mode == "light" else "native"
+    content = highlight(source, lexer, HtmlFormatter(noclasses=True, style=style, nowrap=True))
     language_label = escape((language.strip() or "Code")[:32])
     # QTextDocument supports table cell padding reliably. Keeping the fence as
     # one complete table also avoids Markdown's nested pre/div wrappers.
     return (
         "<table width='100%' cellspacing='0' cellpadding='12' "
-        "style='background-color:#171717;color:#ededed;'><tr><td>"
-        f"<span style='font-size:11px;color:#aaaaaa;'>{language_label}</span>"
+        f"style='background-color:{colors['code']};color:{colors['text']};'><tr><td>"
+        f"<span style='font-size:11px;color:{colors['muted']};'>{language_label}</span>"
         "<pre style='margin-top:8px;margin-bottom:0;white-space:pre-wrap;'>"
         f"{content}</pre></td></tr></table>"
     )
@@ -62,7 +65,7 @@ def _render_fence(
 ) -> str:
     token = tokens[index]
     info = token.info.strip().split(maxsplit=1)
-    return highlighted(token.content, info[0] if info else "")
+    return highlighted(token.content, info[0] if info else "", mode=env.get("mode", "dark"))
 
 
 MARKDOWN.add_render_rule("fence", _render_fence)
@@ -82,6 +85,7 @@ class ChatMessage(QFrame):
         super().__init__(parent)
         self.setObjectName("userMessage" if role == "user" else "assistantMessage")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self._mode = self.window().property("themeMode") or "dark"
         self._is_user = role == "user"
         self._allow_visuals = role == "assistant"
         self._body_signature: tuple = ()
@@ -127,6 +131,12 @@ class ChatMessage(QFrame):
         self.code_buttons.hide()
         self.update_text(text)
 
+    def apply_theme(self, mode: str) -> None:
+        if self._mode != mode:
+            self._mode = mode
+            if "```" in self.text or "~~~" in self.text:
+                self.update_text(self.text)
+
     def _new_browser(self) -> _MessageBrowser:
         browser = _MessageBrowser()
         browser.width_changed.connect(self._size_browser)
@@ -165,11 +175,15 @@ class ChatMessage(QFrame):
             if visual is None:
                 text_tokens.append(token)
                 continue
-            segments.append(("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+            segments.append(
+                ("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {"mode": self._mode}))
+            )
             segments.append(("visual", visual))
             text_tokens = []
             visuals += 1
-        segments.append(("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {})))
+        segments.append(
+            ("text", MARKDOWN.renderer.render(text_tokens, MARKDOWN.options, {"mode": self._mode}))
+        )
         return segments
 
     def update_text(self, text: str) -> None:

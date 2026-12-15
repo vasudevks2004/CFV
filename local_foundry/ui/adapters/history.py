@@ -142,7 +142,7 @@ def open_conversation(window: MainWindow, item: QListWidgetItem) -> None:
 
 def add_message(window: MainWindow, role: str, text: str) -> ChatMessage:
     window.conversation_stack.setCurrentWidget(window.chat_scroll)
-    message = ChatMessage(role, text)
+    message = ChatMessage(role, text, window.messages_widget)
     window.messages_layout.addWidget(message)
     return message
 

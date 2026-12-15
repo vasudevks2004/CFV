@@ -1,1 +1,19 @@
-@font-face{font-family:Inter;src:url('vendor/fonts/inter.woff2')}body{background:#f5f8f6;color:#21372a;font:15px Inter,sans-serif;padding:24px}#drawing{min-height:250px;max-width:1000px;margin:auto}#drawing svg{width:100%;height:auto}canvas{max-height:520px}#explanation{line-height:1.7;max-width:900px;margin:24px auto}
+@font-face{font-family:Inter;src:url('vendor/fonts/inter.woff2')}
+:root {
+  --bg:#191b19; --text:#f5f7f2; --muted:#b1b8ad; --border:#41473e;
+  --accent_text:#c3f56a; --accent_soft:#2d3523; --accent_edge:#6b8440;
+}
+body { background:var(--bg);color:var(--text);font:15px Inter,sans-serif;padding:24px }
+#drawing { min-height:250px;max-width:1000px;margin:auto }
+#drawing svg { width:100%;height:auto }
+#drawing svg .node :is(rect,circle,polygon,path,ellipse) {
+  fill:var(--accent_soft) !important;stroke:var(--accent_edge) !important;
+}
+#drawing svg :is(.nodeLabel,.label,.edgeLabel,.label text,.edgeLabel p,.nodeLabel p,text) {
+  color:var(--text) !important;fill:var(--text) !important;
+}
+#drawing svg .edgeLabel p { background:var(--bg) !important }
+#drawing svg .flowchart-link { stroke:var(--muted) !important }
+#drawing svg marker path { fill:var(--muted) !important;stroke:var(--muted) !important }
+canvas { max-height:520px }
+#explanation { line-height:1.7;max-width:900px;margin:24px auto }

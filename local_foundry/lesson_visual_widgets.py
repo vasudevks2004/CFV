@@ -45,7 +45,7 @@ def _text_height(label: QLabel, width: int) -> int:
 class _StepStrip(QWidget):
     """Switch the complete flow to a vertical path before nodes become cramped."""
 
-    def __init__(self, steps: list[str], accent: str, parent: QWidget | None = None) -> None:
+    def __init__(self, steps: list[str], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("lessonFlowSteps")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
@@ -68,14 +68,14 @@ class _StepStrip(QWidget):
             self.labels.append(label)
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             content.addWidget(label)
-            if index == len(steps) - 1:
-                node.setStyleSheet(f"QFrame#card {{ border: 2px solid {accent}; border-radius: 10px; }}")
+            node.setProperty("lessonNode", True)
+            node.setProperty("lessonEnd", index == len(steps) - 1)
             self.nodes.append(node)
             if index:
                 arrow = _label("↓", muted=True)
                 arrow.setAccessibleName("Then")
                 arrow.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                arrow.setStyleSheet("font-size: 24px;")
+                arrow.setObjectName("lessonArrow")
                 self.arrows.append(arrow)
         self._reflow(True)
 
@@ -150,7 +150,7 @@ class LessonVisual(QFrame):
         content.addWidget(self.preview)
         self.strips: list[_StepStrip] = []
         self.panels: list[tuple[QFrame, QLabel, _StepStrip, QLabel | None]] = []
-        for index, flow in enumerate(spec["flows"]):
+        for flow in spec["flows"]:
             panel = QFrame()
             panel.setObjectName("lessonFlowPanel")
             box = QVBoxLayout(panel)
@@ -159,7 +159,7 @@ class LessonVisual(QFrame):
             heading = _label(flow["title"], bold=True)
             heading.setStyleSheet("font-size: 15px; font-weight: 600;")
             box.addWidget(heading)
-            strip = _StepStrip(flow["steps"], ("#35966d", "#5185d5", "#af7dce")[index % 3])
+            strip = _StepStrip(flow["steps"])
             self.strips.append(strip)
             box.addWidget(strip)
             note = _label(flow["note"], muted=True) if flow["note"] else None

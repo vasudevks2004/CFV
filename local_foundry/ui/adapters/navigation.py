@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QColorDialog,
 )
 
-from local_foundry.theme import TOKENS, icon, stylesheet
+from local_foundry.chat_widgets import ChatMessage
+from local_foundry.theme import TOKENS, accent_colors, icon, palette, stylesheet
 
 if TYPE_CHECKING:
     from local_foundry.ui.main_window import MainWindow
@@ -47,7 +48,21 @@ def apply_theme(window: MainWindow) -> None:
     mode = window.store.setting("theme", "dark")
     if mode not in {"dark", "light"}:
         mode = "dark"
-    window.setStyleSheet(stylesheet(mode, window.store.setting("accent")))
+    accent = window.store.setting("accent")
+    colors = accent_colors(mode, accent)
+    window.setProperty("themeMode", mode)
+    window.setProperty("themeAccent", colors["accent"])
+    window.setPalette(palette(mode, accent))
+    window.setStyleSheet(stylesheet(mode, accent))
+    window.assistants.page.apply_theme(mode, accent)
+    for message in window.messages_widget.findChildren(ChatMessage):
+        message.apply_theme(mode)
+    if window.visual_panel is not None:
+        window.visual_panel.apply_theme()
+    _theme_icons(window, mode, colors["accent_text"])
+
+
+def _theme_icons(window: MainWindow, mode: str, highlight: str) -> None:
     for index, name in enumerate(
         [
             "message-square",
@@ -61,12 +76,14 @@ def apply_theme(window: MainWindow) -> None:
             "sparkles",
         ]
     ):
-        window.nav.item(index).setIcon(icon(name, TOKENS[mode]["muted"]))
-    window.new_chat_button.setIcon(icon("message-square", TOKENS[mode]["text"]))
+        glyph = icon(name, TOKENS[mode]["muted"])
+        glyph.addPixmap(icon(name, highlight).pixmap(22, 22), QIcon.Mode.Selected)
+        window.nav.item(index).setIcon(glyph)
+    window.new_chat_button.setIcon(icon("message-square", highlight))
     for suggestion, name in zip(
         window.suggestion_buttons, ["folder-code", "sparkles", "brain"], strict=False
     ):
-        suggestion.setIcon(icon(name, TOKENS[mode]["muted"]))
+        suggestion.setIcon(icon(name, highlight))
 
 
 def navigate(window: MainWindow, index: int) -> None:
@@ -108,7 +125,9 @@ def change_theme(window: MainWindow, value: str) -> None:
 
 
 def choose_accent(window: MainWindow) -> None:
-    color = QColorDialog.getColor(QColor(window.store.setting("accent", TOKENS["accent"])), window)
+    mode = window.property("themeMode") or "dark"
+    current = accent_colors(mode, window.store.setting("accent"))
+    color = QColorDialog.getColor(QColor(current["accent"]), window)
     if color.isValid():
         window.store.set_setting("accent", color.name())
         window.apply_theme()

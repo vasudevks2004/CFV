@@ -14,12 +14,11 @@ from PySide6.QtWidgets import (
 )
 
 from local_foundry.chat_widgets import Composer
-from local_foundry.theme import ASSETS, icon
+from local_foundry.theme import TOKENS, accent_colors, icon
 from local_foundry.ui.views.assistant_feed import Feed, plain
 from local_foundry.ui.widgets import button, label
 
 PANEL_BREAKPOINT = 850
-LIME = "#c3f56a"
 
 
 class AssistantsPage(QFrame):
@@ -30,7 +29,6 @@ class AssistantsPage(QFrame):
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("assistCanvas")
-        self.setStyleSheet((ASSETS / "assistants.qss").read_text(encoding="utf-8"))
         self._expanded: bool | None = None
         self.live: QLabel | None = None
         layout = QVBoxLayout(self)
@@ -57,16 +55,23 @@ class AssistantsPage(QFrame):
         split.addWidget(self.panel)
         layout.addLayout(split, 1)
 
+    def apply_theme(self, mode: str, accent: str | None) -> None:
+        colors = accent_colors(mode, accent)
+        sparkles = icon("sparkles", colors["accent_text"])
+        self.mark.setPixmap(sparkles.pixmap(21, 21))
+        self.memory.setIcon(icon("brain", TOKENS[mode]["text"]))
+        self.example.setIcon(sparkles)
+        self.repeat_example.setIcon(sparkles)
+        self.send.setIcon(icon("send", colors["on_accent"]))
+
     def _toolbar(self, layout: QVBoxLayout) -> None:
         row = QHBoxLayout()
         row.setSpacing(10)
-        mark = QLabel()
-        mark.setPixmap(icon("sparkles", LIME).pixmap(21, 21))
-        row.addWidget(mark)
+        self.mark = QLabel()
+        row.addWidget(self.mark)
         self.model = plain("", "assistHint")
         row.addWidget(self.model, 1)
         self.memory = button("Memory", self.memory_requested.emit)
-        self.memory.setIcon(icon("brain", "#dee1da"))
         self.memory.setToolTip("Manage notes used only by Assistants")
         row.addWidget(self.memory)
         self.toggle = button("Activity", self._toggle, "assistToggle")
@@ -87,12 +92,10 @@ class AssistantsPage(QFrame):
         )
         layout.addSpacing(12)
         self.example = button("Remind me in 10 minutes to stretch", self._suggest, "assistExample")
-        self.example.setIcon(icon("sparkles", LIME))
         layout.addWidget(self.example)
         self.repeat_example = button(
             "Remind me every Monday at 9am to plan my week", self._suggest_repeat, "assistExample"
         )
-        self.repeat_example.setIcon(icon("sparkles", LIME))
         layout.addWidget(self.repeat_example)
         layout.addStretch(3)
         return box
@@ -122,7 +125,6 @@ class AssistantsPage(QFrame):
         actions.addWidget(self.add)
         actions.addStretch()
         self.send = button("Send", self.submit_requested.emit, "assistPrimary")
-        self.send.setIcon(icon("send", "#171b11"))
         actions.addWidget(self.send)
         inner.addLayout(actions)
         layout.addWidget(surface)

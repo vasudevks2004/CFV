@@ -79,6 +79,7 @@ class Feed(QScrollArea):
         layout.setSpacing(7)
         schedule = reminder.schedule
         active = reminder.status == "active"
+        frame.setProperty("active", active)
         state = "Reminder saved" if active else reminder.status.capitalize()
         if missed and reminder.status == "delivered":
             state = "Missed"

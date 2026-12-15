@@ -2,9 +2,19 @@
   "spacing": {"xs": 4, "sm": 8, "md": 12, "lg": 20, "xl": 28},
   "radius": {"sm": 8, "md": 14, "lg": 24},
   "type": {"body": 14, "small": 12, "title": 24},
-  "accent": "#ececec",
-  "danger": "#e7a198",
-  "on_accent": "#212121",
-  "dark": {"bg": "#212121", "panel": "#2b2b2b", "sidebar": "#171717", "elevated": "#343434", "text": "#ececec", "muted": "#a8a8a8", "border": "#3b3b3b", "accent": "#ececec", "user": "#303030", "danger": "#e7a198", "success": "#8ed9b3", "success_bg": "#20372c", "problem_bg": "#3d2926"},
-  "light": {"bg": "#ffffff", "panel": "#f7f7f7", "sidebar": "#f7f7f5", "elevated": "#ededeb", "text": "#202123", "muted": "#6b6b6b", "border": "#e1e1de", "accent": "#292929", "user": "#f0f0ee", "danger": "#bb473c", "success": "#26754f", "success_bg": "#eaf5ef", "problem_bg": "#fff1ef"}
+  "accent": "#c3f56a",
+  "danger": "#ff9e92",
+  "on_accent": "#171c10",
+  "dark": {
+    "bg": "#191b19", "panel": "#242724", "sidebar": "#111311", "elevated": "#303430",
+    "text": "#f5f7f2", "muted": "#b1b8ad", "border": "#41473e", "accent": "#c3f56a",
+    "user": "#30372c", "danger": "#ff9e92", "success": "#c3f56a", "success_bg": "#2c3822",
+    "problem_bg": "#402927", "track": "#596057", "code": "#101310"
+  },
+  "light": {
+    "bg": "#fafbf6", "panel": "#ffffff", "sidebar": "#eff2e9", "elevated": "#e8ede1",
+    "text": "#20261b", "muted": "#515e4d", "border": "#cdd5c6", "accent": "#446607",
+    "user": "#e7efdb", "danger": "#a22c25", "success": "#396211", "success_bg": "#e6f2d2",
+    "problem_bg": "#fce9e4", "track": "#879080", "code": "#f0f3e9"
+  }
 }

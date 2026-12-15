@@ -42,6 +42,7 @@ class ReminderDialog(QDialog):
         current: Schedule | None = None,
     ) -> None:
         super().__init__(owner)
+        self.setObjectName("assistReminder")
         self.save = save
         heading = "Edit reminder" if current else "New reminder"
         self.setWindowTitle(heading)
@@ -76,6 +77,7 @@ class ReminderDialog(QDialog):
         self.title.setPlaceholderText("What should I remind you about?")
         self.date = QDateEdit(QDate(start.year, start.month, start.day))
         self.date.setCalendarPopup(True)
+        self.date.calendarWidget().setObjectName("assistCalendar")
         self.date.setDisplayFormat("ddd, d MMM yyyy")
         self.time = QTimeEdit(QTime(start.hour, start.minute, start.second))
         self.time.setDisplayFormat("hh:mm:ss AP" if start.second else "hh:mm AP")
@@ -117,6 +119,7 @@ class ReminderDialog(QDialog):
 class MemoryDialog(QDialog):
     def __init__(self, owner: QWidget, context: AssistantContext) -> None:
         super().__init__(owner)
+        self.setObjectName("assistMemory")
         self.context = context
         self.setWindowTitle("Assistant memory")
         self.resize(480, 500)
