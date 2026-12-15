@@ -7,12 +7,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfoNotFoundError
 
-from PySide6.QtCore import QSignalBlocker, QTimer
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QDialog, QSystemTrayIcon
 from tzlocal import get_localzone_name
 
 from local_foundry.assistant_context import AssistantContext, validate_prompt
 from local_foundry.assistant_intent import parse_reminder
+from local_foundry.assistant_name import display_name, first_offer, rename
 from local_foundry.assistant_reminders import Delivery, Reminder, ReminderStore
 from local_foundry.assistant_schedule import Schedule, reminder_zone
 from local_foundry.ui.adapters.assistant_reply import AssistantRelay
@@ -45,6 +46,7 @@ class Assistants:
         self.pending: str | None = None
         self.dirty = False
         self.ready = False
+        self.offer_checked = False
         self.timer = QTimer(window)
         self.timer.setInterval(2000)
         self.timer.timeout.connect(self.tick)
@@ -55,6 +57,7 @@ class Assistants:
         page.submit_requested.connect(self.submit)
         page.memory_requested.connect(self.memory)
         page.reminder_requested.connect(self.editor)
+        page.naming.save_requested.connect(self._save_name)
         page.composer.textChanged.connect(self._changed)
         for feed in (page.transcript, page.activity):
             feed.edit_requested.connect(self.editor)
@@ -67,11 +70,14 @@ class Assistants:
 
     def reload(self) -> None:
         self.ready = False
+        self.offer_checked = False
+        self.page.naming.hide()
         self.drafts.stop()
         self.page.setEnabled(False)
         try:
             self.context = AssistantContext(self.window.store, self.window.approvals)
             self.inbox = ReminderStore(self.window.store)
+            self._show_name(display_name(self.window.store))
             self._set_text(self.context.draft())
         except (sqlite3.Error, OSError):
             self.page.warn("Assistants couldn’t open local storage. Check free space and reopen this page.")
@@ -81,6 +87,7 @@ class Assistants:
         self.page.warn("")
         self.tick()
         if self.window.pages.currentWidget() is self.page:
+            self._offer_name()
             self.refresh(bottom=True)
 
     def stop(self) -> None:
@@ -92,10 +99,45 @@ class Assistants:
             return
         if not self.ready:
             self.reload()
+        self._offer_name()
         self.page.model.setText("Local AI   /   " + self.window.config.model)
         self.page.footer.setText(f"{self.zone}   ·   Keep this PC on and naadan.ai running for reminders.")
         self.refresh()
         self.page.composer.setFocus()
+
+    def _show_name(self, name: str) -> None:
+        self.page.set_name(name)
+        item = self.window.nav.item(self.window.pages.indexOf(self.page))
+        item.setText(name)
+        item.setToolTip(f"Assistants · {name}")
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, f"Assistants · {name}")
+        if self.window.pages.currentWidget() is self.page:
+            self.window.page_title.setText(name)
+
+    def _offer_name(self) -> None:
+        if not self.ready or self.offer_checked:
+            return
+        self.offer_checked = True
+        try:
+            if first_offer(self.window.store):
+                self.page.naming.edit(self.page.transcript.assistant_name, first=True)
+        except (sqlite3.Error, OSError):
+            self.page.warn(WRITE_ERROR)
+
+    def _save_name(self, value: str) -> None:
+        if not self.ready or self.window._restore_in_progress:
+            return
+        try:
+            name = rename(self.window.store, value)
+        except ValueError as error:
+            self.page.naming.warn(str(error))
+            return
+        except (sqlite3.Error, OSError):
+            self.page.naming.warn(WRITE_ERROR)
+            return
+        self.page.naming.dismiss()
+        self._show_name(name)
+        self.refresh()
 
     def refresh(self, *, bottom: bool = False) -> None:
         if not self.ready or self.window._restore_in_progress:

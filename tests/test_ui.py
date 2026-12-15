@@ -31,7 +31,7 @@ def test_screens_and_themes(window):
         ("Plugins", 5),
         ("Settings", 6),
         ("Sites", 7),
-        ("Assistants", 8),
+        ("Dot", 8),
     ]
     assert window.nav.count() == len(destinations)
     for index, (title, page_index) in enumerate(destinations):

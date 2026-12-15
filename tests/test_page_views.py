@@ -109,7 +109,7 @@ def test_sidebar_keeps_existing_destinations_and_emits_navigation(qtbot) -> None
         "Plugins",
         "Settings",
         "Sites",
-        "Assistants",
+        "Dot",
     ]
     page.nav.setCurrentRow(7)
     assert changed.at(0) == [7]

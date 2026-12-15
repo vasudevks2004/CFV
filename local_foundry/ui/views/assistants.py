@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtGui import QHideEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from local_foundry.chat_widgets import Composer
 from local_foundry.theme import TOKENS, accent_colors, icon
 from local_foundry.ui.views.assistant_feed import Feed, plain
+from local_foundry.ui.views.assistant_naming import AssistantNaming
 from local_foundry.ui.widgets import button, label
 
 PANEL_BREAKPOINT = 850
@@ -34,6 +35,8 @@ class AssistantsPage(QFrame):
         layout = QVBoxLayout(self)
         layout.setSpacing(18)
         self._toolbar(layout)
+        self.naming = AssistantNaming()
+        layout.addWidget(self.naming)
         self.notice = plain("", "assistError")
         self.notice.hide()
         layout.addWidget(self.notice)
@@ -50,6 +53,7 @@ class AssistantsPage(QFrame):
         self.stack.addWidget(self.transcript)
         column.addWidget(self.stack, 1)
         self._composer(column)
+        self.naming.dismissed.connect(self.composer.setFocus)
         split.addWidget(self.chat, 1)
         self.panel = self._activity()
         split.addWidget(self.panel)
@@ -71,6 +75,9 @@ class AssistantsPage(QFrame):
         row.addWidget(self.mark)
         self.model = plain("", "assistHint")
         row.addWidget(self.model, 1)
+        self.rename = button("Rename", self._rename)
+        self.rename.setAccessibleName("Rename assistant")
+        row.addWidget(self.rename)
         self.memory = button("Memory", self.memory_requested.emit)
         self.memory.setToolTip("Manage notes used only by Assistants")
         row.addWidget(self.memory)
@@ -79,6 +86,20 @@ class AssistantsPage(QFrame):
         self.toggle.setAccessibleName("Show or hide activity")
         row.addWidget(self.toggle)
         layout.addLayout(row)
+
+    def set_name(self, name: str) -> None:
+        self.transcript.assistant_name = name
+        self.transcript.setAccessibleName(f"Assistant conversation with {name}")
+        self.composer.setAccessibleName(f"Message {name}")
+        self.composer.setPlaceholderText(f"Ask {name} or type “Remind me…”")
+
+    def _rename(self) -> None:
+        self.naming.edit(self.transcript.assistant_name, first=False)
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        self.naming.hide()
+        self.naming.editor.clear()
+        super().hideEvent(event)
 
     def _welcome(self) -> QWidget:
         box = QWidget()
@@ -115,8 +136,7 @@ class AssistantsPage(QFrame):
         inner.setContentsMargins(14, 10, 14, 12)
         self.composer = Composer()
         self.composer.setObjectName("assistEditor")
-        self.composer.setAccessibleName("Message Assistants")
-        self.composer.setPlaceholderText("Ask Naadan or type “Remind me…”")
+        self.set_name(self.transcript.assistant_name)
         self.composer.submitted.connect(self.submit_requested.emit)
         self.composer.textChanged.connect(self.input_changed)
         inner.addWidget(self.composer)

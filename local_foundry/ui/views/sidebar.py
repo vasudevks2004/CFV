@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from local_foundry.assistant_name import DEFAULT_NAME
 from local_foundry.branding import APP_NAME
 from local_foundry.theme import ASSETS
 from local_foundry.ui.views.common import button, label
@@ -95,7 +96,7 @@ class SidebarView(QFrame):
             ("Plugins", "plug"),
             ("Settings", "settings"),
             ("Sites", "folder-code"),
-            ("Assistants", "sparkles"),
+            (DEFAULT_NAME, "sparkles"),
         ]
         for name, _ in names:
             item = QListWidgetItem(name)

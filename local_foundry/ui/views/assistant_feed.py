@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from local_foundry.assistant_context import Message
+from local_foundry.assistant_name import DEFAULT_NAME
 from local_foundry.assistant_reminders import Delivery, Reminder
 from local_foundry.assistant_schedule import reminder_zone
 from local_foundry.ui.read_aloud import ReadAloud, ReadButton
@@ -50,6 +51,7 @@ class Feed(TranscriptScroll):
     def __init__(self, name: str, *, follow: bool = False) -> None:
         super().__init__(follow=follow)
         self.setAccessibleName(name)
+        self.assistant_name = DEFAULT_NAME
         self.limit = PAGE_SIZE
         self.reader: ReadAloud | None = None
         self.live_read: ReadButton | None = None
@@ -115,7 +117,7 @@ class Feed(TranscriptScroll):
             self.items.addLayout(row)
         else:
             heading = QHBoxLayout()
-            heading.addWidget(plain("Naadan  ·  Local AI", "assistHint"), 1)
+            heading.addWidget(plain(f"{self.assistant_name}  ·  Local AI", "assistHint"), 1)
             if self.reader:
                 read = ReadButton(self.reader, body.text)
                 heading.addWidget(read)
