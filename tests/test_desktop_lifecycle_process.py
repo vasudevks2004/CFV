@@ -39,7 +39,17 @@ def save():
         'visible': window.isVisible(), 'native_visible': native,
         'count': count, 'pid': os.getpid(),
     }))
-    temporary.replace(root/'state.json')
+    # On Windows the parent polling state.json can briefly prevent replacement.
+    # Retry only publishing the same snapshot, never the action being tested.
+    deadline = time.monotonic() + 0.5
+    while True:
+        try:
+            temporary.replace(root/'state.json')
+            break
+        except PermissionError:
+            if os.name != 'nt' or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.005)
 def show():
     global count
     count += 1; window.showNormal(); save()
