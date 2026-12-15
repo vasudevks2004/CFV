@@ -13,7 +13,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 from PySide6.QtCore import QSizeF, Qt, Signal
-from PySide6.QtGui import QKeyEvent, QResizeEvent, QShowEvent, QTextOption
+from PySide6.QtGui import QKeyEvent, QResizeEvent, QShowEvent, QTextCursor, QTextOption, QWheelEvent
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QTextBrowser,
     QVBoxLayout,
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 from local_foundry.lesson_visual_widgets import LessonVisual
 from local_foundry.lesson_visuals import parse_visual
 from local_foundry.theme import TOKENS
+from local_foundry.ui.read_aloud import ReadAloud, ReadButton
 
 
 def highlighted(source: str, language: str, attrs: str = "", *, mode: str = "dark") -> str:
@@ -74,6 +76,17 @@ MARKDOWN.add_render_rule("fence", _render_fence)
 class _MessageBrowser(QTextBrowser):
     width_changed = Signal()
 
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        # Wheel events sent to QTextBrowser's viewport can otherwise get
+        # swallowed by its own (hidden) scroll bars.
+        ancestor = self.parentWidget()
+        while ancestor is not None:
+            if isinstance(ancestor, QScrollArea):
+                QApplication.sendEvent(ancestor.verticalScrollBar(), event)
+                return
+            ancestor = ancestor.parentWidget()
+        event.ignore()
+
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if event.size().width() != event.oldSize().width():
@@ -81,7 +94,9 @@ class _MessageBrowser(QTextBrowser):
 
 
 class ChatMessage(QFrame):
-    def __init__(self, role: str, text: str, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, role: str, text: str, parent: QWidget | None = None, *, reader: ReadAloud | None = None
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("userMessage" if role == "user" else "assistantMessage")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
@@ -104,19 +119,7 @@ class ChatMessage(QFrame):
         layout = QVBoxLayout(self.surface)
         layout.setContentsMargins(16 if self._is_user else 2, 12, 16 if self._is_user else 2, 12)
         layout.setSpacing(8)
-        top = QHBoxLayout()
-        label = QLabel("You" if role == "user" else "naadan.ai" if role == "assistant" else role.title())
-        label.setObjectName("messageRole")
-        top.addWidget(label)
-        top.addStretch()
-        copy = QPushButton("Copy")
-        copy.setObjectName("messageCopy")
-        copy.setToolTip("Copy message")
-        copy.setAccessibleName("Copy your message" if self._is_user else "Copy response")
-        copy.setCursor(Qt.CursorShape.PointingHandCursor)
-        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.text))
-        top.addWidget(copy)
-        layout.addLayout(top)
+        layout.addLayout(self._heading(role, reader))
         self.body = QWidget()
         self.body_layout = QVBoxLayout(self.body)
         self.body_layout.setContentsMargins(0, 0, 0, 0)
@@ -131,10 +134,40 @@ class ChatMessage(QFrame):
         self.code_buttons.hide()
         self.update_text(text)
 
+    def _heading(self, role: str, reader: ReadAloud | None) -> QHBoxLayout:
+        top = QHBoxLayout()
+        label = QLabel("You" if role == "user" else "naadan.ai" if role == "assistant" else role.title())
+        label.setObjectName("messageRole")
+        top.addWidget(label)
+        top.addStretch()
+        self.read = ReadButton(reader, self._spoken_text) if role == "assistant" and reader else None
+        if self.read is not None:
+            top.addWidget(self.read)
+            self.read.hide()
+        copy = QPushButton("Copy")
+        copy.setObjectName("messageCopy")
+        copy.setToolTip("Copy message")
+        copy.setAccessibleName("Copy your message" if self._is_user else "Copy response")
+        copy.setCursor(Qt.CursorShape.PointingHandCursor)
+        copy.clicked.connect(lambda: QApplication.clipboard().setText(self.text))
+        top.addWidget(copy)
+        return top
+
+    def _spoken_text(self) -> str:
+        parts = []
+        for index in range(self.body_layout.count()):
+            item = self.body_layout.itemAt(index)
+            widget = item.widget() if item else None
+            if isinstance(widget, QTextBrowser):
+                parts.append(widget.toPlainText())
+            elif isinstance(widget, LessonVisual):
+                parts.append(widget.description)
+        return "\n".join(parts).strip()
+
     def apply_theme(self, mode: str) -> None:
         if self._mode != mode:
             self._mode = mode
-            if "```" in self.text or "~~~" in self.text:
+            if not self._streaming and ("```" in self.text or "~~~" in self.text):
                 self.update_text(self.text)
 
     def _new_browser(self) -> _MessageBrowser:
@@ -163,6 +196,7 @@ class ChatMessage(QFrame):
         segments: list[tuple[str, object]] = []
         text_tokens = []
         visuals = 0
+        self._code_blocks: list[str] = []
         for token in MARKDOWN.parse(text):
             visual = None
             if (
@@ -173,6 +207,8 @@ class ChatMessage(QFrame):
             ):
                 visual = parse_visual(token.content)
             if visual is None:
+                if token.type == "fence":
+                    self._code_blocks.append(token.content)
                 text_tokens.append(token)
                 continue
             segments.append(
@@ -186,7 +222,21 @@ class ChatMessage(QFrame):
         )
         return segments
 
+    def append_stream(self, chunk: str) -> None:
+        """Append inert text without reparsing Markdown, highlighting or stealing selection."""
+        if not chunk:
+            return
+        self._streaming = True
+        self.text += chunk
+        browser = self.browsers[-1]
+        browser.show()
+        cursor = QTextCursor(browser.document())
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        cursor.insertText(chunk)
+        self._size_browser()
+
     def update_text(self, text: str) -> None:
+        self._streaming = False
         self.text = text
         segments = self._segments(text)
         signature = tuple(
@@ -223,25 +273,24 @@ class ChatMessage(QFrame):
     def _size_browser(self) -> None:
         # The outer conversation owns scrolling; each document gets its complete height.
         for browser in self.browsers:
-            browser.document().setTextWidth(max(1, browser.viewport().width()))
+            width = max(1, browser.viewport().width())
+            if browser.document().textWidth() != width:
+                browser.document().setTextWidth(width)
             height = max(24, math.ceil(browser.document().size().height()) + 3)
             if browser.height() != height:
                 browser.setFixedHeight(height)
 
     def finish(self) -> None:
+        if self._streaming:
+            self.update_text(self.text)
+        if self.read is not None:
+            self.read.setVisible(bool(self.text.strip()))
         while self.code_layout.count():
             item = self.code_layout.takeAt(0)
             widget = item.widget() if item else None
             if widget is not None:
                 widget.deleteLater()
-        blocks = [
-            token.content
-            for token in MARKDOWN.parse(self.text)
-            if token.type == "fence"
-            and not (
-                self._allow_visuals and token.info.strip() == "naadan-visual" and parse_visual(token.content)
-            )
-        ]
+        blocks = self._code_blocks
         self.code_buttons.setVisible(bool(blocks))
         for number, code in enumerate(blocks, 1):
             button = QPushButton(f"Copy code {number}")
@@ -256,7 +305,8 @@ class ChatMessage(QFrame):
         super().resizeEvent(event)
         if self._is_user:
             self.surface.setMaximumWidth(max(200, min(680, int(self.width() * 0.82))))
-        self._size_browser()
+        if event.size().width() != event.oldSize().width():
+            self._size_browser()
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)

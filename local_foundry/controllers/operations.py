@@ -39,14 +39,15 @@ def run_chat(api: Ollama, config: Config, prepared: dict, messages: list[dict], 
         task.transition(State.WORKING, "Choosing how to explain")
         return cast(str, prepared["question"])
     task.transition(State.WORKING, "Streaming local model response")
-    output = ""
+    output = []
     for chunk in api.stream(config.model, messages, task.cancel, config.context):
         token = chunk.get("message", {}).get("content", "")
-        output += token
-        task.emit("token", token)
+        if token:
+            output.append(token)
+            task.emit("token", token)
         if chunk.get("done"):
             task.emit("metrics", json.dumps(_metrics(chunk)))
-    return finish_chat_answer(output, prepared["effective_prompt"], messages, prepared["profile"])
+    return finish_chat_answer("".join(output), prepared["effective_prompt"], messages, prepared["profile"])
 
 
 def _metrics(chunk: dict) -> dict:

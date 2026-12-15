@@ -130,12 +130,22 @@ class _StepStrip(QWidget):
         self._sync_height(width)
 
 
+def _description(spec: dict) -> str:
+    parts = [spec["title"]]
+    for flow in spec["flows"]:
+        details = [flow["title"], *flow["steps"], flow.get("note")]
+        parts.append(". ".join(filter(None, details)))
+    return "\n".join(parts)
+
+
 class LessonVisual(QFrame):
     def __init__(self, spec: dict, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("card")
         self.setProperty("lessonVisual", True)
         self.setAccessibleName("Visual explanation: " + spec["title"])
+        self.description = _description(spec)
+        self.setAccessibleDescription(self.description)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         content = QVBoxLayout(self)
         self.layout_box = content

@@ -50,6 +50,7 @@ def job_failed(window: MainWindow, error: str) -> None:
 
 
 def job_finished(window: MainWindow) -> None:
+    window.flush_tokens()
     if window.live_response_id is not None:
         window.persist_response(window.partial, "stopped")
         window.live_response_id = None
@@ -85,6 +86,8 @@ def on_event(window: MainWindow, event: dict) -> None:
         window.task_status.setToolTip(text)
     elif kind == "token":
         window.pending_tokens += text
+        if text and not window.stream_timer.isActive():
+            window.stream_timer.start()
         return
     elif kind == "file":
         window.files.addItem(text)
@@ -123,8 +126,11 @@ def _show_work_plan(window: MainWindow, text: str) -> None:
 
 
 def flush_tokens(window: MainWindow) -> None:
+    window.stream_timer.stop()
+    window.assistants.flush_display()
     if window.pending_tokens:
-        window.partial += window.pending_tokens
+        chunk = window.pending_tokens
+        window.partial += chunk
         window.pending_tokens = ""
         if (
             window.live_response_id is not None
@@ -133,8 +139,7 @@ def flush_tokens(window: MainWindow) -> None:
             window.persist_response(window.partial)
             window._checkpoint_at = time.monotonic()
         if window.active_message:
-            window.active_message.update_text(window.partial)
-        window.chat_scroll.verticalScrollBar().setValue(window.chat_scroll.verticalScrollBar().maximum())
+            window.active_message.append_stream(chunk)
 
 
 def persist_response(window: MainWindow, text: str, status: str | None = None) -> bool:

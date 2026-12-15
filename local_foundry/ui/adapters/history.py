@@ -63,6 +63,7 @@ def delete_chat(window: MainWindow, conversation: int | None = None) -> None:
 def new_chat(window: MainWindow) -> None:
     if window.is_busy():
         return
+    window.reader.stop()
     window.save_current_draft()
     window.nav.setCurrentRow(0)
     window.conversation_id = None
@@ -87,6 +88,7 @@ def new_chat(window: MainWindow) -> None:
         if child:
             child.deleteLater()
     window.conversation_stack.setCurrentWidget(window.empty_state)
+    window.chat_scroll.to_end()
     window.history.clearSelection()
     window.composer.setFocus()
     window.load_conversation_draft()
@@ -142,7 +144,7 @@ def open_conversation(window: MainWindow, item: QListWidgetItem) -> None:
 
 def add_message(window: MainWindow, role: str, text: str) -> ChatMessage:
     window.conversation_stack.setCurrentWidget(window.chat_scroll)
-    message = ChatMessage(role, text, window.messages_widget)
+    message = ChatMessage(role, text, window.messages_widget, reader=window.reader)
     window.messages_layout.addWidget(message)
     return message
 

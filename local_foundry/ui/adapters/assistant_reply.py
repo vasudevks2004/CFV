@@ -32,11 +32,8 @@ class AssistantRelay(JobRelay):
             # Failure text may contain private details. Only forward the enum.
             self.window.dispatcher.dispatch("on_event", {**value, "text": value["state"]})
             return
-        assistant = self.window.assistants
-        assistant.partial += value["text"]
-        if assistant.page.live:
-            assistant.page.live.setText(assistant.partial)
-            assistant.page.transcript.to_end()
+        if value["kind"] == "assistant_text":
+            self.window.assistants.receive(value["text"])
 
     def _complete(self, result: object) -> None:
         self.window.assistants.finish()

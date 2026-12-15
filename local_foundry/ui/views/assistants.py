@@ -45,7 +45,7 @@ class AssistantsPage(QFrame):
         column.setSpacing(14)
         self.stack = QStackedWidget()
         self.welcome = self._welcome()
-        self.transcript = Feed("Assistant conversation")
+        self.transcript = Feed("Assistant conversation", follow=True)
         self.stack.addWidget(self.welcome)
         self.stack.addWidget(self.transcript)
         column.addWidget(self.stack, 1)

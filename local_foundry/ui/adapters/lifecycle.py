@@ -114,6 +114,7 @@ def _protect_tasks(window: MainWindow, event: QCloseEvent) -> bool:
 
 def _shutdown(window: MainWindow) -> None:
     window.closing = True
+    window.reader.stop()
     window.assistants.stop()
     window.activation_timer.stop()
     window._readiness_cancel.stop()

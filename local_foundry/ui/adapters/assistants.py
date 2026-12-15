@@ -38,8 +38,10 @@ class Assistants:
     def __init__(self, window: MainWindow) -> None:
         self.window = window
         self.page = page = AssistantsPage()
+        page.transcript.reader = window.reader
         self.zone = _local_zone()
         self.partial: str | None = None
+        self._display_pending = False
         self.pending: str | None = None
         self.dirty = False
         self.ready = False
@@ -92,7 +94,7 @@ class Assistants:
             self.reload()
         self.page.model.setText("Local AI   /   " + self.window.config.model)
         self.page.footer.setText(f"{self.zone}   ·   Keep this PC on and naadan.ai running for reminders.")
-        self.refresh(bottom=True)
+        self.refresh()
         self.page.composer.setFocus()
 
     def refresh(self, *, bottom: bool = False) -> None:
@@ -161,8 +163,13 @@ class Assistants:
                 self.dirty = False
             if self.pending is not None:
                 self.context.append("assistant", self.pending, _now())
+                if self.page.live is not None:
+                    self.page.live.setText(self.pending)
+                    if self.page.transcript.live_read:
+                        self.page.transcript.live_read.show()
+                    self.page.live = None
+                    self.page.input_changed()
                 self.pending = None
-                self.refresh(bottom=True)
         except (sqlite3.Error, OSError):
             self.page.warn(WRITE_ERROR)
             self.window.statusBar().showMessage(WRITE_ERROR, 10000)
@@ -213,10 +220,24 @@ class Assistants:
                 self.refresh(bottom=True)
                 raise ValueError("Couldn’t start the local model. Your message is saved.")
 
+    def receive(self, chunk: str) -> None:
+        if self.partial is None or not chunk:
+            return
+        self.partial += chunk
+        self._display_pending = True
+        if not self.window.stream_timer.isActive():
+            self.window.stream_timer.start()
+
+    def flush_display(self) -> None:
+        if self._display_pending and self.partial is not None and self.page.live is not None:
+            self.page.live.setText(self.partial)
+        self._display_pending = False
+
     def finish(self, problem: str = "") -> None:
+        self._display_pending = False
         answer = self.partial or ""
         self.partial = None
-        self.pending = f"{answer}\n\n{problem}".strip()
+        self.pending = f"{answer}\n\n{problem}".strip() if problem else answer
         self.page.warn(problem)
         if not self.flush() and self.page.live:
             self.page.live.setText(self.pending or "")

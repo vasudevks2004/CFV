@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QPushButton,
-    QScrollArea,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
 from local_foundry.chat_widgets import Composer
 from local_foundry.config import CANDIDATES, Config
 from local_foundry.preferences_ui import PreferenceQuestion
+from local_foundry.ui.transcript import TranscriptScroll
 from local_foundry.ui.views.common import button, label
 from local_foundry.work_ui import WorkStatusPanel
 
@@ -117,9 +117,8 @@ class ChatPage(QWidget):
         empty_layout.addWidget(welcome, alignment=Qt.AlignmentFlag.AlignHCenter)
         empty_layout.addStretch(4)
         self.conversation_stack.addWidget(self.empty_state)
-        self.chat_scroll = QScrollArea()
-        self.chat_scroll.setWidgetResizable(True)
-        self.chat_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.chat_scroll = TranscriptScroll()
+        self.chat_scroll.setAccessibleName("Chat messages")
         message_shell = QWidget()
         message_row = QHBoxLayout(message_shell)
         message_row.setContentsMargins(0, 0, 0, 0)

@@ -18,6 +18,7 @@ from local_foundry.events import State
 from local_foundry.ui.actions import register_actions
 from local_foundry.ui.bindings import ActionDispatcher, CompatBindings
 from local_foundry.ui.bootstrap import connect_signals, initialize_window
+from local_foundry.ui.read_aloud import ReadAloud
 from local_foundry.ui.services import ServiceCallbacks, create_services
 from local_foundry.ui.state import WindowState
 from local_foundry.ui.workers import Signals
@@ -60,6 +61,7 @@ class MainWindow(QMainWindow):
         self.settings_controller = SettingsController(self.config, self.store)
         self.memory_controller = MemoryController(self.store, self.approvals)
         self.recipes_controller = RecipeController(self.store, self.recipes)
+        self.reader = ReadAloud(self)
         initialize_window(self)
 
     def __getattr__(self, name: str) -> Any:

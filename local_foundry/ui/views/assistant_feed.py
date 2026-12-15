@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QScrollArea,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -18,6 +17,8 @@ from PySide6.QtWidgets import (
 from local_foundry.assistant_context import Message
 from local_foundry.assistant_reminders import Delivery, Reminder
 from local_foundry.assistant_schedule import reminder_zone
+from local_foundry.ui.read_aloud import ReadAloud, ReadButton
+from local_foundry.ui.transcript import TranscriptScroll
 from local_foundry.ui.views.assistant_dialogs import REPEAT_NAMES
 from local_foundry.ui.widgets import button
 
@@ -41,17 +42,23 @@ def when(instant: datetime, zone: str) -> str:
     return f"{date:%a, %d %b %Y} · {clock} · {zone}"
 
 
-class Feed(QScrollArea):
+class Feed(TranscriptScroll):
     edit_requested = Signal(object)
     cancel_requested = Signal(object)
     more_requested = Signal()
 
-    def __init__(self, name: str) -> None:
-        super().__init__()
-        self.setWidgetResizable(True)
+    def __init__(self, name: str, *, follow: bool = False) -> None:
+        super().__init__(follow=follow)
         self.setAccessibleName(name)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.limit = PAGE_SIZE
+        self.reader: ReadAloud | None = None
+        self.live_read: ReadButton | None = None
+        # Keep the scroll area's content widget stable. Replacing it resets
+        # the scroll bar even when a reminder refresh only changes one label.
+        canvas = QWidget()
+        self.column = QVBoxLayout(canvas)
+        self.column.setContentsMargins(0, 0, 0, 0)
+        self.setWidget(canvas)
         self.items = self._reset()
 
     def _reset(self) -> QVBoxLayout:
@@ -60,10 +67,12 @@ class Feed(QScrollArea):
         items.setContentsMargins(0, 4, 10, 6)
         items.setSpacing(16)
         items.setAlignment(Qt.AlignmentFlag.AlignTop)
-        old = self.takeWidget()
-        if old:
-            old.deleteLater()
-        self.setWidget(parent)
+        if self.column.count() and (item := self.column.takeAt(0)) is not None:
+            old = item.widget()
+            if old:
+                old.setParent(None)
+                old.deleteLater()
+        self.column.addWidget(parent)
         return items
 
     def _more(self) -> None:
@@ -97,7 +106,7 @@ class Feed(QScrollArea):
             layout.addLayout(actions)
         self.items.addWidget(frame)
 
-    def _message(self, text: str, *, user: bool) -> QLabel:
+    def _message(self, text: str, *, user: bool, live: bool = False) -> QLabel:
         body = plain(text, "assistUser" if user else "assistBody")
         if user:
             row = QHBoxLayout()
@@ -105,7 +114,15 @@ class Feed(QScrollArea):
             row.addWidget(body, 4)
             self.items.addLayout(row)
         else:
-            self.items.addWidget(plain("Naadan  ·  Local AI", "assistHint"))
+            heading = QHBoxLayout()
+            heading.addWidget(plain("Naadan  ·  Local AI", "assistHint"), 1)
+            if self.reader:
+                read = ReadButton(self.reader, body.text)
+                heading.addWidget(read)
+                if live:
+                    read.hide()
+                    self.live_read = read
+            self.items.addLayout(heading)
             self.items.addWidget(body)
         return body
 
@@ -118,6 +135,8 @@ class Feed(QScrollArea):
         *,
         bottom: bool,
     ) -> QLabel | None:
+        if bottom:
+            self.to_end()
         self.items = self._reset()
         entries: list[Message | Reminder] = [*messages, *reminders]
         entries.sort(key=lambda entry: entry.created_at)
@@ -130,14 +149,10 @@ class Feed(QScrollArea):
                 self._card(entry, missed=(entry.id, entry.schedule.due_at) in missed)
             else:
                 self._message(entry.text, user=entry.role == "user")
-        live = self._message(pending or "Thinking…", user=False) if pending is not None else None
-        if bottom:
-            QTimer.singleShot(0, self, self.to_end)
-        return live
-
-    def to_end(self) -> None:
-        bar = self.verticalScrollBar()
-        bar.setValue(bar.maximum())
+        self.live_read = None
+        if pending is None:
+            return None
+        return self._message(pending or "Thinking…", user=False, live=True)
 
     def activity(self, reminders: list[Reminder], history: list[Delivery]) -> None:
         self.items = self._reset()

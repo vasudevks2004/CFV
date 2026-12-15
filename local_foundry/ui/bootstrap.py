@@ -86,7 +86,7 @@ def _start_views(window: MainWindow) -> None:
     window.refresh_memory()
     window.refresh_recipes()
     window.recipes.start()
-    _timer(window, "stream_timer", 80, "flush_tokens").start()
+    _timer(window, "stream_timer", 40, "flush_tokens", True)
     _timer(window, "monitor_timer", 3000, "poll_telemetry").start()
     window.telemetry_busy = False
 
