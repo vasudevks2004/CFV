@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from local_foundry.config import Config
+from local_foundry.dialogue import guidance, language_reminder, recent_turns
 from local_foundry.events import Cancellation
 from local_foundry.ollama import Ollama
 from local_foundry.security import Approvals
@@ -170,10 +171,19 @@ class AssistantContext:
         latest = recent.pop(0)["text"]
         validate_prompt(latest, context)
         left = _budget(context) - _size(latest)
+        hint = guidance(latest)
+        reminder = language_reminder(latest)
+        if left >= _size(reminder):
+            latest += reminder
+            left -= _size(reminder)
+        system = _SYSTEM
+        if left >= _size(hint) + 1:
+            system += "\n" + hint
+            left -= _size(hint) + 1
         references = _notes(notes, left // 3)
-        turns = _history(recent, left - _size(references))
+        turns = recent_turns(recent, left - _size(references), "text")
         return [
-            {"role": "system", "content": _SYSTEM},
+            {"role": "system", "content": system},
             *turns,
             {"role": "user", "content": references + latest},
         ]
@@ -207,19 +217,6 @@ def _notes(rows: list[dict], budget: int) -> str:
             reference = candidate
             notes.append(row["text"])
     return reference
-
-
-def _history(rows: list[dict], budget: int) -> list[dict]:
-    # Rows are newest first. Skip unfinished turns and keep prior pairs intact.
-    history: list[dict] = []
-    for answer, question in zip(rows, rows[1:], strict=False):
-        if answer["role"] != "assistant" or question["role"] != "user":
-            continue
-        budget -= _size(answer["text"]) + _size(question["text"]) + 64
-        if budget < 0:
-            break
-        history.extend({"role": row["role"], "content": row["text"]} for row in (answer, question))
-    return history[::-1]
 
 
 def stream_reply(

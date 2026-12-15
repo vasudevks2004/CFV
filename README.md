@@ -10,6 +10,10 @@ Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.5
 
 ## Source checkout
 
+**Windows chat preview.** In Chat and Assistants, scroll up to read while a reply is coming in. Select **↓ Latest**, press **Ctrl+End** with the transcript focused, or scroll near the bottom to follow again. Chat formats Markdown, code and diagrams when the reply finishes.
+
+Choose **Read aloud** on a reply to start listening. **Stop** ends playback. The app uses installed Microsoft desktop voices locally and never plays a reply automatically. Malayalam text requires a matching offline desktop voice. If one is unavailable, the reply stays on screen. The quality of Malayalam answers also depends on the selected local model.
+
 This repository contains the desktop and Android source, tests, bundled offline UI assets and build scripts. Installers, model weights, chats, saved projects, backups, credentials and private signing keys stay outside Git. The checked-in desktop release key is a **public verification key**, not a signing secret.
 
 For development, follow the setup instructions below, then use a separate local profile so the source app does not write to an installed app's chats:

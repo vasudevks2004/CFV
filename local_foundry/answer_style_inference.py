@@ -151,6 +151,11 @@ def _should_ask(prompt: str) -> bool:
         not text
         or _strict_format(text)
         or infer_preferences(text)
+        or re.search(
+            r"\b(?:this|that|it|again|instead|previous|last|above|in (?:malayalam|english))\b"
+            r"|[\u0d00-\u0d7f]",
+            text,
+        )
         or re.search("\\b(?:urgent|emergency|asap|immediately|vs\\.?|versus|difference|compare)\\b", text)
     ):
         return False
@@ -172,3 +177,14 @@ def _framing_reply(text: str) -> bool:
     if re.match("(?:explain (?:each|every) line|walk me through|step[ -]by[ -]step)\\b", text):
         return True
     return not re.match("(?:explain|teach|write|create|build|what|how|why|when|where|who|help me)\\b", text)
+
+
+def language_reply(text: str) -> bool:
+    """A request for a particular language can also resolve a pending style question."""
+    return bool(
+        re.fullmatch(
+            r"(?:please )?(?:(?:reply|answer|explain)(?: it)? )?(?:in )?"
+            r"(?:english|malayalam|മലയാളത്തിൽ|ഇംഗ്ലീഷിൽ)(?: only| please| pls)?[.!?]?",
+            text,
+        )
+    )

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from local_foundry.agent import Agent
 from local_foundry.answer_preferences import prepare_chat
 from local_foundry.controllers.operations import run_chat, run_work
+from local_foundry.dialogue import desktop_dialogue
 from local_foundry.events import Task
 from local_foundry.teaching import build_chat_messages, normalize_style
 from local_foundry.tools import Registry
@@ -36,7 +37,11 @@ def _send_reserved(window: MainWindow) -> None:
         return
     mode = _admit(window, prompt)
     serial = window._job_serial
-    messages = window.conversations.messages(window.conversation_id, window.use_memory.isChecked())
+    messages = window.conversations.messages(
+        window.conversation_id,
+        window.use_memory.isChecked(),
+        memory_budget=window.config.context // 4 if mode == "Chat" else None,
+    )
     _dispatch(window, prompt, mode, messages)
     if window._job_serial == serial and window.live_response_id is not None:
         _failed_to_start(window)
@@ -54,6 +59,7 @@ def _admit(window: MainWindow, prompt: str) -> str:
         title[:TITLE_CHARACTERS] + ("…" if len(title) > TITLE_CHARACTERS else "")
     )
     window.conversation_title.setToolTip(title)
+    window.chat_scroll.to_end()
     window.add_message("user", prompt)
     window.active_message = window.add_message("assistant", "")
     window.study_followups.hide()
@@ -111,7 +117,8 @@ def _start_chat(window: MainWindow, prompt: str, messages: list[dict]) -> None:
         normalize_style(window.store.setting("explanation_style", "guided")),
         profile=prepared["profile"],
     )
-    window.start_job(lambda task: run_chat(window.api, window.config, prepared, messages, task))
+    dialogue = desktop_dialogue(messages, window.config.context, prepared["profile"])
+    window.start_job(lambda task: run_chat(window.api, window.config, prepared, dialogue, task))
 
 
 def _failed_to_start(window: MainWindow) -> None:

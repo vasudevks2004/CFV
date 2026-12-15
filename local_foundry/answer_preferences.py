@@ -20,6 +20,7 @@ from local_foundry.answer_style_inference import (
     _should_ask,
     _strict_format,
     infer_preferences,
+    language_reply,
 )
 from local_foundry.diagnostics import log_unexpected
 
@@ -211,7 +212,10 @@ def prepare_chat(
         if inferred:
             record["profile"].update(inferred)
             record["state"] = "resolved"
-        if pending and (skip or continue_topic or ((inferred or strict) and _framing_reply(text))):
+        language = language_reply(text)
+        if pending and (
+            skip or continue_topic or language or ((inferred or strict) and _framing_reply(text))
+        ):
             effective = pending
             messages.append(
                 {
@@ -225,6 +229,8 @@ def prepare_chat(
             record["pending_topic"] = ""
             if skip:
                 record["state"] = "skipped"
+            elif language:
+                record["state"] = "resolved"
         elif pending:
             record.update(state="resolved" if inferred else "skipped", pending_topic="")
         elif not strict and record["state"] == "unknown" and _should_ask(prompt):
