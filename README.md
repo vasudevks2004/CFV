@@ -10,6 +10,8 @@ Double-click the **naadan.ai** desktop shortcut with the circuit-N logo. The 1.5
 
 ## Source checkout
 
+**Naadan AI Preview on Windows** opens a separate profile in `%LOCALAPPDATA%\Naadan AI Preview\Profile`. If you have the Preview shortcut, use it to try Chat, Call and Dot. Keep the source environment in place because the shortcut uses its Python runtime. The regular Windows shortcut still opens the installed release. Preview skips automatic import of old chats and phone credentials. Updates and Windows login startup stay in the regular app.
+
 **Windows chat preview.** In Chat and Assistants, scroll up to read while a reply is coming in. Select **↓ Latest**, press **Ctrl+End** with the transcript focused, or scroll near the bottom to follow again. Chat formats Markdown, code and diagrams when the reply finishes.
 
 Choose **Read aloud** on a reply to start listening. **Stop** ends playback. Chat and Assistants use installed Microsoft desktop voices locally and only play replies you select. Malayalam text requires a matching offline desktop voice. If one is unavailable, the reply stays on screen. The quality of Malayalam answers also depends on the selected local model.
@@ -22,11 +24,10 @@ Call needs the selected local Chat model running in Ollama, a default Windows mi
 
 This repository contains the desktop and Android source, tests, bundled offline UI assets and build scripts. Installers, model weights, chats, saved projects, backups, credentials and private signing keys stay outside Git. The checked-in desktop release key is a **public verification key**, not a signing secret.
 
-For development, follow the setup instructions below, then use a separate local profile so the source app does not write to an installed app's chats:
+After setting up the development environment, run the source checkout with the separate Preview profile on Windows.
 
 ```powershell
-$env:NAADAN_DATA_DIR = Join-Path (Get-Location) '.runtime/dev-profile'
-.venv\Scripts\python.exe -m local_foundry.app
+.venv\Scripts\python.exe -I -B scripts\preview_entry.py
 ```
 
 Desktop releases carry a project Ed25519 signature over the ZIP's manifest. The installed app verifies that signature and checks every payload file before activating an update. The Windows executable and Setup use **no Windows Authenticode signature**. When opening a downloaded Setup for the first time, SmartScreen may show **“Windows protected your PC”** and identify the publisher as unknown. Device policy or Smart App Control can block execution. For an initial installation, obtain Setup from the project release and compare its SHA-256 with the release evidence. The ZIP signature alone cannot authenticate the separate Setup executable. [Release and verification guide](docs/RELEASING.md) · [Microsoft's SmartScreen guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)
@@ -37,7 +38,9 @@ To contribute a fix, set up a development profile and run the checks for the aff
 
 ## Assistants on Windows
 
-Open **Assistants** in the sidebar for a separate conversation with the local model selected in Chat. The two example buttons fill an empty draft. Press **Send** or Enter to submit. Use **Memory** on this page to add, edit or forget notes. Recent notes help with replies as context space allows. The model cannot save notes or run actions.
+In Preview, open **Dot** in the sidebar. The first time, enter a name or choose **Skip** to keep Dot. Use **Rename** later to change the sidebar, heading and assistant reply labels. The name stays in this profile and is separate from approved memory. On the installed 1.5.0 release, this page is called **Assistants**.
+
+This conversation uses the local model selected in Chat. The two example buttons fill an empty draft. Press **Send** or Enter to submit. Use **Memory** on this page to add, edit or forget notes. Recent notes help with replies as context space allows. The model cannot save notes or run actions.
 
 Try “Remind me in 10 minutes to stretch” or “Remind me every Monday at 9am to plan my week”. English reminder commands work even when the model is offline. For precise dates, time zones and repeats, select **+ Reminder**. Schedules use the PC’s detected zone by default and keep the selected zone when you travel. **Edit** and **Cancel** appear on a card only after a successful save. Generated text alone never schedules anything.
 

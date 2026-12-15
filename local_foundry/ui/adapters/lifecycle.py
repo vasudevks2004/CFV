@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
+from local_foundry.branding import WINDOW_NAME
 from local_foundry.controllers.lifecycle import task_close_decision
 
 if TYPE_CHECKING:
@@ -70,7 +71,7 @@ def _hide_to_tray(window: MainWindow, event: QCloseEvent) -> bool:
     window.hide()
     event.ignore()
     window.tray.showMessage(
-        "naadan.ai is still running",
+        f"{WINDOW_NAME} is still running",
         "Phone access stays available. Use the tray menu to quit.",
         QSystemTrayIcon.MessageIcon.Information,
         3000,

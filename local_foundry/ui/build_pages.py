@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from PySide6.QtGui import QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
+from local_foundry import preview
 from local_foundry.desktop_lifecycle import login_start_enabled
 from local_foundry.diagnostics import log_unexpected
 from local_foundry.plugins_ui import PluginPage
@@ -177,7 +178,8 @@ def _settings(window: MainWindow) -> SettingsPage:
             ("explanation_style", "guided"),
         )
     }
-    page = _publish(window, SettingsPage(window.config, snapshot, login_start_enabled()))
+    login_enabled = not preview.active() and login_start_enabled()
+    page = _publish(window, SettingsPage(window.config, snapshot, login_enabled))
     _connect(
         window,
         page,

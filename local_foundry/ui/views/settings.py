@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from local_foundry import preview
 from local_foundry.config import CANDIDATES, Config
 from local_foundry.teaching import STYLE_LABELS, normalize_style
 from local_foundry.ui.views.common import button, label
@@ -154,8 +155,12 @@ class SettingsPage(QScrollArea):
         )
         self.login_toggle = QCheckBox("Open naadan.ai when I sign in to Windows")
         self.login_toggle.setChecked(self._login_enabled)
-        self.login_toggle.toggled.connect(self.login_changed.emit)
-        layout.addWidget(self.login_toggle)
+        if not preview.active():
+            self.login_toggle.toggled.connect(self.login_changed.emit)
+            layout.addWidget(self.login_toggle)
+        else:
+            self.login_toggle.setParent(self)
+            self.login_toggle.hide()
         service = QHBoxLayout()
         service.addWidget(button("Check local AI", self.health_requested.emit, "secondaryCompact"))
         service.addWidget(button("Check website tools", self.readiness_requested.emit, "secondaryCompact"))
@@ -220,8 +225,11 @@ class SettingsPage(QScrollArea):
         self.readiness_diagnostics.setMaximumHeight(140)
         self.readiness_diagnostics.setPlaceholderText("Website readiness details appear here after a check.")
         advanced_layout.addWidget(self.readiness_diagnostics)
-        advanced_layout.addWidget(button("Install a verified update…", self.install_requested.emit))
-        advanced_layout.addWidget(button("Return to the previous app version…", self.rollback_requested.emit))
+        if not preview.active():
+            advanced_layout.addWidget(button("Install a verified update…", self.install_requested.emit))
+            advanced_layout.addWidget(
+                button("Return to the previous app version…", self.rollback_requested.emit)
+            )
         api_toggle = button("One-time API requests ▸", lambda: None, "ghost")
         api_toggle.setCheckable(True)
         advanced_layout.addWidget(api_toggle)

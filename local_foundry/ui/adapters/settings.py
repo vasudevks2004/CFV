@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
 )
 
+from local_foundry import preview
 from local_foundry.desktop_lifecycle import set_login_start
 
 if TYPE_CHECKING:
@@ -54,6 +55,8 @@ def save_settings(window: MainWindow) -> None:
 
 
 def change_login_start(window: MainWindow, value: bool) -> None:
+    if preview.active():
+        return
     try:
         window.settings_controller.save_login_start(value, set_login_start)
     except (OSError, RuntimeError) as error:

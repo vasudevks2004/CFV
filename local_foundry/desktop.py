@@ -130,7 +130,9 @@ def _run_window() -> None:
     os.chdir(ROOT)
     os.environ.update(OFFLINE_ENVIRONMENT)
     if sys.platform == "win32":
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("naadan.ai.Desktop")
+        from local_foundry.branding import APP_ID
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     # Runtime readiness is checked after the shell opens; no cloud fallback exists.
     from local_foundry.app import main as run_app
 

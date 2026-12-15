@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QSystemTrayIcon,
 )
 
-from local_foundry.branding import APP_ICON
+from local_foundry.branding import APP_ICON, WINDOW_NAME
 from local_foundry.config import ROOT
 from local_foundry.diagnostics import log_unexpected
 from local_foundry.mobile_setup import MobileSetup
@@ -82,13 +82,13 @@ def install_tray(window: MainWindow) -> None:
     if not QSystemTrayIcon.isSystemTrayAvailable():
         return
     window.tray = QSystemTrayIcon(QIcon(str(APP_ICON)), window)
-    window.tray.setToolTip("naadan.ai · local assistant")
+    window.tray.setToolTip(f"{WINDOW_NAME} · local assistant")
     menu = QMenu(window)
-    menu.addAction("Open naadan.ai", window.show_from_tray)
+    menu.addAction(f"Open {WINDOW_NAME}", window.show_from_tray)
     menu.addAction("Connect phone", window.show_phone_setup)
     menu.addAction("Pause phone access", window.pause_phone_access)
     menu.addSeparator()
-    menu.addAction("Quit naadan.ai", window.quit_application)
+    menu.addAction(f"Quit {WINDOW_NAME}", window.quit_application)
     window.tray.setContextMenu(menu)
     window.tray.messageClicked.connect(window.show_from_tray)
     window.tray.activated.connect(

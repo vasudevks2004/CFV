@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 
+from local_foundry import preview
 from local_foundry.diagnostics import log_unexpected
 
 if TYPE_CHECKING:
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
 
 
 def check_installed_update(window: MainWindow) -> None:
-    if window.closing or window._activation_busy:
+    if preview.active() or window.closing or window._activation_busy:
         return
     window._activation_busy = True
 

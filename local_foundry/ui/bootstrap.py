@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 
-from local_foundry import update_activation
-from local_foundry.branding import APP_ICON, APP_NAME
+from local_foundry import preview, update_activation
+from local_foundry.branding import APP_ICON, WINDOW_NAME
 from local_foundry.runtime_health import RuntimeHealth
 from local_foundry.ui.build_pages import build_pages
 from local_foundry.ui.call_dialog import CallDialog
@@ -40,7 +40,7 @@ def connect_signals(window: MainWindow) -> None:
 
 def initialize_window(window: MainWindow) -> None:
     window.phone_dialog = None
-    window.setWindowTitle(f"{APP_NAME} · Local AI workspace")
+    window.setWindowTitle(f"{WINDOW_NAME} · Local AI workspace")
     window.setWindowIcon(QIcon(str(APP_ICON)))
     window.resize(1360, 900)
     window.setMinimumSize(840, 660)
@@ -48,7 +48,12 @@ def initialize_window(window: MainWindow) -> None:
     window.voice_call = CallDialog(window)
     window.call_button.clicked.connect(window.voice_call.open)
     window.activation_monitor = update_activation.UpdateActivationMonitor()
-    window.running_version.setText("Running version: " + window.activation_monitor.running_identity().label)
+    if preview.active():
+        window.running_version.setText("Local preview · Separate chats, settings and connections")
+        window.installed_version.setText("Manage updates and Windows startup in the regular app.")
+    else:
+        version = window.activation_monitor.running_identity().label
+        window.running_version.setText("Running version: " + version)
     window.health = RuntimeHealth(window.config.ollama_url, window.config.home)
     _configure_timers(window)
     _start_views(window)
@@ -104,9 +109,10 @@ def _schedule_initial_checks(window: MainWindow) -> None:
     ):
         QTimer.singleShot(delay, window.dispatcher.slot(action))
     if window.background_enabled:
-        window.activation_timer.start()
+        if not preview.active():
+            window.activation_timer.start()
+            QTimer.singleShot(600, window.dispatcher.slot("check_installed_update"))
         for delay, action in (
-            (600, "check_installed_update"),
             (800, "check_feature_readiness"),
             (500, "check_health"),
             (1500, "automatic_backup"),

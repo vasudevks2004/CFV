@@ -3,8 +3,11 @@
 import os
 from pathlib import Path
 
+from local_foundry import preview
+
 APP_NAME = "naadan.ai"
-APP_ID = "naadan.ai.Desktop"
+WINDOW_NAME = preview.TITLE if preview.active() else APP_NAME
+APP_ID = preview.APP_ID if preview.active() else "naadan.ai.Desktop"
 BRAND = Path(__file__).resolve().parent / "assets/brand"
 APP_ICON = BRAND / "naadan.ico"
 

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 
+from local_foundry import preview
 from local_foundry.config import ROOT
 from local_foundry.desktop_lifecycle import login_start_enabled, set_login_start
 from local_foundry.events import State, Task
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 
 
 def install_update(window: MainWindow) -> None:
-    if window.is_busy():
+    if preview.active() or window.is_busy():
         return
     filename, _ = QFileDialog.getOpenFileName(
         window, "Install verified naadan.ai update", "", "Signed release (*.zip)"
@@ -31,7 +32,7 @@ def install_update(window: MainWindow) -> None:
 
 
 def rollback_update(window: MainWindow) -> None:
-    if window.is_busy():
+    if preview.active() or window.is_busy():
         return
     if (
         QMessageBox.question(
@@ -50,6 +51,8 @@ def rollback_update(window: MainWindow) -> None:
 
 
 def apply_release(window: MainWindow, package: Path | None) -> None:
+    if preview.active():
+        return
     window.save_current_draft()
 
     def operation(task: Task) -> str:

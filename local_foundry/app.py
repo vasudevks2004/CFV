@@ -11,7 +11,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from local_foundry.branding import APP_ICON, APP_NAME, configure_windows_identity
+from local_foundry.branding import APP_ICON, APP_NAME, WINDOW_NAME, configure_windows_identity
 from local_foundry.config import Config
 from local_foundry.data_recovery import RecoveryCancelled
 from local_foundry.desktop_lifecycle import ActivationUnconfirmed, SingleInstance
@@ -91,8 +91,8 @@ def _run_app() -> None:
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu --disable-background-networking")
     configure_windows_identity()
     app = QApplication(sys.argv)
-    app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_NAME)
+    app.setApplicationName(WINDOW_NAME)
+    app.setApplicationDisplayName(WINDOW_NAME)
     app.setOrganizationName(APP_NAME)
     app.setWindowIcon(QIcon(str(APP_ICON)))
     load_fonts()

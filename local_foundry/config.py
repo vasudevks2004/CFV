@@ -2,6 +2,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from local_foundry import preview
 from local_foundry.app_paths import data_home, migrate_legacy
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,7 +28,7 @@ class Config:
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["TRANSFORMERS_OFFLINE"] = "1"
         os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
-        if self.home.resolve() == data_home().resolve():
+        if not preview.active() and self.home.resolve() == data_home().resolve():
             migrate_legacy(ROOT / "data", self.home)
         self.home.mkdir(parents=True, exist_ok=True)
         self.project_root.mkdir(parents=True, exist_ok=True)

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
 
+from local_foundry.branding import WINDOW_NAME
 from local_foundry.config import Config
 from local_foundry.diagnostics import log_unexpected
 from local_foundry.events import Cancellation
@@ -54,7 +55,7 @@ def show_health(window: MainWindow, ready: bool, text: str) -> None:
     if ready:
         window.refresh_models()
     if window.tray:
-        window.tray.setToolTip("naadan.ai · " + text)
+        window.tray.setToolTip(WINDOW_NAME + " · " + text)
 
 
 def apply_health_result(window: MainWindow, health: RuntimeHealth, ready: bool, text: str) -> None:
