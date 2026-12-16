@@ -42,6 +42,7 @@ def test_compact_sidebar_search_preserves_filter(qtbot, desktop, theme):
         == "Beta Notes"
     )
     _click(qtbot, shell, '[aria-label="Collapse sidebar"]')
+    qtbot.waitUntil(lambda: shell.bridge._sidebar_collapsed)
     assert shell.focus_history_search()
     qtbot.waitUntil(lambda: _js(qtbot, shell, f"document.activeElement.matches('{field}')"))
     assert _js(qtbot, shell, f"document.querySelector('{field}').value") == "Beta"
