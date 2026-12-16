@@ -58,6 +58,10 @@ def show_models(window: MainWindow, names: list, status: str) -> None:
     window.model.addItems(list(dict.fromkeys([*names, *CANDIDATES])))
     window.model.setCurrentText(current)
     window.model.blockSignals(False)
+    if hasattr(window, "home_cards"):
+        window.home_controls.show_models(names)
+        summary = "\n".join(names[:3]) if names else "No installed models reported."
+        window.home_cards.models[0].setText(summary)
 
 
 def poll_telemetry(window: MainWindow) -> None:
@@ -85,12 +89,16 @@ def display_telemetry(window: MainWindow, values: dict) -> None:
     if values.get("unavailable") is True:
         window.resources.setText("AI runs on your laptop")
         window.resources.setToolTip("Resource readings unavailable. Try again later.")
+        if hasattr(window, "home_cards"):
+            window.home_cards.update_resources({})
         return
     gpu = (
         f"GPU {values['vram_mb']:.0f} / {values['vram_total_mb']:.0f} MB"
         if values["vram_mb"] is not None
         else "GPU unavailable"
     )
+    if hasattr(window, "home_cards"):
+        window.home_cards.update_resources(values)
     window.resources.setText("AI runs on your laptop")
     window.resources.setToolTip(
         gpu
@@ -101,6 +109,8 @@ def display_telemetry(window: MainWindow, values: dict) -> None:
 
 def network_status(window: MainWindow, text: str) -> None:
     window.network.setText(text)
+    if hasattr(window, "home_controls"):
+        window.home_controls.status.setText(text)
 
 
 def network_get(window: MainWindow) -> None:

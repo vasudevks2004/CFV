@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer
@@ -9,6 +10,7 @@ from PySide6.QtGui import QIcon
 
 from local_foundry import preview, update_activation
 from local_foundry.branding import APP_ICON, WINDOW_NAME
+from local_foundry.diagnostics import log_unexpected
 from local_foundry.runtime_health import RuntimeHealth
 from local_foundry.ui.build_pages import build_pages
 from local_foundry.ui.call_dialog import CallDialog
@@ -59,6 +61,13 @@ def initialize_window(window: MainWindow) -> None:
     _start_views(window)
     window.assistants.start()
     _schedule_initial_checks(window)
+    if getattr(sys, "frozen", False) and not preview.active():
+        from local_foundry.ui.exact_desktop_shell import enable_exact_desktop
+
+        try:
+            enable_exact_desktop(window)
+        except (OSError, RuntimeError, ValueError) as error:
+            log_unexpected("exact_design.startup", error)
 
 
 def _timer(window: MainWindow, name: str, interval: int, action: str, single: bool = False) -> QTimer:

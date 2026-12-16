@@ -64,6 +64,8 @@ def test_sidebar_is_the_only_visible_chat_work_mode_control_and_keeps_draft(wind
     window.nav.setCurrentRow(0)
     assert window.mode.currentText() == "Chat"
     assert window.composer.toPlainText() == "My unsent question stays with this chat"
+    assert not window.answer_style_button.isVisible()
+    window.add_message("user", "A real chat")
     assert window.answer_style_button.isVisible()
 
 

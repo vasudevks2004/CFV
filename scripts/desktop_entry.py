@@ -158,6 +158,11 @@ def main() -> int:
         )
         from local_foundry.update_activation import UpdateActivationMonitor
 
+        exact_ok = True
+        if (ROOT / "local_foundry/assets/exact_design/manifest.json").is_file():
+            from local_foundry.ui.exact_design_view import smoke_exact_design
+
+            exact_ok = smoke_exact_design()
         running_release = UpdateActivationMonitor().running_identity()
         for widget in (preferences, question, work, sites):
             widget.deleteLater()
@@ -168,7 +173,8 @@ def main() -> int:
             and preference_ok
             and work_ok
             and composer_ok
-            and sites_ok,
+            and sites_ok
+            and exact_ok,
             "frozen": bool(getattr(sys, "frozen", False)),
             "qt_version": PySide6.QtCore.qVersion(),
             "missing": missing,
@@ -179,6 +185,7 @@ def main() -> int:
             "work_progress_and_result_controls_functional": work_ok,
             "compact_expanding_composer_functional": composer_ok,
             "sites_controls_and_local_preview_boundary_functional": sites_ok,
+            "exact_uploaded_frontend_functional": exact_ok,
             "running_version": running_release.version,
             "running_build_id": running_release.build_id,
             "trusted_release_key_bytes": len(trusted_public_key()),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
     from local_foundry.ui.main_window import MainWindow
 
 CHAT_WORK_DESTINATION_COUNT = 2
+SETTINGS_NAVIGATION_INDEX = 6
 SITES_NAVIGATION_INDEX = 7
 
 
@@ -60,6 +62,15 @@ def apply_theme(window: MainWindow) -> None:
     if window.visual_panel is not None:
         window.visual_panel.apply_theme()
     _theme_icons(window, mode, colors["accent_text"])
+    if hasattr(window, "home_shell"):
+        from local_foundry.ui.home_dashboard import apply_home_surface
+
+        apply_home_surface(*window.home_shell, mode)
+        window.home_controls.apply(mode)
+        window.home_cards.apply(mode)
+    shell = getattr(window, "exact_shell", None)
+    if shell is not None:
+        shell.refresh()
 
 
 def _theme_icons(window: MainWindow, mode: str, highlight: str) -> None:
@@ -82,12 +93,25 @@ def _theme_icons(window: MainWindow, mode: str, highlight: str) -> None:
     window.new_chat_button.setIcon(icon("message-square", highlight))
     window.call_button.setIcon(icon("call", highlight))
     for suggestion, name in zip(
-        window.suggestion_buttons, ["folder-code", "sparkles", "brain"], strict=False
+        window.suggestion_buttons, ["folder-code", "sparkles", "brain", "cpu"], strict=False
     ):
         suggestion.setIcon(icon(name, highlight))
 
 
-def navigate(window: MainWindow, index: int) -> None:
+def navigate(window: MainWindow, index: int, *, composer: bool = False) -> None:
+    shell = getattr(window, "exact_shell", None)
+    if index == 1 and shell is not None and shell.enabled and not composer:
+        with QSignalBlocker(window.nav):
+            show_workspace(window)
+        window.sidebar_stack.setCurrentIndex(0)
+        return
+    current = window.pages.currentIndex()
+    if (
+        hasattr(window, "home_shell")
+        and index == SETTINGS_NAVIGATION_INDEX
+        and current != SETTINGS_NAVIGATION_INDEX
+    ):
+        window._before_settings = (current, window.mode.currentIndex())
     window.pages.setCurrentIndex(0 if index == 1 else index)
     if index < CHAT_WORK_DESTINATION_COUNT and not (window.worker and window.worker.isRunning()):
         window.mode.setCurrentText("Chat" if index == 0 else "Work · Plan & draft")
@@ -96,7 +120,9 @@ def navigate(window: MainWindow, index: int) -> None:
     window.delete_chat_button.setVisible(
         index < CHAT_WORK_DESTINATION_COUNT and window.conversation_id is not None
     )
-    window.sidebar_stack.setCurrentIndex(1 if index == SITES_NAVIGATION_INDEX else 0)
+    window.sidebar_stack.setCurrentIndex(
+        1 if index == SITES_NAVIGATION_INDEX and not hasattr(window, "home_shell") else 0
+    )
     if window.pages.currentWidget() is window.assistants.page:
         window.assistants.open()
     if index == SITES_NAVIGATION_INDEX:
@@ -106,9 +132,14 @@ def navigate(window: MainWindow, index: int) -> None:
 
 
 def focus_search(window: MainWindow) -> None:
+    shell = getattr(window, 'exact_shell', None)
+    if shell is not None and shell.focus_history_search():
+        return
     selected_search = (
         window.sites_page.search if window.nav.currentRow() == SITES_NAVIGATION_INDEX else window.search
     )
+    if hasattr(window, "home_shell"):
+        window.home_shell[1].expand_sidebar()
     selected_search.setFocus()
 
 
@@ -135,7 +166,24 @@ def choose_accent(window: MainWindow) -> None:
 
 
 def open_settings(window: MainWindow) -> None:
-    window.nav.setCurrentRow(6)
+    window.nav.setCurrentRow(SETTINGS_NAVIGATION_INDEX)
+
+
+def toggle_settings(window: MainWindow) -> None:
+    """The sidebar gear returns to the workspace it interrupted."""
+    if window.pages.currentIndex() != SETTINGS_NAVIGATION_INDEX:
+        open_settings(window)
+        return
+    previous, mode = getattr(window, "_before_settings", (0, 0))
+    if previous == 1:
+        show_workspace(window)
+        return
+    target = int(mode == 1) if previous == 0 else previous
+    with QSignalBlocker(window.nav):
+        window.nav.setCurrentRow(target)
+    navigate(window, target, composer=previous == 0)
+    if previous == 0 and window.mode.currentIndex() != mode:
+        window.mode.setCurrentIndex(mode)
 
 
 def open_plugins(window: MainWindow) -> None:
@@ -152,6 +200,7 @@ def check_website_readiness(window: MainWindow) -> None:
 
 ACTIONS = (
     open_settings,
+    toggle_settings,
     open_plugins,
     change_background,
     check_website_readiness,

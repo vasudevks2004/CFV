@@ -11,6 +11,7 @@ from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtWidgets import QDialog, QSystemTrayIcon
 from tzlocal import get_localzone_name
 
+from local_foundry import preview
 from local_foundry.assistant_context import AssistantContext, validate_prompt
 from local_foundry.assistant_intent import parse_reminder
 from local_foundry.assistant_name import display_name, first_offer, rename
@@ -54,7 +55,7 @@ class Assistants:
         self.drafts.setSingleShot(True)
         self.drafts.setInterval(300)
         self.drafts.timeout.connect(self.flush)
-        page.submit_requested.connect(self.submit)
+        page.submit_requested.connect(self.submit_desktop)
         page.memory_requested.connect(self.memory)
         page.reminder_requested.connect(self.editor)
         page.naming.save_requested.connect(self._save_name)
@@ -224,7 +225,10 @@ class Assistants:
             values.append(self.pending)
         return values
 
-    def submit(self) -> None:
+    def submit_desktop(self) -> None:
+        self.submit(desktop_intent=True)
+
+    def submit(self, *, desktop_intent: bool = False) -> None:
         text = self.page.composer.toPlainText().strip()
         if not text or self.partial is not None or not self.ready or self.window._restore_in_progress:
             return
@@ -237,7 +241,7 @@ class Assistants:
                 self.inbox.create(schedule, now, text, clear_draft=True)
                 self._set_text("")
             else:
-                self._ask(text, now)
+                self._ask(text, now, desktop_intent=desktop_intent)
         except (ValueError, RuntimeError) as error:
             self.page.warn(str(error))
             return
@@ -247,13 +251,23 @@ class Assistants:
         self.page.warn("")
         self.refresh(bottom=True)
 
-    def _ask(self, text: str, now: datetime) -> None:
+    def _ask(self, text: str, now: datetime, *, desktop_intent: bool = False) -> None:
+        from local_foundry.ui.adapters.stark_actions import handle_exact, recognizes
+
         validate_prompt(text, self.window.config.context)
         if self.window.is_busy():
             raise ValueError("Wait for the current task to finish or use Stop.")
         with self.window.mobile.desktop_guard():
             self.context.append("user", text, now, clear_draft=True)
             self._set_text("")
+            if desktop_intent and not preview.active() and recognizes(text):
+                try:
+                    result = handle_exact(self.window, text, self.window.config.home)
+                except (OSError, RuntimeError, ValueError):
+                    result = "I couldn't verify the action. Check its target before trying again."
+                self.pending = result or "The desktop action was not recognized."
+                self.flush()
+                return
             relay = AssistantRelay(self.window)
             self.partial = ""
             if not self.window.start_job(relay.generate, relay=relay):

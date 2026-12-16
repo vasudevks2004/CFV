@@ -199,8 +199,8 @@ def test_sidebar_history_reopens_chat_and_new_chat_restores_welcome(window, qtbo
 
 def test_welcome_suggestion_prepares_request_without_sending(window, qtbot):
     qtbot.mouseClick(window.suggestion_buttons[0], Qt.MouseButton.LeftButton)
-    assert window.mode.currentText() == "Work · Plan & draft"
-    assert window.composer.toPlainText().startswith("Help me write a clear draft")
+    assert window.mode.currentText() == "Chat"
+    assert window.composer.toPlainText().startswith("Explain this codebase")
     assert window.conversation_id is None
     assert window.worker is None
 
@@ -233,11 +233,9 @@ def test_chat_work_switch_and_actual_work_plan(window, qtbot, monkeypatch):
     api = DraftAPI()
     monkeypatch.setattr(window.api, "structured", api.structured)
     monkeypatch.setattr(window.api, "stream", api.stream)
-    qtbot.mouseClick(
-        window.nav.viewport(),
-        Qt.MouseButton.LeftButton,
-        pos=window.nav.visualItemRect(window.nav.item(1)).center(),
-    )
+    qtbot.mouseClick(window.home_shell[2]._home_code_mode, Qt.MouseButton.LeftButton)
+    assert window.mode.currentText() == "Code"
+    window.nav.setCurrentRow(1)
     assert window.mode.currentText() == "Work · Plan & draft"
     window.composer.setPlainText("Write a proposal")
     window.send()
@@ -246,11 +244,7 @@ def test_chat_work_switch_and_actual_work_plan(window, qtbot, monkeypatch):
     assert "FINISHED  Save the result" in window.work_plan.toPlainText()
     assert list(window.config.project_root.rglob("result.md"))
     assert "A useful draft." in window.store.messages(window.conversation_id)[-1]["content"]
-    qtbot.mouseClick(
-        window.nav.viewport(),
-        Qt.MouseButton.LeftButton,
-        pos=window.nav.visualItemRect(window.nav.item(0)).center(),
-    )
+    qtbot.mouseClick(window.home_shell[2]._home_chat_mode, Qt.MouseButton.LeftButton)
     assert window.mode.currentText() == "Chat"
 
 

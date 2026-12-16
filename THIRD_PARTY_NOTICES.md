@@ -6,6 +6,7 @@ Exact downloaded JavaScript/font/icon versions are in `local_foundry/assets/vend
 | --- | --- | --- |
 | Inter | https://github.com/rsms/inter | SIL Open Font License 1.1 |
 | JetBrains Mono | https://github.com/JetBrains/JetBrainsMono | SIL Open Font License 1.1 |
+| Source Serif 4 (4.005R) | https://github.com/adobe-fonts/source-serif/tree/4.005R | SIL Open Font License 1.1 |
 | Lucide | https://github.com/lucide-icons/lucide | ISC |
 | Mermaid | https://github.com/mermaid-js/mermaid | MIT |
 | Chart.js | https://github.com/chartjs/Chart.js | MIT |

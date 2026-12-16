@@ -5,6 +5,7 @@ from typing import cast
 from uuid import uuid4
 
 from local_foundry.answer_preferences import finish_chat_answer
+from local_foundry.chat_metrics import positive_number
 from local_foundry.config import Config
 from local_foundry.events import State, Task
 from local_foundry.ollama import Ollama
@@ -46,14 +47,13 @@ def run_chat(api: Ollama, config: Config, prepared: dict, messages: list[dict], 
             output.append(token)
             task.emit("token", token)
         if chunk.get("done"):
-            task.emit("metrics", json.dumps(_metrics(chunk)))
+            task.emit("metrics", json.dumps({**_metrics(chunk), "model": config.model}))
     return finish_chat_answer("".join(output), prepared["effective_prompt"], messages, prepared["profile"])
 
 
 def _metrics(chunk: dict) -> dict:
-    seconds = chunk.get("eval_duration", 0) / NANOSECONDS
-    return {
-        "tokens": chunk.get("eval_count"),
-        "seconds": seconds,
-        "tokens_per_second": chunk.get("eval_count", 0) / seconds if seconds else None,
-    }
+    duration = positive_number(chunk.get("eval_duration"))
+    tokens = positive_number(chunk.get("eval_count"))
+    seconds = duration / NANOSECONDS if duration is not None else None
+    speed = positive_number(tokens / seconds) if tokens is not None and seconds else None
+    return {"tokens": tokens, "seconds": seconds, "tokens_per_second": speed}

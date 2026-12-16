@@ -49,7 +49,7 @@ def test_chat_suggestion_is_an_intent_and_does_not_overwrite_the_editor(qtbot, c
     received = QSignalSpy(page.suggestion_requested)
     page.suggestion_buttons[0].click()
     assert received.count() == 1
-    assert received.at(0) == ["Help me write a clear draft about ", "Work · Plan & draft"]
+    assert received.at(0) == ["Explain this codebase. Ask me for the relevant files: ", "Chat"]
     assert page.composer.toPlainText() == "Keep this unsent draft"
 
 

@@ -95,13 +95,15 @@ class _MessageBrowser(QTextBrowser):
 
 class ChatMessage(QFrame):
     def __init__(
-        self, role: str, text: str, parent: QWidget | None = None, *, reader: ReadAloud | None = None
+        self, role: str, text: str, parent: QWidget | None = None, *,
+        reader: ReadAloud | None = None, plain_history: bool = False
     ) -> None:
         super().__init__(parent)
         self.setObjectName("userMessage" if role == "user" else "assistantMessage")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         self._mode = self.window().property("themeMode") or "dark"
         self._is_user = role == "user"
+        self._plain_history = plain_history
         self._allow_visuals = role == "assistant"
         self._body_signature: tuple = ()
         self.browsers: list[_MessageBrowser] = []
@@ -238,7 +240,11 @@ class ChatMessage(QFrame):
     def update_text(self, text: str) -> None:
         self._streaming = False
         self.text = text
-        segments = self._segments(text)
+        if self._plain_history:
+            self._code_blocks = []
+            segments = [("text", escape(text).replace("\n", "<br>"))]
+        else:
+            segments = self._segments(text)
         signature = tuple(
             (kind, json.dumps(value, sort_keys=True) if kind == "visual" else "") for kind, value in segments
         )

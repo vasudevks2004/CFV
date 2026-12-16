@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 
+from local_foundry.chat_metrics import positive_number, record_speed
 from local_foundry.chat_widgets import ToolCard
 from local_foundry.events import State
 
@@ -89,6 +90,18 @@ def on_event(window: MainWindow, event: dict) -> None:
         if text and not window.stream_timer.isActive():
             window.stream_timer.start()
         return
+    elif kind == "metrics" and hasattr(window, "home_cards"):
+        try:
+            metrics = json.loads(text)
+        except json.JSONDecodeError:
+            metrics = None
+        if isinstance(metrics, dict) and (speed := positive_number(metrics.get("tokens_per_second"))):
+            current = getattr(getattr(window, "config", None), "model", None)
+            measured = metrics.get("model") or current
+            if measured == current:
+                window.home_cards.update_speed({"tokens_per_second": speed})
+            if isinstance(measured, str):
+                record_speed(getattr(window, "store", None), measured, speed)
     elif kind == "file":
         window.files.addItem(text)
         if window._active_work:

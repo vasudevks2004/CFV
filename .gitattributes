@@ -13,3 +13,5 @@
 *.woff2 binary
 *.png binary
 local_foundry/assets/vendor/** -whitespace
+# Sealed desktop design snapshots are checked byte-for-byte against their manifest.
+local_foundry/assets/exact_design/*.html -text whitespace=cr-at-eol

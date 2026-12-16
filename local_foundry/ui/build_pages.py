@@ -14,6 +14,7 @@ from local_foundry.diagnostics import log_unexpected
 from local_foundry.plugins_ui import PluginPage
 from local_foundry.sites_ui import SitesPage
 from local_foundry.ui.adapters.assistants import Assistants
+from local_foundry.ui.home_dashboard import HomeCards, HomeControls
 from local_foundry.ui.views.chat import ChatPage
 from local_foundry.ui.views.header import HeaderView
 from local_foundry.ui.views.images import ImagesPage
@@ -43,7 +44,7 @@ def build_pages(window: MainWindow) -> None:
     layout = QHBoxLayout(root)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
-    sidebar = _publish(window, SidebarView())
+    sidebar = _publish(window, SidebarView(main_home=not preview.active()))
     _connect_sidebar(window, sidebar)
     layout.addWidget(sidebar)
     content = QWidget()
@@ -61,11 +62,42 @@ def build_pages(window: MainWindow) -> None:
             page_layout.setContentsMargins(28, 22, 28, 22)
         window.pages.addWidget(page)
     window.sidebar_stack.addWidget(window.sites_page.detach_gallery())
+    if not preview.active():
+        _build_home(window, sidebar, content, main, header)
     main.addWidget(window.pages)
     layout.addWidget(content, 1)
     QShortcut("Ctrl+N", window).activated.connect(window.dispatcher.slot("new_chat"))
     QShortcut("Ctrl+K", window).activated.connect(window.dispatcher.slot("focus_search"))
     window.nav.setCurrentRow(0)
+
+
+def _build_home(
+    window: MainWindow, sidebar: SidebarView, content: QWidget, main: QVBoxLayout, header: HeaderView
+) -> None:
+    from local_foundry.ui.home_dashboard import resume_last_work
+
+    chat = window.pages.widget(0)
+    window.home_shell = (content, sidebar, chat)
+    window.home_controls = HomeControls(window)
+    main.addWidget(window.home_controls)
+    legacy_toolbar = header.layout().itemAt(0).widget()
+    window.home_cards = HomeCards(window.open_settings, lambda: resume_last_work(window))
+    window.home_cards.restore_speed(window.store, window.config.model)
+    chat.home_welcome.addSpacing(18)
+    chat.home_welcome.addWidget(window.home_cards)
+
+    def update_visibility():
+        is_home = (
+            window.pages.currentIndex() == 0 and chat.conversation_stack.currentWidget() is chat.empty_state
+        )
+        show_home = is_home and chat.is_home()
+        window.home_controls.setVisible(show_home)
+        legacy_toolbar.setVisible(not show_home)
+
+    window.pages.currentChanged.connect(update_visibility)
+    chat.conversation_stack.currentChanged.connect(update_visibility)
+    chat.mode.currentTextChanged.connect(update_visibility)
+    update_visibility()
 
 
 def _connect_sidebar(window: MainWindow, sidebar: SidebarView) -> None:
@@ -76,6 +108,7 @@ def _connect_sidebar(window: MainWindow, sidebar: SidebarView) -> None:
             "new_chat_requested": "new_chat",
             "navigate_requested": "navigate",
             "workspace_requested": "show_workspace",
+            "settings_toggled": "toggle_settings",
             "search_changed": "refresh_history",
             "conversation_requested": "open_conversation",
             "history_menu_requested": "history_menu",
@@ -137,7 +170,7 @@ def _connect_features(
         window,
         chat,
         {
-            "send_requested": "send",
+            "send_requested": "send_desktop",
             "suggestion_requested": "use_suggestion",
             "followup_requested": "study_followup",
             "preferences_requested": "edit_answer_preferences",

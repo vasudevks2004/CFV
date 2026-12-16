@@ -22,6 +22,8 @@ def select_model(window: MainWindow, value: str) -> None:
             window.settings_controller.select_model(
                 value, busy=bool(window.worker and window.worker.isRunning())
             )
+        if hasattr(window, "home_cards"):
+            window.home_cards.restore_speed(window.store, window.config.model)
         if window.background_enabled:
             window.check_feature_readiness(force=True)
     except (RuntimeError, sqlite3.Error, OSError):
